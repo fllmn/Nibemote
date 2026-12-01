@@ -152,6 +152,7 @@ pyscript:
 | `pyscript/vvm300-calibrate.py` | `config/pyscript/vvm300-calibrate.py` |
 | `ha/vvm300_set_heat_curve_displace.yaml` | over the existing script, Edit in YAML |
 | `ha/input_select.nibeopt_mode.yaml` | the helper, created by hand |
+| `ha/heating-plan-dashboard.json` | the `heating-plan` dashboard, applied through the HA MCP; kept here as the record of what is deployed |
 
 Then reload pyscript (Developer Tools → Actions → `pyscript.reload`) and check the
 log for `nibeopt: loaded, mode is shadow`.

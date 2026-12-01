@@ -1,0 +1,320 @@
+{
+ "title": "Heating",
+ "views": [
+  {
+   "title": "Heat plan",
+   "path": "plan",
+   "type": "sections",
+   "max_columns": 2,
+   "badges": [
+    {
+     "type": "entity",
+     "entity": "pyscript.nibeopt_plan",
+     "name": "Plan offset",
+     "show_name": true,
+     "show_state": true
+    },
+    {
+     "type": "entity",
+     "entity": "input_select.nibeopt_mode",
+     "name": "Mode",
+     "show_name": true,
+     "show_state": true
+    },
+    {
+     "type": "entity",
+     "entity": "pyscript.nibeopt_predicted_cost",
+     "name": "Plan cost",
+     "show_name": true,
+     "show_state": true
+    },
+    {
+     "type": "entity",
+     "entity": "sensor.vardagsrum_temperature",
+     "name": "Indoor",
+     "show_name": true,
+     "show_state": true
+    }
+   ],
+   "sections": [
+    {
+     "column_span": 2,
+     "cards": [
+      {
+       "type": "heading",
+       "heading": "nibeopt"
+      },
+      {
+       "type": "markdown",
+       "content": "**Plan** offset {{ states('pyscript.nibeopt_plan') }} step, from origin {{ state_attr('pyscript.nibeopt_plan','origin_step') }} \u00b7 **cost** {{ states('pyscript.nibeopt_predicted_cost') }} SEK \u00b7 **coldest modelled room** {{ state_attr('pyscript.nibeopt_plan','min_room') }} \u00b0C \u00b7 **prices** {{ state_attr('pyscript.nibeopt_plan','price_coverage_h') }} h \u00b7 **forecast** {{ state_attr('pyscript.nibeopt_plan','weather_forecast') }}\n\n**Cheapest candidates** {{ state_attr('pyscript.nibeopt_plan','candidates') }}\n\n**Notes** {{ state_attr('pyscript.nibeopt_plan','notes') }}\n\n**Advisories** {{ state_attr('pyscript.nibeopt_advisories','messages') or 'none' }}"
+      },
+      {
+       "type": "grid",
+       "columns": 2,
+       "square": false,
+       "cards": [
+        {
+         "type": "tile",
+         "entity": "pyscript.nibeopt_plan",
+         "name": "Plan offset",
+         "icon": "mdi:tune-variant"
+        },
+        {
+         "type": "tile",
+         "entity": "pyscript.nibeopt_predicted_cost",
+         "name": "Plan cost",
+         "icon": "mdi:cash-clock"
+        },
+        {
+         "type": "tile",
+         "entity": "sensor.vardagsrum_temperature",
+         "name": "Indoor",
+         "icon": "mdi:home-thermometer"
+        },
+        {
+         "type": "tile",
+         "entity": "sensor.nibe_vvm300_f2025_outdoor_temperature",
+         "name": "Outdoor",
+         "icon": "mdi:thermometer"
+        },
+        {
+         "type": "tile",
+         "entity": "sensor.nordpool_kwh_se3_sek_3_095_025",
+         "name": "Price now",
+         "icon": "mdi:currency-sign"
+        },
+        {
+         "type": "tile",
+         "entity": "number.nibe_vvm300_display_knob",
+         "name": "Knob placement",
+         "icon": "mdi:rotate-right"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "cards": [
+      {
+       "type": "heading",
+       "heading": "Controls"
+      },
+      {
+       "type": "entities",
+       "title": "Mode",
+       "entities": [
+        "input_select.nibeopt_mode"
+       ]
+      },
+      {
+       "type": "entities",
+       "title": "Knob geometry",
+       "entities": [
+        {
+         "entity": "input_number.vvm300_knob_base",
+         "name": "Base (offset 0)"
+        },
+        {
+         "entity": "input_number.vvm300_knob_position",
+         "name": "Last placement"
+        },
+        {
+         "entity": "number.nibe_vvm300_display_knob",
+         "name": "Knob echo"
+        },
+        {
+         "entity": "pyscript.nibeopt_calibration",
+         "name": "Calibration (base,readings/step)"
+        }
+       ]
+      },
+      {
+       "type": "entities",
+       "title": "Controller",
+       "entities": [
+        {
+         "entity": "pyscript.nibeopt_plan",
+         "name": "Plan offset"
+        },
+        {
+         "entity": "pyscript.nibeopt_predicted_cost",
+         "name": "Plan cost"
+        },
+        {
+         "entity": "pyscript.nibeopt_holding",
+         "name": "Holding"
+        },
+        {
+         "entity": "pyscript.nibeopt_advisories",
+         "name": "Advisories"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "cards": [
+      {
+       "type": "heading",
+       "heading": "VVM300 live"
+      },
+      {
+       "type": "entities",
+       "title": "Display",
+       "entities": [
+        "sensor.nibe_vvm300_display_row_2",
+        "sensor.nibe_vvm300_display_row_3",
+        "sensor.nibe_vvm300_display_row_4",
+        "binary_sensor.nibe_vvm300_display_polled",
+        {
+         "entity": "switch.nibe_vvm300_enable_display_emulation",
+         "name": "Display emulation (kill switch)"
+        }
+       ]
+      },
+      {
+       "type": "entities",
+       "title": "Keys",
+       "entities": [
+        {
+         "entity": "button.nibe_vvm300_display_plus",
+         "name": "Plus"
+        },
+        {
+         "entity": "button.nibe_vvm300_display_minus",
+         "name": "Minus"
+        },
+        {
+         "entity": "button.nibe_vvm300_display_enter",
+         "name": "Enter"
+        },
+        {
+         "entity": "button.nibe_vvm300_re_announce_display",
+         "name": "Re-announce"
+        }
+       ]
+      },
+      {
+       "type": "entities",
+       "title": "F2025",
+       "entities": [
+        "sensor.nibe_vvm300_f2025_outdoor_temperature",
+        "sensor.nibe_vvm300_f2025_water_return_temperature",
+        "sensor.nibe_vvm300_f2025_hot_gas_temperature",
+        "sensor.nibe_vvm300_f2025_evaporating_temperature",
+        "sensor.nibe_vvm300_f2025_suction_gas_temperature",
+        "sensor.nibe_vvm300_f2025_liquid_line_temperature",
+        "sensor.nibe_vvm300_f2025_0x71_compressor_operating_hours",
+        "sensor.nibe_vvm300_f2025_0x71_compressor_starts_candidate"
+       ]
+      },
+      {
+       "type": "entities",
+       "title": "Row-1 annunciators",
+       "entities": [
+        "binary_sensor.nibe_vvm300_compressor_running",
+        "binary_sensor.nibe_vvm300_fan_speed_a",
+        "binary_sensor.nibe_vvm300_fan_speed_b",
+        "binary_sensor.nibe_vvm300_hot_water",
+        "binary_sensor.nibe_vvm300_hot_water_a",
+        "binary_sensor.nibe_vvm300_circulation_pump",
+        "binary_sensor.nibe_vvm300_heating_system",
+        "binary_sensor.nibe_vvm300_defrost"
+       ]
+      }
+     ]
+    },
+    {
+     "cards": [
+      {
+       "type": "heading",
+       "heading": "Diagnostics"
+      },
+      {
+       "type": "entities",
+       "title": "Health",
+       "entities": [
+        {
+         "entity": "pyscript.nibeopt_holding",
+         "name": "Holding"
+        },
+        {
+         "entity": "pyscript.nibeopt_advisories",
+         "name": "Advisories"
+        },
+        {
+         "entity": "pyscript.nibeopt_calibration",
+         "name": "Calibration"
+        },
+        {
+         "entity": "binary_sensor.nibe_vvm300_display_polled",
+         "name": "Panel polled"
+        },
+        {
+         "entity": "switch.nibe_vvm300_enable_display_emulation",
+         "name": "Emulation"
+        },
+        {
+         "entity": "sensor.vardagsrum_temperature",
+         "name": "Room sensor"
+        }
+       ]
+      },
+      {
+       "type": "markdown",
+       "content": "**Holding reason:** {{ state_attr('pyscript.nibeopt_holding','reason') }}\n\n**Decision:** {{ state_attr('pyscript.nibeopt_plan','reason') }}"
+      }
+     ]
+    },
+    {
+     "cards": [
+      {
+       "type": "heading",
+       "heading": "History"
+      },
+      {
+       "type": "history-graph",
+       "title": "Last 24 h",
+       "hours_to_show": 24,
+       "entities": [
+        {
+         "entity": "pyscript.nibeopt_curve_offset",
+         "name": "Written offset"
+        },
+        {
+         "entity": "pyscript.nibeopt_plan",
+         "name": "Plan offset"
+        },
+        {
+         "entity": "sensor.vardagsrum_temperature",
+         "name": "Indoor"
+        },
+        {
+         "entity": "sensor.nibe_vvm300_f2025_outdoor_temperature",
+         "name": "Outdoor"
+        },
+        {
+         "entity": "sensor.nibe_vvm300_f2025_water_return_temperature",
+         "name": "Water return"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "column_span": 2,
+     "cards": [
+      {
+       "type": "heading",
+       "heading": "Notes"
+      },
+      {
+       "type": "markdown",
+       "content": "**Controller:** `nibeopt` moves exactly one thing \u2014 the *F\u00f6rskjutning v\u00e4rmekurva* knob \u2014 through `script.vvm300_set_heat_curve_displace`. DHW, the curve slope and the flow limits stay the pump's own.\n\n**Actuator, measured on this pump:** the knob is an absolute encoder with 0\u2013255 readings, **12.75 readings per step**, **1.9 K of flow setpoint per step**, base **128** = offset 0, reachable **\u221210\u2026+10**.\n\n**Modes:** `shadow` plans and publishes but writes nothing, and is the default after every restart; `advise` also advertises the offset it would write; `act` writes the plan's first offset; `off` keeps planning for the record. Anything unknown reads as `shadow`.\n\n**Plan:** 24 candidate schedules over 96 quarter-hour intervals, cheapest one that holds the 20.0 \u00b0C floor wins, and the first offset never moves more than 2 steps from where the knob actually is.\n\n**If it holds:** the holding reason is on the tile and in the diagnostics block. Writes are refused unless display emulation is on and the panel sits on a main screen (N.0), never a setting screen.\n\n**Panel now:** {{ states('sensor.nibe_vvm300_display_row_4') }} \u00b7 **knob echo:** {{ states('number.nibe_vvm300_display_knob') }} \u00b7 **base:** {{ states('input_number.vvm300_knob_base') }}\n\nheatpump_optimizer was retired on 2026-12-01; its entities, its card and its dashboard resource are gone."
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
