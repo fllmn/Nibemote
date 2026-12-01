@@ -1,0 +1,255 @@
+# nibeopt — price-aware control for a Nibe VVM300
+
+Status: implemented, measured, and running in `shadow` on the machine since
+2026-12-01. The knob's geometry was measured on the pump, the planner produces a
+feasible 24 h plan from live prices and forecast, and nothing is written while the
+mode is `shadow`. heatpump_optimizer is **retired** — its integration entry and
+both bridge automations were deleted once nibeopt ran on its own.
+
+A Home Assistant pyscript app that moves one thing — the VVM300's
+*Förskjutning värmekurva* knob — to shift heating into cheap hours. It scores a
+bounded set of preheat/coast schedules against the knob's real, quantised range,
+enforces a comfort floor, and refuses to write whenever the data, the panel or
+another writer makes the plan unsafe.
+
+```
+Nordpool 15-min prices ─┐
+weather forecast ───────┼─> nibeopt_core.make_plan ─> integer curve offset
+room temperature ───────┤   (candidate search, 24 h, 15 min)
+outdoor temperature ────┘                 │
+                                          ▼
+                       script.vvm300_set_heat_curve_displace (curve_step)
+                                          │
+                                          ▼
+                            nibemote2 → VVM300 knob → curve → house
+```
+
+## Why it has to be custom
+
+The actuator is one scalar with 18 usable positions, so the optimiser has to work
+in the actuator's own units. Whatever plans in continuous kelvin ends up rounding
+to something the DP would never choose, cannot price a move, and cannot tell
+whether a plan is reachable at all. See `docs/adr/0001-integer-curve-offset.md`.
+
+What that looks like on this hardware:
+
+- **One step = 1.9 K** of flow setpoint, i.e. the curve shifts vertically by
+  that much. The VVM300 acts on whole steps.
+- **The knob is an absolute encoder, 0–255**, with **12.75 readings per step**. It
+  is finer than the thing it controls, and it is not the setting.
+- **Base is the reading that means offset 0: 128**, measured. The encoder's 0–255
+  spans the pump's whole −10…+10, so all 21 offsets are reachable — but only with
+  base 128. A base off the middle silently costs an end of the scale, which is
+  exactly what the 133 and 147 guesses did.
+- **No readback.** The ESPHome knob number is an optimistic echo of the last
+  write. The controller is therefore open loop: it knows what it *asked for*, not
+  what the panel shows. A foreign write is detected only by the echo disagreeing.
+- **DHW, curve slope, flow limits and gradminuter stay the VVM300's.** None of
+  them is written, ever. The one acknowledged exception is display keys, pressed
+  only by the calibration tool, by hand, never by the control loop.
+
+## What was measured
+
+On 2026-12-01, by writing known encoder readings with the knob while the emulated
+panel sat on menu 2.2 (*Förskj. värmekurva*) and reading the offset back, then
+climbing to menu 2.0 for the flow setpoint:
+
+| encoder reading | offset shown | | offset | flow setpoint |
+|---|---|---|---|---|
+| 0 | −10 | | −4 | 30.1 °C |
+| 77 | −4 | | 0 | 37.7 °C |
+| 84 | −3 | | | |
+| 105 | −2 | | 4 steps = **7.6 K** | |
+| 119 | −1 | | | |
+| 126, 133 | 0 | | | |
+| 255 | +10 | | | |
+
+That gives base 128, 12.75 readings per step, 1.9 K per step, and a reachable
+range of the pump's full −10…+10. `test_matches_the_measured_pump` in
+`tests/test_quantise.py` is this table turned into a test. The curve table is
+anchored on the 37.7 °C reading at 4.1 °C outdoor.
+
+## How it decides
+
+`nibeopt_core.py` — pure Python, no Home Assistant, no nibemote imports.
+
+| stage | what it does |
+|---|---|
+| `Actuator` | reachable offsets, reading ↔ offset arithmetic, `fit_calibration` |
+| `Curve` | outdoor temperature → flow setpoint, as a lookup with linear segments |
+| `Plant` | 1R1C house, radiator law with an exponent, Carnot-style COP |
+| `Comfort` | band 20.5–22.5 °C, floor 20.0 °C, +1.0 K preheat allowance |
+| `make_plan` | enumerates 24 candidate schedules (constant-offset ladder plus preheat/coast shapes), simulates each, keeps the cheapest that holds the floor |
+| `decide` | mode, data health, manual override → write / hold with a reason |
+
+A 24-hour plan at 15-minute resolution is 24 candidates over 96 intervals, about
+2,300 simulated intervals and 0.07 s in CPython. That size is not an accident: it
+has to stay affordable under pyscript's interpreter, which is where it runs. See
+`docs/adr/0004-candidate-search-instead-of-dp.md` — and note that this replaced a
+dynamic program, so the search is approximate by design.
+
+Economics: electricity is `heat/COP(outdoor, flow) × price`, so a colder curve is
+rewarded even at equal price, and preheating is rewarded only when the price ratio
+pays for the extra heat. The band is priced above the marginal value of a kelvin,
+so the controller does not permanently park on the band's lower edge; coasting
+happens because prices are extreme, not because comfort is cheap.
+
+## Modes
+
+`input_select.nibeopt_mode` (helper, options in this order, initial `shadow`):
+
+| mode | behaviour |
+|---|---|
+| `off` | no writes, no advisories; the plan is still computed and published |
+| `shadow` | plan published, nothing written — the default after every restart |
+| `advise` | as shadow, with the offset it would have written advertised |
+| `act` | the plan's first offset is written to the knob |
+
+Anything unknown reads as `shadow`, so a renamed helper fails closed.
+
+## Interface
+
+Reads: `sensor.nordpool_kwh_se3_sek_3_095_025` (`raw_today`/`raw_tomorrow`),
+`weather.ekvagen` via `weather.get_forecasts`, `sensor.vardagsrum_temperature`,
+`sensor.nibe_vvm300_f2025_outdoor_temperature`, `binary_sensor.nibe_vvm300_display_polled`,
+`switch.nibe_vvm300_enable_display_emulation`, `sensor.nibe_vvm300_display_row_4`,
+`number.nibe_vvm300_display_knob`.
+
+Writes: `script.vvm300_set_heat_curve_displace` with `curve_step`, and its own
+published entities. It never touches DHW, the curve slope, flow limits or the knob number directly.
+
+Publishes (as `pyscript.*` entities, so no template helpers are needed):
+
+| entity | contents |
+|---|---|
+| `pyscript.nibeopt_curve_offset` | the offset actually commanded, `state_class: measurement` — the durable record that outlives the recorder's retention; it appears after the first write, because before that there is nothing truthful to publish |
+| `pyscript.nibeopt_plan` | the offset the plan wants now; attributes carry the whole series, predicted room, cost, feasibility, notes and the decision reason |
+| `pyscript.nibeopt_predicted_cost` | plan cost in SEK over the horizon |
+| `pyscript.nibeopt_holding` | `on` when the controller is deliberately not writing, with the reason as an attribute |
+| `pyscript.nibeopt_advisories` | count with the messages in an attribute |
+| `pyscript.nibeopt_calibration` | `base,readings_per_step` once measured |
+
+Hold reasons: `mode_off`, `mode_shadow`, `mode_advise`, `unchanged`,
+`stale_room`, `prices_incomplete`, `emulation_off`, `display_not_polled`,
+`setting_screen`, `manual_override`, `no_room_data`, `no_prices`,
+`write_rejected`. Holding is normal; only `manual_override` also demotes the mode
+to `shadow`.
+
+## Deployment
+
+Manual copy, matching how the other pyscript apps are installed. `configuration.yaml`
+must allow imports for the module copy:
+
+```yaml
+pyscript:
+  allow_all_imports: true
+```
+
+| from | to |
+|---|---|
+| `nibeopt_core.py` | `config/pyscript/modules/nibeopt_core.py` |
+| `pyscript/nibeopt.py` | `config/pyscript/nibeopt.py` |
+| `pyscript/vvm300-calibrate.py` | `config/pyscript/vvm300-calibrate.py` |
+| `ha/vvm300_set_heat_curve_displace.yaml` | over the existing script, Edit in YAML |
+| `ha/input_select.nibeopt_mode.yaml` | the helper, created by hand |
+
+Then reload pyscript (Developer Tools → Actions → `pyscript.reload`) and check the
+log for `nibeopt: loaded, mode is shadow`.
+
+`make test` runs the 41 core tests. `make deploy-notes` prints the table above.
+
+## Commissioning
+
+1. **Shadow.** Leave the mode at `shadow` for a few days. Compare
+   `pyscript.nibeopt_plan`'s offsets against what you would have done, and watch
+   `pyscript.nibeopt_holding` for reasons you did not expect. Nothing is written.
+2. **Calibrate.** Already done once, by hand, for the measurement above. To redo
+   it: put the display on menu 2.2 and run `pyscript.vvm300_calibrate` (Developer
+   Tools → Actions). It refuses unless the mode is `off`, the emulator is armed
+   and the panel is polled. It writes the encoder readings, reads the offset back,
+   publishes `pyscript.nibeopt_calibration`, logs the samples and residuals, and
+   sets `input_number.vvm300_knob_base` to the fitted base. That last step
+   matters: if the script's base and the planner's base disagree, every write
+   looks like a foreign write to the override detection. Spread the readings
+   across the range — five samples near the middle only bound the fit to half a
+   step, because the panel shows whole offsets.
+3. **Act.** Switch to `act`. The first write lands within 15 minutes. Watch the
+   knob number, `pyscript.nibeopt_curve_offset` and the room.
+4. ~~Retire heatpump_optimizer~~ Done 2026-12-01: the write automation, the state
+   publishing automation and the integration entry are deleted, and its entities
+   are gone. nibeopt never depended on any of it
+   (see `docs/adr/0003-sole-writer.md`).
+
+## pyscript does not import modules — it interprets them
+
+pyscript compiles the source of anything under `pyscript/` and `pyscript/modules/`
+through its own AST evaluator, so `nibeopt_core.py` runs under that interpreter,
+not under CPython. Three consequences, each learned by loading it on the machine:
+
+1. **The language is a subset, and part of it fails silently.** No generator
+   expressions, no `key=lambda`, no f-strings with format specs; no `@property`
+   (the attribute reads back as the getter object), no `@classmethod`, no
+   `super()`, and `__post_init__` never runs. `tests/test_pyscript_subset.py`
+   enforces all of that, because the failures only appear on the machine —
+   `@property` is what broke the first live run. See
+   `docs/adr/0005-module-shape-driven-by-pyscript.md`.
+2. **`task.executor` is unusable.** It rejects everything pyscript has wrapped,
+   which is every function in the app *and* every function imported from a
+   module. There is no way to hand the planner to a thread.
+3. **Numeric loops cost orders of magnitude more than CPython.** Measured on this
+   machine: **29,627 interpreted iterations per second**, against millions in
+   CPython. That is why the planner enumerates candidates (2,304 sample-steps,
+   about 0.08 s) instead of running a dynamic program (470k iterations, ~16 s) —
+   the measurement is what settled the question, and a plan now completes between
+   quarter-hour ticks with room to spare.
+
+## Known limits
+
+- **The model is hand-set.** `Plant` defaults are consistent with the
+  measurement (37.7 °C of flow holds ~21 °C at 4.1 °C outdoor, one step is worth
+  ~2.5 K of steady-state room temperature) but they are guesses, not fits. The recorder keeps 10 days and the
+  room sensor only exists since 2026-11-25, so there is no dataset to fit against
+  yet. Raise `purge_keep_days` and let `pyscript.nibeopt_curve_offset` accumulate
+  statistics; refit later.
+- **One step is coarse.** At 3 K of room authority per step the planner's room
+  resolution is the actuator's, not the grid's. Expect the plan to target the
+  band's edges rather than its middle.
+- **The geometry is one measurement, on one pump.** Base 128 and 12.75 readings
+  per step fit all ten samples, but five of them are interior and the panel only
+  shows whole offsets, so the fit is under-determined by construction. If a write
+  ever lands a step off, re-measure with samples at 0 and 255.
+- **Nothing is closed loop on the offset itself.** The pump never reports the
+  offset except as text on menu 2.2, so the controller believes its own echo.
+- **DHW is unmodelled.** The pump's own hot-water priority steals compressor time
+  and the plan does not know. Preheat exists to absorb it.
+- **Open loop.** An ESP reboot, a silent write failure or a manual knob turn is
+  only visible as an echo mismatch, and only if something else changes the echo.
+- **Staleness detection is best-effort.** If pyscript cannot supply an entity's
+  `last_updated`, a numeric reading that stopped updating looks fresh; only
+  `unavailable`/`unknown` are caught.
+
+## Open items
+
+- ~~Measure base, readings per step and K per step.~~ Done 2026-12-01.
+- Read the offset back automatically instead of believing the echo: menu 2.2 is
+  reachable by key press, which the control loop is not allowed to do, so this
+  needs a decision.
+- What the curve looks like away from 4.1 °C outdoor, which needs a cold snap and
+  a repeat of the menu-2.0 reading.
+- Fit the plant from accumulated statistics; the hand-set numbers are placeholders.
+- Decide whether the DHW priority windows are worth modelling once `act` data exists.
+- Revisit the comfort weights once a winter of plans exist.
+
+## Layout
+
+```
+nibeopt/
+├── nibeopt_core.py      quantiser, curve, plant, planner, policy — the whole decision
+├── pyscript/
+│   ├── nibeopt.py       the app: reads entities, plans, decides, writes
+│   └── vvm300-calibrate.py  one-off measurement, never imported by the app
+├── ha/                  the script replacement and the mode helper
+├── tests/               41 tests: quantiser, plant, planner, policy, subset guard
+├── docs/adr/            five decisions worth not re-litigating
+└── GLOSSARY.md          the vocabulary: curve offset, step, reading, base, hold
+```

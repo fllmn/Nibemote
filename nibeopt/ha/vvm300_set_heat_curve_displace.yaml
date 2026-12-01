@@ -1,0 +1,116 @@
+# Replacement for script.vvm300_set_heat_curve_displace.
+#
+# Paste over the existing script (Settings -> Automations & scenes -> Scripts ->
+# VVM300 set heat curve displace -> Edit in YAML). The functional change is the
+# optional `curve_step` field: nibeopt commands the actuator in the unit the
+# VVM300 actually acts on, instead of in K. The `displace` path, the gain and
+# offset mapping, the guards, the echo wait and the failure notifications are
+# unchanged, so whatever still speaks K keeps working.
+#
+# Geometry, measured on the machine 2026-12-01 by walking menu 2.2 with known
+# encoder readings and reading the resulting offset:
+#
+#   base 128            the reading that means offset 0
+#   12.75 readings       per offset step (the encoder's 0-255 spans the pump's
+#                        whole -10..+10, so 255 readings / 20 steps)
+#   1.9 K                of flow setpoint per offset step (4 steps moved the
+#                        setpoint from 30.1 to 37.7 C on menu 2.0)
+#
+# Placements saturate rather than refuse: the pump reads a clamped reading as the
+# offset at that end of the scale, so a request past the end lands on -10 or +10.
+
+alias: VVM300 set heat curve displace
+description: >-
+  Quantizes a curve offset (either the integer `curve_step` or the K `displace`)
+  to the VVM300's knob placement (12.75 readings per step, 1.9 K per step) and
+  sends the knob event from any main screen (N.0). Setting screens (N.M) are
+  refused because the knob edits their value there.
+mode: single
+max_exceeded: silent
+fields:
+  displace:
+    description: Heat curve displace in K (positive = warmer curve)
+    required: false
+    selector:
+      number:
+        min: -24
+        max: 24
+        step: 0.1
+  curve_step:
+    description: Heat curve offset in VVM300 steps (positive = warmer curve, 1 step = 1.9 K)
+    required: false
+    selector:
+      number:
+        min: -10
+        max: 10
+        step: 1
+  map:
+    description: Apply the configured gain and offset to `displace` (false for a direct manual set).
+    default: true
+    selector:
+      boolean:
+sequence:
+  - variables:
+      base: "{{ states('input_number.vvm300_knob_base') | float(128) }}"
+      readings_per_step: 12.75
+      kelvin_per_step: 1.9
+      requested: >-
+        {% if curve_step is defined %}
+          {{ (curve_step | float(0)) * kelvin_per_step }}
+        {% elif displace is defined %}
+          {% set apply_map = map if map is defined else true %}
+          {{ (displace | float(0)) if not apply_map else ((displace | float(0)) * (states('input_number.vvm300_curve_gain') | float(1)) + (states('input_number.vvm300_curve_offset') | float(0))) }}
+        {% else %}
+          {{ 0 }}
+        {% endif %}
+      target: >-
+        {% set b = base | float(128) %}
+        {% set requested_k = requested | float(0) %}
+        {% set s = (requested_k / kelvin_per_step) | round(0) | int %}
+        {% set s = (1 if requested_k > 0 else -1) if s == 0 and requested_k != 0 else s %}
+        {% set p = (b + s * readings_per_step) | round(0) | int %}
+        {% set p = [p, 0] | max %}
+        {{ [p, 255] | min }}
+  - if:
+      - condition: template
+        value_template: >-
+          {{ is_state('switch.nibe_vvm300_enable_display_emulation', 'on')
+             and is_state('binary_sensor.nibe_vvm300_display_polled', 'on')
+             and (states('sensor.nibe_vvm300_display_row_4') | regex_match('^[0-9]\.0'))
+             and 0 <= (target | int) <= 255 }}
+    then:
+      - action: number.set_value
+        data:
+          value: "{{ target | int }}"
+        target:
+          entity_id: number.nibe_vvm300_display_knob
+      - continue_on_timeout: true
+        timeout: "00:00:10"
+        wait_template: "{{ (states('number.nibe_vvm300_display_knob') | int(-1)) == (target | int) }}"
+    else:
+      - action: persistent_notification.create
+        data:
+          title: VVM300 curve write blocked
+          notification_id: vvm300_curve_write_blocked
+          message: >-
+            Display is on {{ states('sensor.nibe_vvm300_display_row_4') }}; leave it
+            on a main screen (N.0), not a setting screen. Offset
+            {{ curve_step | default(displace) }} not applied.
+  - if:
+      - condition: template
+        value_template: "{{ wait.completed }}"
+    then:
+      - action: input_number.set_value
+        data:
+          value: "{{ target | int }}"
+        target:
+          entity_id: input_number.vvm300_knob_position
+    else:
+      - action: persistent_notification.create
+        data:
+          title: VVM300 curve write failed
+          notification_id: vvm300_curve_write_failed
+          message: >-
+            Knob did not reach {{ target }} (still
+            {{ states('number.nibe_vvm300_display_knob') }}). Offset
+            {{ curve_step | default(displace) }} not applied.

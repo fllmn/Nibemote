@@ -1,0 +1,29 @@
+# The one helper nibeopt needs. Everything else it publishes itself as a
+# pyscript.* entity, so this is the only hand-made piece of the interface.
+#
+# Settings -> Devices & services -> Helpers -> Create helper -> Dropdown, name it
+# "nibeopt mode", options in this order, initial value `shadow`. Or add this
+# block to configuration.yaml and restart:
+#
+#   input_select:
+#     nibeopt_mode:
+#       name: nibeopt mode
+#       options:
+#         - off
+#         - shadow
+#         - advise
+#         - act
+#       initial: shadow
+#       icon: mdi:heat-pump-outline
+#
+# Mode meanings, and why `shadow` is the default after every restart:
+#
+#   off      nothing is written and no advisories are raised; the plan is still
+#            computed and published, so the state is inspectable while it is off
+#   shadow   plan and prediction are published, nothing is written  <- default
+#   advise   same as shadow, but the offset it would have written is advertised
+#   act      the plan's first offset is written to the knob
+#
+# Anything else (unknown, unavailable, missing helper) is read as `shadow`, so a
+# renamed or deleted helper fails closed rather than switching the controller off
+# or on by accident.

@@ -1,0 +1,586 @@
+"""nibeopt — price-aware curve-offset control for a Nibe VVM300.
+
+Home Assistant pyscript app. Every decision comes from ``nibeopt_core``; this
+file only reads entities, calls the planner, publishes what it decided, and
+writes the knob through the guarded script.
+
+Deployment (manual copy, matching how the other pyscript apps are installed):
+
+    nibeopt/nibeopt_core.py        -> config/pyscript/modules/nibeopt_core.py
+    nibeopt/pyscript/nibeopt.py    -> config/pyscript/nibeopt.py
+    nibeopt/pyscript/vvm300-calibrate.py -> config/pyscript/vvm300-calibrate.py
+
+``configuration.yaml`` needs imports enabled for the module copy to load:
+
+    pyscript:
+      allow_all_imports: true
+
+Everything the app publishes is a ``pyscript.*`` entity, so no template helpers
+are needed. The single hand-made helper is ``input_select.nibeopt_mode`` with
+the options off / shadow / advise / act.
+
+It never writes DHW, the curve slope, flow limits or display keys. It writes
+exactly one thing: the curve offset, through
+``script.vvm300_set_heat_curve_displace`` with the ``curve_step`` field.
+"""
+
+import re
+from datetime import datetime, timedelta, timezone
+
+import nibeopt_core as core
+
+CONFIG = {
+    # entities
+    "price_entity": "sensor.nordpool_kwh_se3_sek_3_095_025",
+    "room_entity": "sensor.vardagsrum_temperature",
+    "outdoor_entity": "sensor.nibe_vvm300_f2025_outdoor_temperature",
+    "outdoor_fallback_entity": "sensor.utomhus_temperature",
+    "weather_entity": "weather.ekvagen",
+    "mode_entity": "input_select.nibeopt_mode",
+    "emulation_switch": "switch.nibe_vvm300_enable_display_emulation",
+    "polled_entity": "binary_sensor.nibe_vvm300_display_polled",
+    "screen_row_entity": "sensor.nibe_vvm300_display_row_4",
+    "knob_entity": "number.nibe_vvm300_display_knob",
+    "write_script": "vvm300_set_heat_curve_displace",
+    # timing
+    "interval_h": 0.25,
+    "interval_min": 15,
+    "horizon_h": 24.0,
+    "max_room_age_s": 2400.0,
+    "min_price_coverage_h": 12.0,
+    "forecast_cache_s": 1800.0,
+    "price_trigger_throttle_s": 120.0,
+    # actuator, until the calibration run replaces it
+    "step_k": core.STEP_K,
+    "base": core.DEFAULT_BASE,
+    "readings_per_step": core.READINGS_PER_STEP,
+    # model, hand-set for v0
+    "room_capacity_kwh_per_k": 6.0,
+    "envelope_kw_per_k": 0.25,
+    "radiator_kw_per_k": 0.109,
+    "radiator_exponent": 1.3,
+    "cop_carnot_fraction": 0.42,
+    "curve_points": core.Curve().points,
+    "band_low": 20.5,
+    "band_high": 22.5,
+    "floor": 20.0,
+    "preheat_allowance": 1.0,
+    "max_move_steps": 2,
+    "move_penalty": 0.5,
+}
+
+MAIN_SCREEN = re.compile(r"^\s*\d+\.0")
+
+state.persist("pyscript.nibeopt_last_step", default_value="none")
+state.persist("pyscript.nibeopt_calibration", default_value="none")
+state.persist("pyscript.nibeopt_last_notice", default_value="none")
+
+_forecast_cache = {"at": None, "points": []}
+_tick_clock = {"at": None}
+
+
+# --------------------------------------------------------------------------
+# reading
+# --------------------------------------------------------------------------
+
+
+def _signed(value):
+    """+3 / -3 / 0 — pyscript's evaluator handles this, '+d' format specs less so."""
+    return ("+" + str(value)) if value > 0 else str(value)
+
+
+def _state(entity, default=None):
+    """State of an entity, or `default` when it does not exist yet.
+
+    pyscript raises NameError for an unknown entity instead of returning None,
+    which turns a missing helper or a startup race into a dead app.
+    """
+    try:
+        return state.get(entity)
+    except Exception:
+        return default
+
+
+def _float(entity, default=None):
+    raw = _state(entity)
+    if raw in (None, "", "unknown", "unavailable", "none"):
+        return default
+    try:
+        return float(raw)
+    except (TypeError, ValueError):
+        return default
+
+
+def _age_seconds(entity):
+    """Seconds since the reading was last updated, or 0.0 if it cannot be known.
+
+    A numeric reading that has silently stopped updating is the one failure the
+    value itself cannot reveal, so this prefers the entity timestamp. If pyscript
+    cannot supply one, the health check falls back to what the state says, which
+    still catches `unavailable` and `unknown`.
+    """
+    stamp = None
+    try:
+        domain, _, name = entity.partition(".")
+        holder = globals().get(domain)
+        if holder is not None:
+            stamp = getattr(getattr(holder, name), "last_updated", None)
+    except Exception:
+        stamp = None
+    if not isinstance(stamp, datetime):
+        return 0.0
+    if stamp.tzinfo is None:
+        stamp = stamp.replace(tzinfo=timezone.utc)
+    return (datetime.now(timezone.utc) - stamp.astimezone(timezone.utc)).total_seconds()
+
+
+def _as_datetime(value):
+    """Datetime from whatever the attribute holds: datetime, ISO string or proxy.
+
+    pyscript wraps attribute values, so `isinstance(value, str)` is not a safe
+    gate; stringify and parse instead of trusting the type.
+    """
+    if isinstance(value, datetime):
+        moment = value
+    else:
+        try:
+            moment = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+        except ValueError:
+            return None
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=timezone.utc)
+    return moment.astimezone(timezone.utc)
+
+
+def _quarter_floor(moment):
+    moment = moment.astimezone(timezone.utc)
+    return moment.replace(
+        minute=(moment.minute // CONFIG["interval_min"]) * CONFIG["interval_min"],
+        second=0,
+        microsecond=0,
+    )
+
+
+def _price_points():
+    try:
+        attributes = state.getattr(CONFIG["price_entity"]) or {}
+    except Exception:
+        attributes = {}
+    points = {}
+    for key in ("raw_today", "raw_tomorrow", "raw"):
+        try:
+            entries = attributes.get(key) or []
+        except Exception:
+            entries = []
+        for entry in entries:
+            try:
+                start = _as_datetime(entry.get("start"))
+                value = entry.get("value")
+            except Exception:
+                continue
+            if start is None or value is None:
+                continue
+            try:
+                points[start] = float(value)
+            except (TypeError, ValueError):
+                continue
+    return points
+
+
+def _price_attribute_report():
+    """What the price entity actually offers, for the log when parsing fails."""
+    try:
+        attributes = state.getattr(CONFIG["price_entity"]) or {}
+        keys = list(attributes.keys())
+    except Exception as error:
+        return "attributes unreadable: " + str(error)
+    report = "attributes " + str(keys)
+    for key in ("raw_today", "raw_tomorrow", "raw"):
+        try:
+            entries = attributes.get(key)
+        except Exception:
+            entries = None
+        if entries:
+            try:
+                first = entries[0]
+                report += "; " + key + "[0]=" + str(first)
+            except Exception:
+                report += "; " + key + " present"
+            break
+    return report
+
+
+def _price_series(now, intervals):
+    """Prices in SEK/kWh on the interval grid, from the current interval on."""
+    points = _price_points()
+    start = _quarter_floor(now)
+    series = []
+    gaps = 0
+    for k in range(intervals):
+        stamp = start + timedelta(minutes=CONFIG["interval_min"] * k)
+        value = points.get(stamp)
+        if value is None:
+            gaps += 1
+            if gaps > 1 or not series:
+                break
+            value = series[-1]
+        else:
+            gaps = 0
+        series.append(value)
+    coverage_h = len(series) * CONFIG["interval_h"]
+    return series, coverage_h
+
+
+def _forecast_points():
+    now = datetime.now(timezone.utc)
+    cached_at = _forecast_cache["at"]
+    if cached_at is not None and (now - cached_at).total_seconds() < CONFIG["forecast_cache_s"]:
+        return _forecast_cache["points"]
+    points = []
+    try:
+        try:
+            response = service.call(
+                "weather",
+                "get_forecasts",
+                entity_id=CONFIG["weather_entity"],
+                type="hourly",
+                return_response=True,
+            )
+        except TypeError:
+            # older pyscript cannot ask for a service response; no forecast is tolerable
+            response = service.call(
+                "weather",
+                "get_forecasts",
+                entity_id=CONFIG["weather_entity"],
+                type="hourly",
+            )
+        payload = (response or {}).get("response", response) or {}
+        entries = (payload.get(CONFIG["weather_entity"]) or {}).get("forecast") or []
+        for entry in entries:
+            moment = _as_datetime(entry.get("datetime"))
+            temperature = entry.get("temperature")
+            if moment is None or temperature is None:
+                continue
+            points.append((moment, float(temperature)))
+        points.sort()
+    except Exception as error:
+        log.debug("nibeopt: no weather forecast (%s)", error)
+        points = []
+    _forecast_cache["at"] = now
+    _forecast_cache["points"] = points
+    return points
+
+
+def _outdoor_series(now, count):
+    fallback = _float(CONFIG["outdoor_entity"])
+    if fallback is None:
+        fallback = _float(CONFIG["outdoor_fallback_entity"], 5.0)
+    points = _forecast_points()
+    start = _quarter_floor(now)
+    series = []
+    for k in range(count):
+        stamp = start + timedelta(minutes=CONFIG["interval_min"] * k)
+        value = None
+        if points:
+            if stamp <= points[0][0]:
+                value = points[0][1]
+            elif stamp >= points[-1][0]:
+                value = points[-1][1]
+            else:
+                for (left_at, left), (right_at, right) in zip(points, points[1:]):
+                    if left_at <= stamp <= right_at:
+                        span = (right_at - left_at).total_seconds() or 1.0
+                        share = (stamp - left_at).total_seconds() / span
+                        value = left + (right - left) * share
+                        break
+        series.append(float(fallback if value is None else value))
+    return series
+
+
+def _mode():
+    raw = _state(CONFIG["mode_entity"])
+    return raw if raw in core.MODES else core.MODE_SHADOW
+
+
+def _calibration():
+    raw = _state("pyscript.nibeopt_calibration")
+    try:
+        base, readings = [float(part) for part in str(raw).split(",")[:2]]
+        return base, readings
+    except (TypeError, ValueError):
+        return float(CONFIG["base"]), float(CONFIG["readings_per_step"])
+
+
+def _actuator():
+    base, readings = _calibration()
+    return core.Actuator(base=base, readings_per_step=readings, step_k=CONFIG["step_k"])
+
+
+def _last_step():
+    raw = _state("pyscript.nibeopt_last_step")
+    try:
+        return int(float(raw))
+    except (TypeError, ValueError):
+        return None
+
+
+# --------------------------------------------------------------------------
+# deciding
+# --------------------------------------------------------------------------
+
+
+def _model():
+    """The plant, curve and comfort settings as core objects (cheap to build)."""
+    return dict(
+        curve=core.Curve(points=CONFIG["curve_points"]),
+        plant=core.Plant(
+            room_capacity_kwh_per_k=CONFIG["room_capacity_kwh_per_k"],
+            envelope_kw_per_k=CONFIG["envelope_kw_per_k"],
+            radiator_kw_per_k=CONFIG["radiator_kw_per_k"],
+            radiator_exponent=CONFIG["radiator_exponent"],
+            cop_carnot_fraction=CONFIG["cop_carnot_fraction"],
+        ),
+        comfort=core.Comfort(
+            band_low=CONFIG["band_low"],
+            band_high=CONFIG["band_high"],
+            floor=CONFIG["floor"],
+            preheat_allowance=CONFIG["preheat_allowance"],
+        ),
+        config=core.PlanConfig(
+            interval_h=CONFIG["interval_h"],
+            horizon_h=CONFIG["horizon_h"],
+            max_move_steps=CONFIG["max_move_steps"],
+            move_penalty=CONFIG["move_penalty"],
+        ),
+    )
+
+
+def _publish(plan, decision, coverage_h, outdoor_ok, commanded):
+    """Publish the decision. ``commanded`` is the offset we last wrote, which is
+    the durable record: the plan is a wish, the commanded offset is history."""
+    try:
+        if commanded is not None:
+            state.set(
+                "pyscript.nibeopt_curve_offset",
+                str(commanded),
+                {
+                    "friendly_name": "nibeopt curve offset",
+                    "unit_of_measurement": "step",
+                    "state_class": "measurement",
+                    "icon": "mdi:tune-vertical",
+                },
+            )
+        state.set(
+            "pyscript.nibeopt_plan",
+            _signed(plan.first_step),
+            {
+                "reason": decision.reason,
+                "friendly_name": "nibeopt plan",
+                "offsets": ",".join([str(step) for step in plan.offsets]),
+                "room": ",".join([str(round(value, 2)) for value in plan.room]),
+                "predicted_cost": plan.cost,
+                "feasible": plan.feasible,
+                "min_room": plan.min_room,
+                "price_coverage_h": round(coverage_h, 2),
+                "weather_forecast": outdoor_ok,
+                "notes": "; ".join(plan.notes),
+                "candidates": "; ".join(
+                    [_signed(step) + " at " + str(cost) for step, cost in plan.candidates]
+                ),
+                "icon": "mdi:chart-timeline-variant",
+            },
+        )
+        state.set(
+            "pyscript.nibeopt_predicted_cost",
+            str(round(plan.cost, 2)),
+            {
+                "friendly_name": "nibeopt predicted cost",
+                "unit_of_measurement": "SEK",
+                "icon": "mdi:cash-clock",
+            },
+        )
+        state.set(
+            "pyscript.nibeopt_holding",
+            "off" if decision.write else "on",
+            {
+                "friendly_name": "nibeopt holding",
+                "reason": decision.reason,
+                "icon": "mdi:hand-back-right-outline",
+            },
+        )
+        state.set(
+            "pyscript.nibeopt_advisories",
+            str(len(decision.advisories)),
+            {
+                "friendly_name": "nibeopt advisories",
+                "messages": " | ".join(decision.advisories),
+                "icon": "mdi:alert-circle-outline",
+            },
+        )
+    except Exception as error:
+        log.warning("nibeopt: could not publish state (%s)", error)
+
+
+def _notify(reason, message):
+    if _state("pyscript.nibeopt_last_notice") == reason:
+        return
+    state.set("pyscript.nibeopt_last_notice", reason)
+    try:
+        persistent_notification.create(
+            title="nibeopt",
+            message=message,
+            notification_id="nibeopt",
+        )
+    except Exception as error:
+        log.warning("nibeopt: could not notify (%s)", error)
+
+
+# --------------------------------------------------------------------------
+# acting
+# --------------------------------------------------------------------------
+
+
+@time_trigger("startup")
+def nibeopt_startup():
+    log.info("nibeopt: loaded, mode is %s", _mode())
+    nibeopt_tick("startup")
+
+
+@time_trigger("cron(0,15,30,45 * * * *)")
+def nibeopt_quarter():
+    nibeopt_tick("quarter")
+
+
+@state_trigger(CONFIG["price_entity"])
+def nibeopt_on_price(value=None, old_value=None, **kwargs):
+    now = datetime.now(timezone.utc)
+    last = _tick_clock["at"]
+    if last is not None and (now - last).total_seconds() < CONFIG["price_trigger_throttle_s"]:
+        return
+    nibeopt_tick("price")
+
+
+@service
+def nibeopt_run():
+    """Manual trigger: Developer Tools -> Actions -> pyscript.nibeopt_run."""
+    return nibeopt_tick("manual")
+
+
+def nibeopt_tick(trigger=""):
+    now = datetime.now(timezone.utc)
+    _tick_clock["at"] = now
+    intervals = int(round(CONFIG["horizon_h"] / CONFIG["interval_h"]))
+
+    room = _float(CONFIG["room_entity"])
+    prices, coverage_h = _price_series(now, intervals)
+    outdoor_ok = bool(_forecast_points())
+    mode = _mode()
+    actuator = _actuator()
+    last_step = _last_step()
+
+    if room is None or not prices:
+        reason = "no_room_data" if room is None else "no_prices"
+        log.warning("nibeopt: holding (%s)", reason)
+        if reason == "no_prices":
+            log.warning("nibeopt: price parsing found nothing in %s", _price_attribute_report())
+        try:
+            state.set(
+                "pyscript.nibeopt_holding",
+                "on",
+                {"friendly_name": "nibeopt holding", "reason": reason},
+            )
+        except Exception:
+            pass
+        return {"ok": False, "reason": reason}
+
+    outdoor = _outdoor_series(now, len(prices))
+    # Called inline, not through task.executor: pyscript wraps imported module
+    # functions, and its executor rejects anything that is not a plain Python
+    # function, so the wrapped planner is refused. The price is a sub-second
+    # block of the event loop once per quarter hour, which is acceptable for a
+    # 15-minute cadence; a shorter horizon would cut it further if it ever bites.
+    plan = core.make_plan(
+        room_c=room,
+        prices=prices,
+        outdoor=outdoor,
+        current_step=last_step if last_step is not None else 0,
+        actuator=actuator,
+        **_model(),
+    )
+
+    health = core.Health(
+        mode=mode,
+        emulating=_state(CONFIG["emulation_switch"]) == "on",
+        display_polled=_state(CONFIG["polled_entity"]) == "on",
+        main_screen=bool(MAIN_SCREEN.match(str(_state(CONFIG["screen_row_entity"]) or ""))),
+        room_age_s=_age_seconds(CONFIG["room_entity"]),
+        price_coverage_h=coverage_h,
+        observed_reading=_float(CONFIG["knob_entity"]),
+        last_step=last_step,
+    )
+    decision = core.decide(
+        plan=plan,
+        health=health,
+        actuator=actuator,
+        config=core.PolicyConfig(
+            max_room_age_s=CONFIG["max_room_age_s"],
+            min_price_coverage_h=CONFIG["min_price_coverage_h"],
+        ),
+    )
+
+    advisories = list(decision.advisories)
+    if not outdoor_ok:
+        advisories.append("no weather forecast: using the current outdoor temperature")
+
+    wrote = None
+    if decision.write:
+        try:
+            getattr(script, CONFIG["write_script"])(curve_step=decision.step)
+        except Exception as error:
+            log.error("nibeopt: write rejected (%s)", error)
+            advisories.append(
+                "write of offset " + _signed(decision.step) + " rejected: " + str(error)
+                + " (does the curve script have the curve_step field?)"
+            )
+            decision = core.Decision(
+                write=False,
+                step=decision.step,
+                reason="write_rejected",
+                advisories=tuple(advisories),
+                demote=decision.demote,
+            )
+        else:
+            state.set("pyscript.nibeopt_last_step", str(decision.step))
+            wrote = decision.step
+            log.info(
+                "nibeopt: wrote offset %+d (was %s) cost %.2f SEK min room %.1f C",
+                decision.step,
+                last_step,
+                plan.cost,
+                plan.min_room,
+            )
+
+    commanded = wrote if wrote is not None else last_step
+    _publish(plan, decision, coverage_h, outdoor_ok, commanded)
+
+    if wrote is not None:
+        return {"ok": True, "wrote": wrote, "reason": "write"}
+
+    log.info(
+        "nibeopt: %s (plan %+d, cost %.2f SEK, min room %.1f C)",
+        decision.reason,
+        plan.first_step,
+        plan.cost,
+        plan.min_room,
+    )
+
+    if decision.demote and mode == core.MODE_ACT:
+        try:
+            input_select.select_option(entity_id=CONFIG["mode_entity"], option=core.MODE_SHADOW)
+        except Exception as error:
+            log.warning("nibeopt: could not demote to shadow (%s)", error)
+
+    for advisory in advisories:
+        _notify(advisory, advisory)
+
+    return {"ok": True, "wrote": None, "reason": decision.reason, "plan": plan.first_step}

@@ -1,0 +1,676 @@
+"""nibeopt core: quantiser, plant model, planner and hold policy.
+
+Pure Python, no Home Assistant and no nibemote imports, so the whole decision
+path runs in a plain interpreter and is covered by pytest. The pyscript app
+(``pyscript/nibeopt.py``) is the only code that touches entities.
+
+Units
+-----
+curve offset    integer steps, positive = warmer curve (the control variable)
+step            1.9 K of flow setpoint; the VVM300's own quantisation
+encoder reading 0-255, 12.75 readings per step; not an offset
+temperature     degrees C for room, outdoor and flow
+energy          kWh, thermal unless the name says electric
+power           kW
+money           SEK
+
+The planner solves a shortest path with a **hard** comfort floor: transitions
+that would take the predicted room below the floor are removed. If no path
+survives, the floor is re-solved as a steep price so a plan still exists, and
+that plan is marked infeasible — which is what stops it being written.
+"""
+
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass
+from typing import List, Optional, Sequence, Tuple
+
+# Measured on the machine, 2026-12-01, by walking menu 2.2 and reading the flow
+# setpoint on menu 2.0: readings 0/77/84/119/126/133/255 showed offsets
+# -10/-4/-3/-1/0/0/+10, and 4 steps of offset moved the setpoint 30.1 -> 37.7 C.
+STEP_K = 1.9
+READINGS_PER_STEP = 12.75
+DEFAULT_BASE = 128.0
+STEP_LIMIT = 10
+READING_MIN = 0.0
+READING_MAX = 255.0
+
+
+# --------------------------------------------------------------------------
+# actuator: the knob and its reachable range
+# --------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Actuator:
+    """The front-panel knob: an absolute encoder the VVM300 quantises to steps.
+
+    ``base`` is the reading that means offset 0; ``readings_per_step`` is how
+    many readings make one step. Both come from the calibration run. With the
+    defaults (base 133, 14 readings per step) the reachable range is -9..+8,
+    which is narrower and more upward-biased than the VVM300's -10..+10.
+    """
+
+    base: float = DEFAULT_BASE
+    readings_per_step: float = READINGS_PER_STEP
+    step_k: float = STEP_K
+
+    def placement(self, step: int) -> int:
+        """Encoder reading for an offset, saturated at what the encoder reaches."""
+        reading = int(round(self.base + step * self.readings_per_step))
+        return int(max(READING_MIN, min(READING_MAX, reading)))
+
+    def step_for_reading(self, reading: float) -> int:
+        """What the pump shows for a reading: round((reading - base) / per step)."""
+        return int(round((float(reading) - self.base) / self.readings_per_step))
+
+    def reachable(self, step: int) -> bool:
+        """True when this offset's placement reads back as this offset.
+
+        A round trip, not a range check: a request past the encoder's end still
+        lands on it, so saturation has to be part of the answer. With base 128
+        the accepted range is the pump's whole -10..+10, which is why base 128
+        is the number to calibrate for.
+        """
+        return self.step_for_reading(self.placement(step)) == step
+
+    def steps(self) -> Tuple[int, ...]:
+        return tuple([step for step in range(-STEP_LIMIT, STEP_LIMIT + 1) if self.reachable(step)])
+
+    def min_step(self) -> int:
+        """Coldest expressible offset. A method, not a property: pyscript's AST
+        evaluator hands back the getter object instead of calling it."""
+        return self.steps()[0]
+
+    def max_step(self) -> int:
+        """Warmest expressible offset. A method, not a property, see min_step."""
+        return self.steps()[-1]
+
+    def reading(self, step: int) -> int:
+        if not self.reachable(step):
+            raise ValueError("offset " + str(step) + " cannot be expressed on this encoder")
+        return self.placement(step)
+
+    def flow_shift(self, step: int) -> float:
+        """Flow-setpoint shift in K produced by an offset."""
+        return step * self.step_k
+
+    def clamp(self, step: float) -> int:
+        wanted = max(-STEP_LIMIT, min(STEP_LIMIT, int(round(step))))
+        best = self.steps()[0]
+        for candidate in self.steps():
+            if abs(candidate - wanted) < abs(best - wanted):
+                best = candidate
+        return best
+
+
+@dataclass(frozen=True)
+class Calibration:
+    """Result of the one-off reading-to-offset measurement."""
+
+    base: float
+    readings_per_step: float
+    residuals: Tuple[float, ...] = ()
+
+    def actuator(self, step_k: float = STEP_K) -> Actuator:
+        return Actuator(base=self.base, readings_per_step=self.readings_per_step, step_k=step_k)
+
+
+def fit_calibration(samples: Sequence[Tuple[float, float]]) -> Calibration:
+    """Least-squares fit of encoder reading against displayed curve offset.
+
+    ``samples`` are ``(reading, offset)`` pairs read off the VVM300's curve
+    screen. At least two distinct offsets are needed; the slope is the readings
+    per step and the intercept is the base.
+    """
+    points = [(float(offset), float(reading)) for reading, offset in samples]
+    if len(points) < 2:
+        raise ValueError("need at least two calibration samples")
+    if len({offset for offset, _ in points}) < 2:
+        raise ValueError("calibration samples must cover two distinct offsets")
+    n = len(points)
+    sum_x = sum([x for x, _ in points])
+    sum_y = sum([y for _, y in points])
+    sum_xx = sum([x * x for x, _ in points])
+    sum_xy = sum([x * y for x, y in points])
+    denominator = n * sum_xx - sum_x * sum_x
+    if denominator == 0:
+        raise ValueError("calibration samples are degenerate")
+    slope = (n * sum_xy - sum_x * sum_y) / denominator
+    intercept = (sum_y - slope * sum_x) / n
+
+    # The pump rounds, so least squares lands between the real values and the
+    # problem is under-determined: several (base, per step) pairs reproduce every
+    # sample. Search absolute grids -- not offsets from the fit, or the true pair
+    # is never a candidate: coarse first, then fine around the winner. Among the
+    # geometries that reproduce every sample, prefer the smallest worst error,
+    # which is what the pump's rounding bounds at half a count.
+    def score(base: float, per_step: float):
+        if per_step == 0:
+            return None
+        errors = [y - (base + x * per_step) for x, y in points]
+        mismatches = 0
+        for x, y in points:
+            if round((y - base) / per_step) != x:
+                mismatches += 1
+        worst = 0.0
+        total = 0.0
+        for error in errors:
+            if abs(error) > worst:
+                worst = abs(error)
+            total += error * error
+        return (mismatches, worst, total), errors
+
+    def lattice(centre: float, span: float, resolution: float):
+        """Multiples of `resolution` within `span` of `centre`.
+
+        A lattice, not an offset from the estimate: the true geometry is very
+        likely a whole count or a round fraction, and an offset grid anchored on
+        the least-squares answer never lands on it.
+        """
+        low = int(math.ceil((centre - span) / resolution))
+        high = int(math.floor((centre + span) / resolution))
+        return [index * resolution for index in range(low, high + 1)]
+
+    best = None
+    for base in lattice(intercept, 4.0, 0.05):
+        for per_step in lattice(slope, 1.0, 0.05):
+            scored = score(base, per_step)
+            if scored is not None and (best is None or scored[0] < best[0]):
+                best = (scored[0], base, per_step, scored[1])
+    if best is not None:
+        _, coarse_base, coarse_step, _ = best
+        for base in lattice(coarse_base, 0.1, 0.005):
+            for per_step in lattice(coarse_step, 0.1, 0.005):
+                scored = score(base, per_step)
+                if scored is not None and scored[0] < best[0]:
+                    best = (scored[0], base, per_step, scored[1])
+    _, base, per_step, errors = best
+    return Calibration(
+        base=round(base, 3),
+        readings_per_step=round(per_step, 4),
+        residuals=tuple([round(error, 2) for error in errors]),
+    )
+
+
+# --------------------------------------------------------------------------
+# heating curve and plant
+# --------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Curve:
+    """The heating curve as a lookup: outdoor temperature -> flow setpoint.
+
+    Anchored on the machine: at 4.1 C outdoor and offset 0 the panel showed a
+    37.7 C flow setpoint (menu 2.0), and this table gives 37.5 C there. The rest
+    of the shape is a plausible middle curve; replace the points as more of the
+    curve is measured. Values outside the table are extrapolated from the end
+    segments and clipped to a sane flow range.
+    """
+
+    points: Tuple[Tuple[float, float], ...] = (
+        (20.0, 27.0),
+        (15.0, 31.0),
+        (10.0, 34.0),
+        (5.0, 37.0),
+        (0.0, 40.0),
+        (-5.0, 43.5),
+        (-10.0, 47.0),
+        (-15.0, 51.0),
+        (-20.0, 55.0),
+    )
+
+    def flow(self, outdoor_c: float) -> float:
+        points = list(self.points)
+        points.sort()
+        if outdoor_c <= points[0][0]:
+            (x0, y0), (x1, y1) = points[0], points[1]
+        elif outdoor_c >= points[-1][0]:
+            (x0, y0), (x1, y1) = points[-2], points[-1]
+        else:
+            (x0, y0), (x1, y1) = points[0], points[1]
+            for lower, upper in zip(points, points[1:]):
+                if lower[0] <= outdoor_c <= upper[0]:
+                    (x0, y0), (x1, y1) = lower, upper
+                    break
+        flow = y0 + (y1 - y0) * (outdoor_c - x0) / (x1 - x0)
+        return min(80.0, max(15.0, flow))
+
+
+@dataclass(frozen=True)
+class Plant:
+    """1R1C house plus a radiator law and a Carnot-style COP.
+
+    Hand-set for v0 and meant to be refitted from recorded history. The radiator
+    coefficient is anchored on the measurement: 37.7 C of flow holds about 21 C
+    at 4.1 C outdoor. One step is worth about 2.5 K of steady-state room
+    temperature there.
+    """
+
+    room_capacity_kwh_per_k: float = 6.0
+    envelope_kw_per_k: float = 0.25
+    radiator_kw_per_k: float = 0.109
+    radiator_exponent: float = 1.3
+    cop_carnot_fraction: float = 0.42
+    cop_min: float = 1.5
+    cop_max: float = 6.0
+
+    def heat_kw(self, flow_c: float, room_c: float) -> float:
+        drive = flow_c - room_c
+        if drive <= 0.0:
+            return 0.0
+        return self.radiator_kw_per_k * drive ** self.radiator_exponent
+
+    def cop(self, flow_c: float, outdoor_c: float) -> float:
+        lift = flow_c - outdoor_c
+        if lift <= 1.0:
+            return self.cop_max
+        value = self.cop_carnot_fraction * (flow_c + 273.15) / lift
+        return min(self.cop_max, max(self.cop_min, value))
+
+    def next_room(self, room_c: float, outdoor_c: float, flow_c: float, interval_h: float) -> float:
+        net_kw = self.heat_kw(flow_c, room_c) - self.envelope_kw_per_k * (room_c - outdoor_c)
+        return room_c + net_kw * interval_h / self.room_capacity_kwh_per_k
+
+    def steady_room_gain_per_step(
+        self, actuator: Actuator, curve: Curve, outdoor_c: float, room_c: float = 21.0
+    ) -> float:
+        """Steady-state room-temperature change per curve-offset step."""
+        flow = curve.flow(outdoor_c)
+        return (self.heat_kw(flow + actuator.flow_shift(1), room_c) - self.heat_kw(flow, room_c)) / self.envelope_kw_per_k
+
+
+# --------------------------------------------------------------------------
+# comfort
+# --------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Comfort:
+    """Band, floor and preheat allowance.
+
+    ``weight_band`` is deliberately larger than the marginal energy value of a
+    kelvin (about 1.7 SEK per K per hour at 0 C outdoor and 1 SEK/kWh): a
+    planner that only matches it drifts to the bottom of the band and spends the
+    model's error as comfort. ``weight_floor`` only matters in the infeasible
+    fallback, where the floor is priced because it cannot be constrained.
+    """
+
+    band_low: float = 20.5
+    band_high: float = 22.5
+    floor: float = 20.0
+    preheat_allowance: float = 1.0
+    preheat_lookahead_h: float = 6.0
+    preheat_price_percentile: float = 80.0
+    weight_floor: float = 1000.0
+    weight_band: float = 5.0
+
+    def upper_limit(self, preheat: bool) -> float:
+        return self.band_high + (self.preheat_allowance if preheat else 0.0)
+
+    def cost(self, room_c: float, upper_limit: float) -> float:
+        """Comfort penalty in SEK per hour at a given room temperature."""
+        if room_c < self.floor:
+            return self.weight_floor * (self.floor - room_c)
+        if room_c > upper_limit:
+            return self.weight_band * (room_c - upper_limit)
+        if room_c < self.band_low:
+            return self.weight_band * (self.band_low - room_c)
+        return 0.0
+
+
+# --------------------------------------------------------------------------
+# planner
+# --------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class PlanConfig:
+    """Bounds for the candidate search.
+
+    The search is deliberately small: pyscript evaluates this module through its
+    own AST interpreter, so every loop iteration costs orders of magnitude more
+    than under CPython. The candidate count times the horizon is the whole budget.
+    """
+
+    interval_h: float = 0.25
+    horizon_h: float = 24.0
+    max_move_steps: int = 2
+    move_penalty: float = 0.5
+    expensive_quantile: float = 80.0
+    preheat_leads_h: Tuple[float, ...] = (2.0, 4.0)
+    expensive_steps: Tuple[int, ...] = (-4, -6, -8, -10)
+    cheap_steps: Tuple[int, ...] = (0, 2)
+    constant_steps: Tuple[int, ...] = (-10, -8, -6, -4, -2, 0, 2, 4)
+
+
+@dataclass(frozen=True)
+class Plan:
+    offsets: Tuple[int, ...]
+    room: Tuple[float, ...]
+    cost: float
+    feasible: bool
+    min_room: float
+    first_step: int
+    notes: Tuple[str, ...] = ()
+    # Best feasible candidates as (first offset, cost), cheapest first. Published
+    # so a flat plan can be told apart from a search that never discriminates.
+    candidates: Tuple[Tuple[int, float], ...] = ()
+
+
+def _percentile(values: Sequence[float], pct: float) -> float:
+    data = []
+    for value in values:
+        data.append(value)
+    data.sort()
+    if not data:
+        return float("-inf")
+    if len(data) == 1:
+        return data[0]
+    rank = (len(data) - 1) * max(0.0, min(100.0, pct)) / 100.0
+    low = int(math.floor(rank))
+    high = int(math.ceil(rank))
+    if low == high:
+        return data[low]
+    return data[low] + (data[high] - data[low]) * (rank - low)
+
+
+def _schedules(prices, threshold, actuator, config, current_step):
+    """Candidate offset schedules: constants, plus preheat/coast shapes.
+
+    A shape is: coast while the price is above the threshold, preheat for the
+    lead time before such a stretch, sit on the curve otherwise. Enumerating a
+    few of each keeps the search bounded and still lets the planner trade a
+    kelvin of preheat against a price ratio.
+    """
+    length = len(prices)
+    window = int(config.max_move_steps)
+    low = current_step - window
+    high = current_step + window
+
+    # clamp() rebuilds the reachable set every call and curve.flow() rebuilds and
+    # sorts its table every call. Both are schedule-independent, and under
+    # pyscript's interpreter calling them per interval cost ~30 s per run, so the
+    # distinct offsets are resolved once and the flow series priced once.
+    wanted = []
+    for group in (config.constant_steps, config.expensive_steps, config.cheap_steps):
+        for step in group:
+            wanted.append(step)
+    wanted.append(0)
+    wanted.append(current_step)
+    clamped = {}
+    for step in wanted:
+        clamped[step] = actuator.clamp(step)
+    coldest = actuator.min_step()
+    warmest = actuator.max_step()
+
+    def first_step(step):
+        return max(coldest, min(warmest, max(low, min(high, step))))
+
+    schedules = []
+    for step in config.constant_steps:
+        schedule = [clamped[step]] * length
+        schedule[0] = first_step(schedule[0])
+        schedules.append(schedule)
+
+    for lead_h in config.preheat_leads_h:
+        lead = max(1, int(round(lead_h / config.interval_h)))
+        for expensive in config.expensive_steps:
+            for cheap in config.cheap_steps:
+                schedule = []
+                for k in range(length):
+                    if prices[k] > threshold:
+                        schedule.append(clamped[expensive])
+                    else:
+                        hot_ahead = False
+                        for j in range(k, min(length, k + lead)):
+                            if prices[j] > threshold:
+                                hot_ahead = True
+                                break
+                        if hot_ahead:
+                            schedule.append(clamped[cheap])
+                        else:
+                            schedule.append(clamped[0])
+                schedule[0] = first_step(schedule[0])
+                schedules.append(schedule)
+    return schedules
+
+
+def _simulate(schedule, room_c, prices, outdoor, upper_limits, actuator, flow_curve, plant, comfort, config):
+    """Run one schedule through the plant; return the room trace, cost, minimum.
+
+    ``flow_curve`` is the offset-free flow setpoint per interval, priced once for
+    all candidates because it does not depend on the schedule.
+    """
+    interval = config.interval_h
+    room = float(room_c)
+    total = 0.0
+    rooms = [room]
+    min_room = room
+    previous = None
+    for k in range(len(schedule)):
+        step = schedule[k]
+        flow = flow_curve[k] + actuator.flow_shift(step)
+        heat = plant.heat_kw(flow, room)
+        total += prices[k] * heat * interval / plant.cop(flow, outdoor[k])
+        if previous is not None:
+            total += config.move_penalty * abs(step - previous)
+        room = room + (
+            heat - plant.envelope_kw_per_k * (room - outdoor[k])
+        ) * interval / plant.room_capacity_kwh_per_k
+        total += comfort.cost(room, upper_limits[k]) * interval
+        rooms.append(room)
+        if room < min_room:
+            min_room = room
+        previous = step
+    return rooms, total, min_room
+
+
+def make_plan(
+    *,
+    room_c: float,
+    prices: Sequence[float],
+    outdoor: Sequence[float],
+    current_step: int,
+    actuator: Optional[Actuator] = None,
+    curve: Optional[Curve] = None,
+    plant: Optional[Plant] = None,
+    comfort: Optional[Comfort] = None,
+    config: Optional[PlanConfig] = None,
+) -> Plan:
+    """Pick the cheapest feasible schedule from a bounded candidate set.
+
+    Same contract as ever: only ``first_step`` is written, and the first step is
+    always within the move limit of where the knob is. The difference from a
+    dynamic program is that the plan is one of a few dozen shapes rather than the
+    optimum over all 21^N paths; that is the price of running inside pyscript.
+    """
+    actuator = actuator or Actuator()
+    curve = curve or Curve()
+    plant = plant or Plant()
+    comfort = comfort or Comfort()
+    config = config or PlanConfig()
+
+    length = min(
+        len(prices), len(outdoor), max(1, int(round(config.horizon_h / config.interval_h)))
+    )
+    if length <= 0:
+        raise ValueError("empty price or outdoor series")
+    prices = [float(value) for value in prices[:length]]
+    outdoor = [float(value) for value in outdoor[:length]]
+
+    threshold = _percentile(prices, comfort.preheat_price_percentile)
+    lookahead = max(1, int(round(comfort.preheat_lookahead_h / config.interval_h)))
+    upper_limits = []
+    for k in range(length):
+        preheat = False
+        for j in range(k, min(length, k + lookahead)):
+            if prices[j] > threshold:
+                preheat = True
+                break
+        upper_limits.append(comfort.upper_limit(preheat))
+
+    current = actuator.clamp(current_step)
+    flow_curve = [curve.flow(value) for value in outdoor]
+    schedules = _schedules(prices, threshold, actuator, config, current)
+
+    best = None
+    fallback = None
+    scored = []
+    for index in range(len(schedules)):
+        schedule = schedules[index]
+        rooms, cost, min_room = _simulate(
+            schedule, room_c, prices, outdoor, upper_limits, actuator, flow_curve, plant, comfort, config
+        )
+        candidate = (cost, index, schedule, rooms, min_room)
+        if min_room >= comfort.floor - 1e-9:
+            scored.append((cost, index))
+            if best is None or cost < best[0]:
+                best = candidate
+        elif fallback is None or cost < fallback[0]:
+            fallback = candidate
+
+    feasible = best is not None
+    chosen = best if feasible else fallback
+    if chosen is None:
+        step = actuator.max_step()
+        schedule = [step] * length
+        rooms, cost, min_room = _simulate(
+            schedule, room_c, prices, outdoor, upper_limits, actuator, flow_curve, plant, comfort, config
+        )
+        chosen = (cost, -1, schedule, rooms, min_room)
+
+    cost, index, schedule, rooms, min_room = chosen
+    notes = []
+    if not feasible:
+        notes.append(
+            "no candidate holds the comfort floor; minimum " + str(round(min_room, 1))
+            + " C, warmest offset " + str(actuator.max_step())
+        )
+    if min(schedule) == actuator.min_step():
+        notes.append("cold end of the reachable range in use")
+    if max(schedule) == actuator.max_step():
+        notes.append("warm end of the reachable range in use")
+    notes.append("chosen from " + str(len(schedules)) + " candidates over " + str(length) + " intervals")
+    scored.sort()
+    candidates = tuple(
+        [(int(schedules[entry[1]][0]), round(entry[0], 2)) for entry in scored[:3]]
+    )
+
+    return Plan(
+        offsets=tuple([int(step) for step in schedule]),
+        room=tuple([round(value, 3) for value in rooms]),
+        cost=round(cost, 3),
+        feasible=feasible,
+        min_room=round(min_room, 3),
+        first_step=int(schedule[0]),
+        notes=tuple(notes),
+        candidates=candidates,
+    )
+
+
+# --------------------------------------------------------------------------
+# policy: may this plan be written, and is the data good enough
+# --------------------------------------------------------------------------
+
+MODE_OFF = "off"
+MODE_SHADOW = "shadow"
+MODE_ADVISE = "advise"
+MODE_ACT = "act"
+MODES = (MODE_OFF, MODE_SHADOW, MODE_ADVISE, MODE_ACT)
+
+
+@dataclass(frozen=True)
+class PolicyConfig:
+    # The living-room sensor is a sleepy battery device: it reports about every
+    # 30 minutes and reads `unavailable` in between. A 1800 s bound would treat a
+    # perfectly healthy sensor as stale for part of every cycle; 2400 s still
+    # catches a device that has actually stopped.
+    max_room_age_s: float = 2400.0
+    min_price_coverage_h: float = 12.0
+    fallback_step: str = "warmest"
+
+
+@dataclass(frozen=True)
+class Health:
+    """Everything the policy needs to know about the world beyond the plan."""
+
+    mode: str = MODE_SHADOW
+    emulating: bool = True
+    display_polled: bool = True
+    main_screen: bool = True
+    room_age_s: float = 0.0
+    price_coverage_h: float = 36.0
+    observed_reading: Optional[float] = None
+    last_step: Optional[int] = None
+
+
+@dataclass(frozen=True)
+class Decision:
+    write: bool
+    step: Optional[int]
+    reason: str
+    advisories: Tuple[str, ...] = ()
+    demote: bool = False
+
+
+def decide(
+    *,
+    plan: Plan,
+    health: Health,
+    actuator: Optional[Actuator] = None,
+    config: Optional[PolicyConfig] = None,
+) -> Decision:
+    """Gate a plan on mode, data health and manual override.
+
+    The order matters: data problems outrank the plan, and a foreign write
+    outranks everything except being switched off. ``demote`` asks the caller to
+    drop to shadow, because a controller with no readback that has lost the knob
+    cannot tell its own writes from someone else's.
+    """
+    actuator = actuator or Actuator()
+    config = config or PolicyConfig()
+    advisories: List[str] = []
+
+    if health.mode == MODE_OFF:
+        return Decision(write=False, step=None, reason="mode_off")
+
+    step = plan.first_step
+    if not plan.feasible:
+        step = actuator.max_step() if config.fallback_step == "warmest" else actuator.clamp(plan.first_step)
+        advisories.append(
+            "plan cannot hold " + str(round(plan.min_room, 1)) + " C; using offset "
+            + str(step) + " instead"
+        )
+
+    if health.mode != MODE_ACT:
+        return Decision(write=False, step=None, reason="mode_" + health.mode, advisories=tuple(advisories))
+
+    if health.room_age_s > config.max_room_age_s:
+        return Decision(write=False, step=None, reason="stale_room", advisories=tuple(advisories))
+    if health.price_coverage_h < config.min_price_coverage_h:
+        return Decision(write=False, step=None, reason="prices_incomplete", advisories=tuple(advisories))
+    if not health.emulating:
+        return Decision(write=False, step=None, reason="emulation_off", advisories=tuple(advisories))
+    if not health.display_polled:
+        return Decision(write=False, step=None, reason="display_not_polled", advisories=tuple(advisories))
+    if not health.main_screen:
+        return Decision(write=False, step=None, reason="setting_screen", advisories=tuple(advisories))
+
+    if health.last_step is not None and health.observed_reading is not None:
+        expected = actuator.reading(health.last_step)
+        if abs(float(health.observed_reading) - expected) > 0.5:
+            advisories.append(
+                "knob reads " + str(int(round(float(health.observed_reading))))
+                + ", expected " + str(expected) + ": something else wrote it"
+            )
+            return Decision(
+                write=False, step=None, reason="manual_override", advisories=tuple(advisories), demote=True
+            )
+
+    if health.last_step is not None and step == health.last_step:
+        return Decision(write=False, step=step, reason="unchanged", advisories=tuple(advisories))
+
+    return Decision(write=True, step=step, reason="write", advisories=tuple(advisories))
