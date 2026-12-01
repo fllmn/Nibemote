@@ -42,6 +42,123 @@
      "cards": [
       {
        "type": "heading",
+       "heading": "Plan ahead"
+      },
+      {
+       "type": "custom:apexcharts-card",
+       "graph_span": "25h",
+       "span": {
+        "start": "hour",
+        "offset": "+0h"
+       },
+       "now": {
+        "show": true,
+        "label": "nu"
+       },
+       "header": {
+        "show": true,
+        "title": "Plan 24 h",
+        "show_states": false
+       },
+       "apex_config": {
+        "chart": {
+         "height": "320px"
+        },
+        "legend": {
+         "show": true
+        },
+        "xaxis": {
+         "labels": {
+          "datetimeFormatter": {
+           "hour": "HH:mm"
+          }
+         }
+        },
+        "stroke": {
+         "width": [
+          2,
+          2,
+          0
+         ]
+        },
+        "plotOptions": {
+         "bar": {
+          "columnWidth": "55%"
+         }
+        },
+        "grid": {
+         "strokeDashArray": 4
+        }
+       },
+       "yaxis": [
+        {
+         "id": "offset",
+         "min": -10,
+         "max": 10,
+         "decimals": 0,
+         "apex_config": {
+          "title": {
+           "text": "steg"
+          }
+         }
+        },
+        {
+         "id": "room",
+         "opposite": true,
+         "min": 17,
+         "max": 24,
+         "decimals": 1,
+         "apex_config": {
+          "title": {
+           "text": "\u00b0C"
+          }
+         }
+        },
+        {
+         "id": "price",
+         "show": false
+        }
+       ],
+       "series": [
+        {
+         "entity": "pyscript.nibeopt_plan",
+         "name": "Kurvoffset (steg)",
+         "type": "area",
+         "curve": "stepline",
+         "yaxis_id": "offset",
+         "color": "#2196f3",
+         "opacity": 0.35,
+         "stroke_width": 2,
+         "data_generator": "const rows = JSON.parse((entity.attributes.series) || '[]'); return rows.map(function (r) { return [r.t, r.offset]; });"
+        },
+        {
+         "entity": "pyscript.nibeopt_plan",
+         "name": "Planerad rumstemperatur (\u00b0C)",
+         "type": "line",
+         "curve": "smooth",
+         "yaxis_id": "room",
+         "color": "#ff9800",
+         "stroke_width": 2,
+         "data_generator": "const rows = JSON.parse((entity.attributes.series) || '[]'); return rows.map(function (r) { return [r.t, r.room]; });"
+        },
+        {
+         "entity": "pyscript.nibeopt_plan",
+         "name": "Elpris (SEK/kWh)",
+         "type": "column",
+         "yaxis_id": "price",
+         "color": "#9e9e9e",
+         "opacity": 0.3,
+         "data_generator": "const rows = JSON.parse((entity.attributes.series) || '[]'); return rows.map(function (r) { return [r.t, r.price]; });"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "column_span": 2,
+     "cards": [
+      {
+       "type": "heading",
        "heading": "nibeopt"
       },
       {

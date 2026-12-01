@@ -24,6 +24,7 @@ exactly one thing: the curve offset, through
 ``script.vvm300_set_heat_curve_displace`` with the ``curve_step`` field.
 """
 
+import json
 import re
 from datetime import datetime, timedelta, timezone
 
@@ -370,7 +371,29 @@ def _model():
     )
 
 
-def _publish(plan, decision, coverage_h, outdoor_ok, commanded, origin):
+def _plan_series(now, prices, outdoor, plan):
+    """The plan as timestamped rows, for charts.
+
+    A JSON string, not nested attributes: an ApexCharts data_generator parses it in
+    the browser, and the recorder stays cheaper than with five parallel arrays.
+    """
+    rows = []
+    length = len(plan.offsets)
+    for k in range(length):
+        moment = now + timedelta(minutes=CONFIG["interval_min"] * k)
+        room = plan.room[k] if k < len(plan.room) else plan.room[-1]
+        row = {
+            "t": int(moment.timestamp() * 1000),
+            "offset": int(plan.offsets[k]),
+            "room": round(float(room), 2),
+            "price": round(float(prices[k]), 3) if k < len(prices) else None,
+            "outdoor": round(float(outdoor[k]), 1) if k < len(outdoor) else None,
+        }
+        rows.append(row)
+    return json.dumps(rows)
+
+
+def _publish(plan, decision, coverage_h, outdoor_ok, commanded, origin, series):
     """Publish the decision. ``commanded`` is the offset we last wrote, which is
     the durable record: the plan is a wish, the commanded offset is history."""
     try:
@@ -391,8 +414,8 @@ def _publish(plan, decision, coverage_h, outdoor_ok, commanded, origin):
             {
                 "reason": decision.reason,
                 "friendly_name": "nibeopt plan",
-                "offsets": ",".join([str(step) for step in plan.offsets]),
-                "room": ",".join([str(round(value, 2)) for value in plan.room]),
+                "series": series,
+                "series_fields": "t,offset,room,price,outdoor",
                 "predicted_cost": plan.cost,
                 "feasible": plan.feasible,
                 "min_room": plan.min_room,
@@ -584,7 +607,10 @@ def nibeopt_tick(trigger=""):
             )
 
     commanded = wrote if wrote is not None else last_step
-    _publish(plan, decision, coverage_h, outdoor_ok, commanded, origin)
+    _publish(
+        plan, decision, coverage_h, outdoor_ok, commanded, origin,
+        _plan_series(now, prices, outdoor, plan),
+    )
 
     if wrote is not None:
         return {"ok": True, "wrote": wrote, "reason": "write"}

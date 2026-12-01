@@ -98,6 +98,19 @@ pays for the extra heat. The band is priced above the marginal value of a kelvin
 so the controller does not permanently park on the band's lower edge; coasting
 happens because prices are extreme, not because comfort is cheap.
 
+## Seeing the plan
+
+`pyscript.nibeopt_plan` carries the whole horizon as `series`: one JSON row per
+15-minute interval with the planned offset, the modelled room temperature, the
+price and the outdoor temperature. The heating dashboard plots it with
+`apexcharts-card` (a stepline for the offset on the left axis, the room on the
+right, prices as background columns) over a 25 h window anchored to the current
+hour, so the plan is visible from now to the end of the horizon.
+
+A flat offset line is a real answer, not a missing series: the planner picks the
+cheapest candidate, and "sit on the curve all day" wins often in a mild week. The
+`candidates` attribute shows what it was chosen from.
+
 ## Modes
 
 `input_select.nibeopt_mode` (helper, options in this order, initial `shadow`):
@@ -127,7 +140,7 @@ Publishes (as `pyscript.*` entities, so no template helpers are needed):
 | entity | contents |
 |---|---|
 | `pyscript.nibeopt_curve_offset` | the offset actually commanded, `state_class: measurement` — the durable record that outlives the recorder's retention; it appears after the first write, because before that there is nothing truthful to publish |
-| `pyscript.nibeopt_plan` | the offset the plan wants now; attributes carry the whole series, predicted room, cost, feasibility, notes and the decision reason |
+| `pyscript.nibeopt_plan` | the offset the plan wants now; attributes carry `series`, a JSON array of `{t, offset, room, price, outdoor}` for every interval — that is what the dashboard chart plots — plus `origin_step`, cost, feasibility, the cheapest candidates, notes and the decision reason |
 | `pyscript.nibeopt_predicted_cost` | plan cost in SEK over the horizon |
 | `pyscript.nibeopt_holding` | `on` when the controller is deliberately not writing, with the reason as an attribute |
 | `pyscript.nibeopt_advisories` | count with the messages in an attribute |
