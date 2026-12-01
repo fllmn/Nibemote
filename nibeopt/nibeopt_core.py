@@ -250,7 +250,11 @@ class Plant:
     """
 
     room_capacity_kwh_per_k: float = 6.0
-    envelope_kw_per_k: float = 0.25
+    # Refitted 2026-12-01 from the machine: with the knob on offset 0 and 4.6-5.5 C
+    # outdoor the living room sat at 21.6-21.9 C, where 0.25 predicts 21.0. At 0.23
+    # the model gives 21.59, which matches. One step is worth about 1.1 K of
+    # steady-state room temperature here, not the 2.5 K this docstring used to claim.
+    envelope_kw_per_k: float = 0.23
     radiator_kw_per_k: float = 0.109
     radiator_exponent: float = 1.3
     cop_carnot_fraction: float = 0.42
@@ -306,18 +310,35 @@ class Comfort:
     preheat_price_percentile: float = 80.0
     weight_floor: float = 1000.0
     weight_band: float = 5.0
+    # The temperature to hold in normal operation. Without it the band's interior is
+    # free, so the cheapest plan is always "as cold as the band allows" — a ratchet
+    # that walks the knob down one step a day. This is the price of a kelvin below
+    # the target, outside an expensive stretch; it is what makes a coast a decision
+    # rather than a default.
+    target_c: float = 21.5
+    weight_target: float = 1.0
 
     def upper_limit(self, preheat: bool) -> float:
         return self.band_high + (self.preheat_allowance if preheat else 0.0)
 
-    def cost(self, room_c: float, upper_limit: float) -> float:
-        """Comfort penalty in SEK per hour at a given room temperature."""
+    def cost(self, room_c: float, upper_limit: float, lower_limit: Optional[float] = None) -> float:
+        """Comfort penalty in SEK per hour at a given room temperature.
+
+        ``lower_limit`` is the band's lower edge in normal operation and the floor
+        during an expensive stretch: coasting is supposed to dip below the band
+        there, and only the floor is absolute. Passing None means the band edge.
+        """
+        if lower_limit is None:
+            lower_limit = self.band_low
         if room_c < self.floor:
             return self.weight_floor * (self.floor - room_c)
         if room_c > upper_limit:
             return self.weight_band * (room_c - upper_limit)
-        if room_c < self.band_low:
-            return self.weight_band * (self.band_low - room_c)
+        if room_c < lower_limit:
+            return self.weight_band * (lower_limit - room_c)
+        coasting = lower_limit <= self.floor + 1e-9
+        if room_c < self.target_c and not coasting:
+            return self.weight_target * (self.target_c - room_c)
         return 0.0
 
 
@@ -389,7 +410,32 @@ def _percentile(values: Sequence[float], pct: float) -> float:
     return data[low] + (data[high] - data[low]) * (rank - low)
 
 
-def _schedules(prices, threshold, actuator, config, current_step):
+def _expensive_mask(prices, threshold, config):
+    """Which intervals count as an expensive stretch.
+
+    Cheap gaps shorter than ``merge_gap_intervals`` are absorbed: a spike with a
+    quiet half hour inside it should produce one coast, not two moves.
+    """
+    length = len(prices)
+    mask = []
+    for k in range(length):
+        mask.append(1 if prices[k] > threshold else 0)
+    gap = int(config.merge_gap_intervals)
+    k = 0
+    while k < length:
+        if mask[k] == 0:
+            start = k
+            while k < length and mask[k] == 0:
+                k += 1
+            if start > 0 and k < length and (k - start) <= gap:
+                for m in range(start, k):
+                    mask[m] = 1
+        else:
+            k += 1
+    return mask
+
+
+def _schedules(prices, expensive_mask, actuator, config, current_step):
     """Candidate offset schedules: constants, plus preheat/coast shapes.
 
     A shape is: coast while the price is above the threshold, preheat for the
@@ -421,22 +467,6 @@ def _schedules(prices, threshold, actuator, config, current_step):
     def first_step(step):
         return max(coldest, min(warmest, max(low, min(high, step))))
 
-    expensive_mask = []
-    for k in range(length):
-        expensive_mask.append(1 if prices[k] > threshold else 0)
-    gap = int(config.merge_gap_intervals)
-    k = 0
-    while k < length:
-        if expensive_mask[k] == 0:
-            start = k
-            while k < length and expensive_mask[k] == 0:
-                k += 1
-            if start > 0 and k < length and (k - start) <= gap:
-                for m in range(start, k):
-                    expensive_mask[m] = 1
-        else:
-            k += 1
-
     schedules = []
     for step in config.constant_steps:
         schedule = [clamped[step]] * length
@@ -466,17 +496,24 @@ def _schedules(prices, threshold, actuator, config, current_step):
     return schedules
 
 
-def _simulate(schedule, room_c, prices, outdoor, upper_limits, actuator, flow_curve, plant, comfort, config):
-    """Run one schedule through the plant; return the room trace, cost, minimum.
+def _simulate(
+    schedule, room_c, prices, outdoor, upper_limits, lower_limits, normal_mask,
+    actuator, flow_curve, plant, comfort, config,
+):
+    """Run one schedule through the plant; return the room trace, cost, minimums.
 
     ``flow_curve`` is the offset-free flow setpoint per interval, priced once for
-    all candidates because it does not depend on the schedule.
+    all candidates because it does not depend on the schedule. Two minimums come
+    back: over every interval, and over the intervals that are not an expensive
+    stretch. The second is what the comfort band is judged on, so a coast may dip
+    below the band while it lasts without that counting as living there.
     """
     interval = config.interval_h
     room = float(room_c)
     total = 0.0
     rooms = [room]
     min_room = room
+    min_room_normal = room
     previous = None
     for k in range(len(schedule)):
         step = schedule[k]
@@ -488,12 +525,14 @@ def _simulate(schedule, room_c, prices, outdoor, upper_limits, actuator, flow_cu
         room = room + (
             heat - plant.envelope_kw_per_k * (room - outdoor[k])
         ) * interval / plant.room_capacity_kwh_per_k
-        total += comfort.cost(room, upper_limits[k]) * interval
+        total += comfort.cost(room, upper_limits[k], lower_limits[k]) * interval
         rooms.append(room)
         if room < min_room:
             min_room = room
+        if normal_mask[k] and room < min_room_normal:
+            min_room_normal = room
         previous = step
-    return rooms, total, min_room
+    return rooms, total, min_room, min_room_normal
 
 
 def make_plan(
@@ -542,7 +581,21 @@ def make_plan(
 
     current = actuator.clamp(current_step)
     flow_curve = [curve.flow(value) for value in outdoor]
-    schedules = _schedules(prices, threshold, actuator, config, current)
+    # During an expensive stretch the permitted range widens to the floor, so a
+    # coast may dip below the band; outside one the band edge holds. Without this
+    # the only way to get a deeper deflection was to lower the band for the whole
+    # day, which the planner answered with a permanent setback instead of a coast.
+    expensive_mask = _expensive_mask(prices, threshold, config)
+    lower_limits = []
+    normal_mask = []
+    for k in range(length):
+        if expensive_mask[k]:
+            lower_limits.append(comfort.floor)
+            normal_mask.append(0)
+        else:
+            lower_limits.append(comfort.band_low)
+            normal_mask.append(1)
+    schedules = _schedules(prices, expensive_mask, actuator, config, current)
 
     # Two tiers, because the band and the floor mean different things. The band is
     # what the house is meant to live in; the floor is the point where a cheap plan
@@ -557,11 +610,12 @@ def make_plan(
     floor_scored = []
     for index in range(len(schedules)):
         schedule = schedules[index]
-        rooms, cost, min_room = _simulate(
-            schedule, room_c, prices, outdoor, upper_limits, actuator, flow_curve, plant, comfort, config
+        rooms, cost, min_room, min_room_normal = _simulate(
+            schedule, room_c, prices, outdoor, upper_limits, lower_limits, normal_mask,
+            actuator, flow_curve, plant, comfort, config,
         )
         candidate = (cost, index, schedule, rooms, min_room)
-        if min_room >= comfort.band_low - 1e-9:
+        if min_room_normal >= comfort.band_low - 1e-9 and min_room >= comfort.floor - 1e-9:
             band_scored.append((cost, index))
             if in_band is None or cost < in_band[0]:
                 in_band = candidate
@@ -582,8 +636,9 @@ def make_plan(
     if chosen is None:
         step = actuator.max_step()
         schedule = [step] * length
-        rooms, cost, min_room = _simulate(
-            schedule, room_c, prices, outdoor, upper_limits, actuator, flow_curve, plant, comfort, config
+        rooms, cost, min_room, min_room_normal = _simulate(
+            schedule, room_c, prices, outdoor, upper_limits, lower_limits, normal_mask,
+            actuator, flow_curve, plant, comfort, config,
         )
         chosen = (cost, -1, schedule, rooms, min_room)
 
@@ -606,7 +661,7 @@ def make_plan(
     notes.append("chosen from " + str(len(schedules)) + " candidates over " + str(length) + " intervals")
     scored.sort()
     candidates = tuple(
-        [(int(schedules[entry[1]][0]), round(entry[0], 2)) for entry in scored[:3]]
+        [(int(schedules[entry[1]][0]), round(entry[0], 3)) for entry in scored[:3]]
     )
 
     return Plan(

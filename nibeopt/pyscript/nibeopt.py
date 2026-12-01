@@ -57,15 +57,17 @@ CONFIG = {
     "readings_per_step": core.READINGS_PER_STEP,
     # model, hand-set for v0
     "room_capacity_kwh_per_k": 6.0,
-    "envelope_kw_per_k": 0.25,
+    "envelope_kw_per_k": 0.23,
     "radiator_kw_per_k": 0.109,
     "radiator_exponent": 1.3,
     "cop_carnot_fraction": 0.42,
     "curve_points": core.Curve().points,
     "band_low": 20.5,
     "band_high": 22.5,
-    "floor": 20.0,
+    "floor": 19.5,
     "preheat_allowance": 1.0,
+    "target_c": 21.5,
+    "weight_target": 1.0,
     "max_move_steps": 2,
     "move_penalty": 0.25,
 }
@@ -368,6 +370,8 @@ def _model():
             band_high=CONFIG["band_high"],
             floor=CONFIG["floor"],
             preheat_allowance=CONFIG["preheat_allowance"],
+            target_c=CONFIG["target_c"],
+            weight_target=CONFIG["weight_target"],
         ),
         config=core.PlanConfig(
             interval_h=CONFIG["interval_h"],

@@ -41,9 +41,25 @@ def test_curve_rises_as_it_gets_colder_and_stays_clipped():
 
 def test_comfort_prices_the_floor_above_the_band():
     comfort = core.Comfort()
-    inside = comfort.cost(21.0, comfort.upper_limit(False))
-    band = comfort.cost(20.2, comfort.upper_limit(False))
-    floor = comfort.cost(19.5, comfort.upper_limit(False))
-    assert inside == 0.0
-    assert 0.0 < band < floor
+    at_target = comfort.cost(comfort.target_c, comfort.upper_limit(False))
+    below_target = comfort.cost(21.0, comfort.upper_limit(False))
+    below_band = comfort.cost(20.2, comfort.upper_limit(False))
+    below_floor = comfort.cost(19.5, comfort.upper_limit(False))
+    assert at_target == 0.0
+    assert 0.0 < below_target < below_band < below_floor
     assert comfort.upper_limit(True) == pytest.approx(23.5)
+
+
+def test_the_band_interior_is_not_free():
+    """Without a price below the target the cheapest plan is always the coldest
+    allowed one, which walks the knob down a step a day."""
+    comfort = core.Comfort()
+    assert comfort.cost(21.0, comfort.upper_limit(False)) > 0.0
+
+
+def test_a_coast_may_dip_below_the_band_without_a_band_penalty():
+    comfort = core.Comfort()
+    normal = comfort.cost(20.2, comfort.upper_limit(False), comfort.band_low)
+    coasting = comfort.cost(20.2, comfort.upper_limit(False), comfort.floor)
+    assert normal > 0.0
+    assert coasting == 0.0

@@ -81,8 +81,8 @@ anchored on the 37.7 °C reading at 4.1 °C outdoor.
 |---|---|
 | `Actuator` | reachable offsets, reading ↔ offset arithmetic, `fit_calibration` |
 | `Curve` | outdoor temperature → flow setpoint, as a lookup with linear segments |
-| `Plant` | 1R1C house, radiator law with an exponent, Carnot-style COP |
-| `Comfort` | band 20.5–22.5 °C (a filter tier, not a price), floor 20.0 °C, +1.0 K preheat allowance |
+| `Plant` | 1R1C house (6 kWh/K, 0.23 kW/K refitted on the machine), radiator law with an exponent, Carnot-style COP |
+| `Comfort` | band 20.5–22.5 °C (filter tier outside expensive hours), target 21.5 °C at 1.0 SEK/K/h, floor 19.5 °C reachable while coasting, +1.0 K preheat allowance |
 | `make_plan` | enumerates 38 candidate schedules (constant-offset ladder plus preheat/coast shapes, coasting from −1 up), simulates each, and prefers the cheapest that holds the whole band over any that only holds the floor |
 | `decide` | mode, data health, manual override → write / hold with a reason |
 
@@ -94,11 +94,13 @@ dynamic program, so the search is approximate by design.
 
 Economics: electricity is `heat/COP(outdoor, flow) × price`, so a colder curve is
 rewarded even at equal price, and preheating is rewarded only when the price ratio
-pays for the extra heat. Coasting is bounded by the band rather than by a price: a
-candidate that stays inside 20.5–22.5 °C always beats one that dips below it, however
-cheap the electricity (see `docs/adr/0006-band-is-a-filter-not-a-price.md`). A step
-change costs 0.25 SEK, which is below what a step is worth across an expensive block,
-so the search can justify moving; short cheap gaps are merged so it does not flap.
+pays for the extra heat. Coasting is bounded twice over: the band governs normal operation, and during an
+expensive stretch the permitted range widens to the floor, because that is what a
+coast is for (see `docs/adr/0006` and `0007`). Inside the band the temperature is not
+free — 1.0 SEK per kelvin-hour below the 21.5 °C target — otherwise the cheapest plan
+is always the coldest allowed one and the knob ratchets down a step a day. A step
+change costs 0.25 SEK, below what a step is worth across an expensive block, and short
+cheap gaps are merged so the knob does not flap.
 
 ## Seeing the plan
 
@@ -238,10 +240,11 @@ not under CPython. Three consequences, each learned by loading it on the machine
 ## Known limits
 
 - **The model is hand-set.** `Plant` defaults are consistent with the
-  measurement (37.7 °C of flow holds ~21 °C at 4.1 °C outdoor, one step is worth
-  ~2.5 K of steady-state room temperature) but they are guesses, not fits. The recorder keeps 10 days and the
-  room sensor only exists since 2026-11-25, so there is no dataset to fit against
-  yet. Raise `purge_keep_days` and let `pyscript.nibeopt_curve_offset` accumulate
+  measurement, and the envelope was refitted on 2026-12-01 from the machine: at offset
+  0 with 4.6–5.5 °C outdoor the room sat at 21.6–21.9 °C, which 0.23 kW/K reproduces and
+  0.25 does not. One step is worth about 1.1 K of steady-state room temperature here.
+  It is still one mild evening, not a fit: the recorder keeps 10 days and the room
+  sensor only exists since 2026-11-25. Raise `purge_keep_days` and let `pyscript.nibeopt_curve_offset` accumulate
   statistics; refit later.
 - **One step is coarse.** At 3 K of room authority per step the planner's room
   resolution is the actuator's, not the grid's. Expect the plan to target the
