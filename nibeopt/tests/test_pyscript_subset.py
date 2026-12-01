@@ -83,3 +83,15 @@ def test_no_constructs_the_evaluator_mangles():
                 if re.search(pattern, line):
                     offenders.append(name + ":" + str(number) + " " + symptom)
     assert offenders == [], "not in pyscript's subset: " + str(offenders)
+
+
+def test_services_are_called_through_the_service_object():
+    """`script.<name>(...)` in source is rewritten by pyscript at compile time, but
+    `getattr(script, name)` resolves the bare name at runtime and raises
+    "name 'script' is not defined" — which is how the first act write was lost."""
+    offenders = []
+    for name in SOURCES:
+        for number, line in lines_of(name):
+            if re.search(r"getattr\s*\(\s*(script|service|input_select|number|state)\b", line):
+                offenders.append(name + ":" + str(number))
+    assert offenders == [], "use service.call(domain, service, ...) instead: " + str(offenders)

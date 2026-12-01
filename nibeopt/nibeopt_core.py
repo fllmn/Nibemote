@@ -611,6 +611,12 @@ class PolicyConfig:
     max_room_age_s: float = 2400.0
     min_price_coverage_h: float = 12.0
     fallback_step: str = "warmest"
+    # The knob number is an optimistic echo and the panel applies a new placement
+    # on its own poll cycle: measured on this pump, the echo lagged the write by
+    # about three seconds and the write script gave up waiting for it before that.
+    # Comparing inside this window reads our own write as someone else's, and
+    # demotes a working controller to shadow on its first successful write.
+    echo_grace_s: float = 90.0
 
 
 @dataclass(frozen=True)
@@ -625,6 +631,8 @@ class Health:
     price_coverage_h: float = 36.0
     observed_reading: Optional[float] = None
     last_step: Optional[int] = None
+    # Seconds since our last successful write; large when there has never been one.
+    since_write_s: float = 1.0e9
 
 
 @dataclass(frozen=True)
@@ -679,7 +687,11 @@ def decide(
     if not health.main_screen:
         return Decision(write=False, step=None, reason="setting_screen", advisories=tuple(advisories))
 
-    if health.last_step is not None and health.observed_reading is not None:
+    if (
+        health.last_step is not None
+        and health.observed_reading is not None
+        and health.since_write_s >= config.echo_grace_s
+    ):
         expected = actuator.reading(health.last_step)
         if abs(float(health.observed_reading) - expected) > 0.5:
             advisories.append(

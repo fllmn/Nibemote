@@ -72,6 +72,7 @@ CONFIG = {
 MAIN_SCREEN = re.compile(r"^\s*\d+\.0")
 
 state.persist("pyscript.nibeopt_last_step", default_value="none")
+state.persist("pyscript.nibeopt_written_at", default_value="none")
 state.persist("pyscript.nibeopt_calibration", default_value="none")
 state.persist("pyscript.nibeopt_last_notice", default_value="none")
 
@@ -132,6 +133,19 @@ def _age_seconds(entity):
     if stamp.tzinfo is None:
         stamp = stamp.replace(tzinfo=timezone.utc)
     return (datetime.now(timezone.utc) - stamp.astimezone(timezone.utc)).total_seconds()
+
+
+def _since_write_s():
+    """Seconds since our last successful write, or effectively forever.
+
+    Used for the echo grace window: right after a write the knob still reports the
+    old placement, and that is not a foreign write.
+    """
+    raw = _state("pyscript.nibeopt_written_at")
+    try:
+        return max(0.0, datetime.now(timezone.utc).timestamp() - float(raw))
+    except (TypeError, ValueError):
+        return 1.0e9
 
 
 def _as_datetime(value):
@@ -520,6 +534,7 @@ def nibeopt_tick(trigger=""):
         price_coverage_h=coverage_h,
         observed_reading=_float(CONFIG["knob_entity"]),
         last_step=last_step,
+        since_write_s=_since_write_s(),
     )
     decision = core.decide(
         plan=plan,
@@ -538,7 +553,11 @@ def nibeopt_tick(trigger=""):
     wrote = None
     if decision.write:
         try:
-            getattr(script, CONFIG["write_script"])(curve_step=decision.step)
+            # Through service.call, not script.<name>(...): pyscript resolves a
+            # literal domain.service call at compile time, but a getattr on the
+            # "script" namespace fails at runtime with "name 'script' is not
+            # defined". Same shape as the forecast call above.
+            service.call("script", CONFIG["write_script"], curve_step=decision.step)
         except Exception as error:
             log.error("nibeopt: write rejected (%s)", error)
             advisories.append(
@@ -554,6 +573,7 @@ def nibeopt_tick(trigger=""):
             )
         else:
             state.set("pyscript.nibeopt_last_step", str(decision.step))
+            state.set("pyscript.nibeopt_written_at", str(datetime.now(timezone.utc).timestamp()))
             wrote = decision.step
             log.info(
                 "nibeopt: wrote offset %+d (was %s) cost %.2f SEK min room %.1f C",

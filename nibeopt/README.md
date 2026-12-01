@@ -43,7 +43,11 @@ What that looks like on this hardware:
   exactly what the 133 and 147 guesses did.
 - **No readback.** The ESPHome knob number is an optimistic echo of the last
   write. The controller is therefore open loop: it knows what it *asked for*, not
-  what the panel shows. A foreign write is detected only by the echo disagreeing.
+  what the panel shows. A foreign write is detected only by the echo disagreeing,
+  and only after a 90 s grace window: the panel applies a new placement on its own
+  poll cycle, and measured here the echo lagged our write by about three seconds —
+  comparing inside that window demoted `act` to `shadow` on its own first write.
+  The cost is a 90 s blind spot after every write.
 - **DHW, curve slope, flow limits and gradminuter stay the VVM300's.** None of
   them is written, ever. The one acknowledged exception is display keys, pressed
   only by the calibration tool, by hand, never by the control loop.
@@ -128,6 +132,11 @@ Publishes (as `pyscript.*` entities, so no template helpers are needed):
 | `pyscript.nibeopt_holding` | `on` when the controller is deliberately not writing, with the reason as an attribute |
 | `pyscript.nibeopt_advisories` | count with the messages in an attribute |
 | `pyscript.nibeopt_calibration` | `base,readings_per_step` once measured |
+
+Services are called through `service.call(domain, service, ...)`, never as
+`getattr(script, name)(...)`: pyscript resolves a literal `domain.service(...)` call
+at compile time, but a bare name lookup for `script` fails at runtime with
+`name 'script' is not defined`, which is how the first `act` write was lost.
 
 Hold reasons: `mode_off`, `mode_shadow`, `mode_advise`, `unchanged`,
 `stale_room`, `prices_incomplete`, `emulation_off`, `display_not_polled`,

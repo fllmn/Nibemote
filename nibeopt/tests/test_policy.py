@@ -108,3 +108,38 @@ def test_a_fresh_install_starts_the_move_limit_from_the_knob_echo():
     assert core.origin_step(actuator, None, "77") == -4
     assert core.origin_step(actuator, None, None) == 0
     assert core.origin_step(actuator, None, "unknown") == 0
+
+
+def test_the_echo_of_our_own_write_does_not_count_as_a_foreign_write():
+    """Measured on the pump: after writing offset 0 the knob number still read 144
+    for about three seconds, and the readback loop demoted a working act mode to
+    shadow on its own first write."""
+    actuator = core.Actuator()
+    decision = core.decide(
+        plan=plan_stub(first_step=0),
+        health=core.Health(
+            mode=core.MODE_ACT,
+            last_step=0,
+            observed_reading=float(actuator.reading(1)),
+            since_write_s=3.0,
+        ),
+        actuator=actuator,
+    )
+    assert decision.demote is False
+    assert decision.reason == "unchanged"
+
+
+def test_a_disagreeing_echo_after_the_grace_window_is_a_foreign_write():
+    actuator = core.Actuator()
+    decision = core.decide(
+        plan=plan_stub(first_step=0),
+        health=core.Health(
+            mode=core.MODE_ACT,
+            last_step=0,
+            observed_reading=float(actuator.reading(1)),
+            since_write_s=core.PolicyConfig().echo_grace_s + 1.0,
+        ),
+        actuator=actuator,
+    )
+    assert decision.demote is True
+    assert decision.reason == "manual_override"
