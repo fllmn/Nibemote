@@ -571,6 +571,26 @@ def make_plan(
     )
 
 
+def origin_step(actuator, last_step, knob_reading):
+    """Where the knob is now: the last offset we commanded, else its echo.
+
+    A fresh install has commanded nothing, and assuming offset 0 while the panel
+    sits at -4 would let the first write cross four steps in one tick, which is
+    exactly what the move limit exists to prevent. The echo is not a readback, so
+    it is used only as the starting point for that limit, never as the current
+    setting of record.
+    """
+    if last_step is not None:
+        return int(last_step)
+    if knob_reading is None:
+        return 0
+    try:
+        reading = float(knob_reading)
+    except (TypeError, ValueError):
+        return 0
+    return actuator.clamp(actuator.step_for_reading(reading))
+
+
 # --------------------------------------------------------------------------
 # policy: may this plan be written, and is the data good enough
 # --------------------------------------------------------------------------

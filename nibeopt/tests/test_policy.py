@@ -96,3 +96,15 @@ def test_an_infeasible_plan_falls_back_to_the_warmest_offset():
     assert decision.step == core.Actuator().max_step()
     assert decision.reason == "write"
     assert decision.advisories
+
+
+def test_the_origin_is_the_command_when_there_is_one():
+    actuator = core.Actuator()
+    assert core.origin_step(actuator, 3, "77") == 3
+
+
+def test_a_fresh_install_starts_the_move_limit_from_the_knob_echo():
+    actuator = core.Actuator()
+    assert core.origin_step(actuator, None, "77") == -4
+    assert core.origin_step(actuator, None, None) == 0
+    assert core.origin_step(actuator, None, "unknown") == 0

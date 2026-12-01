@@ -324,6 +324,7 @@ def _last_step():
         return None
 
 
+
 # --------------------------------------------------------------------------
 # deciding
 # --------------------------------------------------------------------------
@@ -355,7 +356,7 @@ def _model():
     )
 
 
-def _publish(plan, decision, coverage_h, outdoor_ok, commanded):
+def _publish(plan, decision, coverage_h, outdoor_ok, commanded, origin):
     """Publish the decision. ``commanded`` is the offset we last wrote, which is
     the durable record: the plan is a wish, the commanded offset is history."""
     try:
@@ -387,6 +388,7 @@ def _publish(plan, decision, coverage_h, outdoor_ok, commanded):
                 "candidates": "; ".join(
                     [_signed(step) + " at " + str(cost) for step, cost in plan.candidates]
                 ),
+                "origin_step": _signed(origin),
                 "icon": "mdi:chart-timeline-variant",
             },
         )
@@ -496,14 +498,15 @@ def nibeopt_tick(trigger=""):
     outdoor = _outdoor_series(now, len(prices))
     # Called inline, not through task.executor: pyscript wraps imported module
     # functions, and its executor rejects anything that is not a plain Python
-    # function, so the wrapped planner is refused. The price is a sub-second
-    # block of the event loop once per quarter hour, which is acceptable for a
-    # 15-minute cadence; a shorter horizon would cut it further if it ever bites.
+    # function, so the wrapped planner is refused. The price is about 3 s of the
+    # event loop once per quarter hour, measured; every call inside the interval
+    # loop has to be cheap by construction, see docs/adr/0004.
+    origin = core.origin_step(actuator, last_step, _state(CONFIG["knob_entity"]))
     plan = core.make_plan(
         room_c=room,
         prices=prices,
         outdoor=outdoor,
-        current_step=last_step if last_step is not None else 0,
+        current_step=origin,
         actuator=actuator,
         **_model(),
     )
@@ -561,7 +564,7 @@ def nibeopt_tick(trigger=""):
             )
 
     commanded = wrote if wrote is not None else last_step
-    _publish(plan, decision, coverage_h, outdoor_ok, commanded)
+    _publish(plan, decision, coverage_h, outdoor_ok, commanded, origin)
 
     if wrote is not None:
         return {"ok": True, "wrote": wrote, "reason": "write"}
