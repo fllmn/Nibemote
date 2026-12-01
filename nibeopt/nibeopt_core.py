@@ -370,13 +370,28 @@ class PlanConfig:
     # while saving energy, whereas -4 and beyond walks it through the floor and is
     # rejected as infeasible. Without -1..-3 the search had no candidate between
     # "sit on the curve" and "coast hard", so it always chose the curve.
-    expensive_steps: Tuple[int, ...] = (-1, -2, -3, -4, -6, -8, -10)
+    expensive_steps: Tuple[int, ...] = (-1, -2, -3)
     cheap_steps: Tuple[int, ...] = (0, 2)
     constant_steps: Tuple[int, ...] = (-10, -8, -6, -4, -2, -1, 0, 1, 2, 4)
     # Cheap gaps this short inside an expensive stretch are treated as expensive, so
     # the schedule does not toggle across them; each toggle costs the move penalty
     # and saves less than that over a single interval.
     merge_gap_intervals: int = 4
+    # A single cliff at the 80th percentile ignores the ramp: on a typical SE3 day the
+    # price climbs from ~1.9 overnight to ~2.4 at 07:00 and only crosses p80 around
+    # 15:00, so the whole morning got no response. A shallow tier answers the ramp,
+    # and the measured effect is worth about 2.5 SEK a day on its own.
+    #
+    # Calibrated against a real Wednesday on the live series: p60 starts the shallow
+    # coast at 09:00, p50 at 08:45, p40 at 07:00 -- the hour the price actually steps
+    # up -- and p40 is also the cheapest plan (43.84 SEK vs 45.58), because it stops
+    # toggling back to the curve across the cheap 11:00-12:45 dip.
+    moderate_quantile: float = 40.0
+    moderate_steps: Tuple[int, ...] = (-1,)
+    # Prices are thresholded after a moving average this many intervals wide. Without
+    # it the mask toggles on every 15-minute wobble around the threshold and the knob
+    # flaps between two offsets all morning.
+    smooth_intervals: int = 12
 
 
 @dataclass(frozen=True)
@@ -391,6 +406,8 @@ class Plan:
     # Best feasible candidates as (first offset, cost), cheapest first. Published
     # so a flat plan can be told apart from a search that never discriminates.
     candidates: Tuple[Tuple[int, float], ...] = ()
+    # Coldest room outside a coast, which is what the comfort band is judged on.
+    min_room_normal: float = 0.0
 
 
 def _percentile(values: Sequence[float], pct: float) -> float:
@@ -408,6 +425,25 @@ def _percentile(values: Sequence[float], pct: float) -> float:
     if low == high:
         return data[low]
     return data[low] + (data[high] - data[low]) * (rank - low)
+
+
+def _smoothed(prices, width):
+    """Moving average wide enough to stop a 15-minute wobble toggling the mask."""
+    length = len(prices)
+    half = max(0, int(width) // 2)
+    out = []
+    for k in range(length):
+        low = k - half
+        high = k + half
+        if low < 0:
+            low = 0
+        if high > length - 1:
+            high = length - 1
+        total = 0.0
+        for j in range(low, high + 1):
+            total += prices[j]
+        out.append(total / (high - low + 1))
+    return out
 
 
 def _expensive_mask(prices, threshold, config):
@@ -435,7 +471,7 @@ def _expensive_mask(prices, threshold, config):
     return mask
 
 
-def _schedules(prices, expensive_mask, actuator, config, current_step):
+def _schedules(prices, expensive_mask, moderate_mask, actuator, config, current_step):
     """Candidate offset schedules: constants, plus preheat/coast shapes.
 
     A shape is: coast while the price is above the threshold, preheat for the
@@ -453,7 +489,7 @@ def _schedules(prices, expensive_mask, actuator, config, current_step):
     # pyscript's interpreter calling them per interval cost ~30 s per run, so the
     # distinct offsets are resolved once and the flow series priced once.
     wanted = []
-    for group in (config.constant_steps, config.expensive_steps, config.cheap_steps):
+    for group in (config.constant_steps, config.expensive_steps, config.cheap_steps, config.moderate_steps):
         for step in group:
             wanted.append(step)
     wanted.append(0)
@@ -493,6 +529,19 @@ def _schedules(prices, expensive_mask, actuator, config, current_step):
                             schedule.append(clamped[0])
                 schedule[0] = first_step(schedule[0])
                 schedules.append(schedule)
+
+    for deep in config.expensive_steps:
+        for mild in config.moderate_steps:
+            schedule = []
+            for k in range(length):
+                if expensive_mask[k]:
+                    schedule.append(clamped[deep])
+                elif moderate_mask[k]:
+                    schedule.append(clamped[mild])
+                else:
+                    schedule.append(clamped[0])
+            schedule[0] = first_step(schedule[0])
+            schedules.append(schedule)
     return schedules
 
 
@@ -568,13 +617,14 @@ def make_plan(
     prices = [float(value) for value in prices[:length]]
     outdoor = [float(value) for value in outdoor[:length]]
 
-    threshold = _percentile(prices, comfort.preheat_price_percentile)
+    smoothed = _smoothed(prices, config.smooth_intervals)
+    threshold = _percentile(smoothed, comfort.preheat_price_percentile)
     lookahead = max(1, int(round(comfort.preheat_lookahead_h / config.interval_h)))
     upper_limits = []
     for k in range(length):
         preheat = False
         for j in range(k, min(length, k + lookahead)):
-            if prices[j] > threshold:
+            if smoothed[j] > threshold:
                 preheat = True
                 break
         upper_limits.append(comfort.upper_limit(preheat))
@@ -585,17 +635,20 @@ def make_plan(
     # coast may dip below the band; outside one the band edge holds. Without this
     # the only way to get a deeper deflection was to lower the band for the whole
     # day, which the planner answered with a permanent setback instead of a coast.
-    expensive_mask = _expensive_mask(prices, threshold, config)
+    expensive_mask = _expensive_mask(smoothed, threshold, config)
+    moderate_threshold = _percentile(smoothed, config.moderate_quantile)
+    moderate_mask = _expensive_mask(smoothed, moderate_threshold, config)
     lower_limits = []
     normal_mask = []
     for k in range(length):
-        if expensive_mask[k]:
+        coasting = expensive_mask[k] or moderate_mask[k]
+        if coasting:
             lower_limits.append(comfort.floor)
             normal_mask.append(0)
         else:
             lower_limits.append(comfort.band_low)
             normal_mask.append(1)
-    schedules = _schedules(prices, expensive_mask, actuator, config, current)
+    schedules = _schedules(prices, expensive_mask, moderate_mask, actuator, config, current)
 
     # Two tiers, because the band and the floor mean different things. The band is
     # what the house is meant to live in; the floor is the point where a cheap plan
@@ -614,7 +667,7 @@ def make_plan(
             schedule, room_c, prices, outdoor, upper_limits, lower_limits, normal_mask,
             actuator, flow_curve, plant, comfort, config,
         )
-        candidate = (cost, index, schedule, rooms, min_room)
+        candidate = (cost, index, schedule, rooms, min_room, min_room_normal)
         if min_room_normal >= comfort.band_low - 1e-9 and min_room >= comfort.floor - 1e-9:
             band_scored.append((cost, index))
             if in_band is None or cost < in_band[0]:
@@ -640,9 +693,9 @@ def make_plan(
             schedule, room_c, prices, outdoor, upper_limits, lower_limits, normal_mask,
             actuator, flow_curve, plant, comfort, config,
         )
-        chosen = (cost, -1, schedule, rooms, min_room)
+        chosen = (cost, -1, schedule, rooms, min_room, min_room_normal)
 
-    cost, index, schedule, rooms, min_room = chosen
+    cost, index, schedule, rooms, min_room, normal_min = chosen
     notes = []
     if not feasible:
         notes.append(
@@ -673,6 +726,7 @@ def make_plan(
         first_step=int(schedule[0]),
         notes=tuple(notes),
         candidates=candidates,
+        min_room_normal=round(normal_min, 3),
     )
 
 

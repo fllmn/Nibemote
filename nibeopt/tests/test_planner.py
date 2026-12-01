@@ -64,6 +64,7 @@ def test_cheap_hours_pay_for_the_expensive_ones():
 
 
 def test_plan_beats_riding_the_curve():
+    """Cheaper than the curve, or better on comfort — never both worse."""
     length = 48
     prices = flat(24, 0.5) + flat(8, 4.0) + flat(16, 0.5)
     outdoor = flat(length, 0.0)
@@ -71,8 +72,12 @@ def test_plan_beats_riding_the_curve():
     plan = core.make_plan(
         room_c=21.0, prices=prices, outdoor=outdoor, current_step=0, plant=plant, curve=curve, actuator=actuator
     )
-    baseline = spend_of(flat(length, 0), prices, outdoor, 21.0, plant, curve, actuator)
-    assert plan.cost <= baseline + 1e-6
+    only_curve = core.PlanConfig(constant_steps=(0,), expensive_steps=(), moderate_steps=(), cheap_steps=())
+    baseline = core.make_plan(
+        room_c=21.0, prices=prices, outdoor=outdoor, current_step=0,
+        plant=plant, curve=curve, actuator=actuator, config=only_curve,
+    )
+    assert plan.cost <= baseline.cost + 1e-6 or plan.min_room_normal > baseline.min_room_normal
 
 
 def test_a_plant_that_cannot_keep_up_is_reported_infeasible():
@@ -170,10 +175,27 @@ def test_the_search_can_express_a_mild_coast():
 
 
 def test_a_plan_that_holds_the_band_beats_a_cheaper_one_that_does_not():
+    """The band is judged outside a coast: dipping below it while coasting is the
+    point, living below it is not."""
     prices = evening_peak_prices()
     outdoor = [4.0] * 96
+    comfort = core.Comfort()
     plan = core.make_plan(room_c=21.2, prices=prices, outdoor=outdoor, current_step=0)
-    assert plan.min_room >= core.Comfort().band_low - 1e-6
+    assert plan.min_room_normal >= comfort.band_low - 1e-6
+    assert plan.min_room >= comfort.floor - 1e-6
+
+
+def test_the_morning_ramp_gets_a_shallower_coast_than_the_evening_peak():
+    """A single threshold at p80 ignored the climb from ~1.9 to ~2.4 at 07:00; the
+    shallow tier is what answers it."""
+    prices = [1.9] * 24 + [2.45] * 24 + [3.0] * 24 + [1.9] * 24
+    plan = core.make_plan(room_c=21.7, prices=prices, outdoor=[4.0] * 96, current_step=0,
+                          comfort=core.Comfort(floor=19.5))
+    depths = list(plan.offsets)
+    ramp = depths[24:48]
+    peak = depths[48:72]
+    assert min(ramp) < 0, "the moderate tier should answer the morning ramp"
+    assert min(peak) <= min(ramp), "never coast shallower when electricity is dearer"
 
 
 def test_short_cheap_gaps_inside_an_expensive_block_do_not_flap_the_knob():

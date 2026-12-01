@@ -1,10 +1,11 @@
 # nibeopt — price-aware control for a Nibe VVM300
 
-Status: implemented, measured, and running in `shadow` on the machine since
+Status: implemented, measured, and running in `act` on the machine since
 2026-12-01. The knob's geometry was measured on the pump, the planner produces a
-feasible 24 h plan from live prices and forecast, and nothing is written while the
-mode is `shadow`. heatpump_optimizer is **retired** — its integration entry and
-both bridge automations were deleted once nibeopt ran on its own.
+feasible 24 h plan from live prices and forecast, and it writes the plan's first
+offset through the guarded script. heatpump_optimizer is **retired** — its
+integration entry and both bridge automations were deleted once nibeopt ran on its
+own.
 
 A Home Assistant pyscript app that moves one thing — the VVM300's
 *Förskjutning värmekurva* knob — to shift heating into cheap hours. It scores a
@@ -83,12 +84,13 @@ anchored on the 37.7 °C reading at 4.1 °C outdoor.
 | `Curve` | outdoor temperature → flow setpoint, as a lookup with linear segments |
 | `Plant` | 1R1C house (6 kWh/K, 0.23 kW/K refitted on the machine), radiator law with an exponent, Carnot-style COP |
 | `Comfort` | band 20.5–22.5 °C (filter tier outside expensive hours), target 21.5 °C at 1.0 SEK/K/h, floor 19.5 °C reachable while coasting, +1.0 K preheat allowance |
-| `make_plan` | enumerates 38 candidate schedules (constant-offset ladder plus preheat/coast shapes, coasting from −1 up), simulates each, and prefers the cheapest that holds the whole band over any that only holds the floor |
+| `make_plan` | enumerates 25 candidate schedules (a constant-offset ladder plus preheat/coast shapes), simulates each, and prefers the cheapest that holds the whole band over any that only holds the floor |
 | `decide` | mode, data health, manual override → write / hold with a reason |
 
-A 24-hour plan at 15-minute resolution is 38 candidates over 96 intervals, about
-3,650 simulated intervals, 0.008 s in CPython and 4.6 s under pyscript. That size is not an accident: it
-has to stay affordable under pyscript's interpreter, which is where it runs. See
+A 24-hour plan at 15-minute resolution is 25 candidates over 96 intervals, 2,400
+simulated intervals: 5.4 ms in CPython and **3.5 s end to end** through
+`pyscript.nibeopt_run` on the machine. That size is not an accident: it has to stay
+affordable under pyscript's interpreter, which is where it runs. See
 `docs/adr/0004-candidate-search-instead-of-dp.md` — and note that this replaced a
 dynamic program, so the search is approximate by design.
 
@@ -102,6 +104,21 @@ is always the coldest allowed one and the knob ratchets down a step a day. A ste
 change costs 0.25 SEK, below what a step is worth across an expensive block, and short
 cheap gaps are merged so the knob does not flap.
 
+The coast is graded, and the thresholds are read off a 3 h moving average of the
+prices (see `docs/adr/0008-graded-coast.md`):
+
+| tier | threshold | offsets | what it answers |
+| --- | --- | --- | --- |
+| deep | p80 of the smoothed series | −1 to −3 | the evening peak |
+| mild | p40 of the smoothed series | −1 | the morning ramp |
+
+The graded candidate runs deep where the deep mask holds, mild where the mild mask
+holds, and holds the curve otherwise. On a live Wednesday that is `0` overnight, `−1`
+from 07:00, `−3` from 16:00, `−1` after 20:45, for 43.84 SEK against 52.34 for holding
+the curve and 46.12 for a permanent one-step setback. Smoothing is what keeps the mask
+describing a trend: without it the mask follows every ±0.03 SEK wobble and the knob
+flaps all morning.
+
 ## Seeing the plan
 
 `pyscript.nibeopt_plan` carries the whole horizon as `series`: one JSON row per
@@ -112,8 +129,10 @@ right, prices as background columns) over a 25 h window anchored to the current
 hour, so the plan is visible from now to the end of the horizon.
 
 A flat offset line is a real answer, not a missing series: the planner picks the
-cheapest candidate, and "sit on the curve all day" wins often in a mild week. The
-`candidates` attribute shows what it was chosen from.
+cheapest candidate, and "sit on the curve" still wins on a day with no price structure
+worth answering. What it should never do is stay flat through a visible ramp — check
+`pyscript.nibeopt_plan`'s `candidates` attribute for what it chose from, and the price
+columns behind the step line for whether the plan is answering them.
 
 ## Modes
 
@@ -183,7 +202,7 @@ pyscript:
 Then reload pyscript (Developer Tools → Actions → `pyscript.reload`) and check the
 log for `nibeopt: loaded, mode is shadow`.
 
-`make test` runs the 41 core tests. `make deploy-notes` prints the table above.
+`make test` runs the 52 core tests. `make deploy-notes` prints the table above.
 
 ## Commissioning
 
@@ -246,9 +265,10 @@ not under CPython. Three consequences, each learned by loading it on the machine
   It is still one mild evening, not a fit: the recorder keeps 10 days and the room
   sensor only exists since 2026-11-25. Raise `purge_keep_days` and let `pyscript.nibeopt_curve_offset` accumulate
   statistics; refit later.
-- **One step is coarse.** At 3 K of room authority per step the planner's room
-  resolution is the actuator's, not the grid's. Expect the plan to target the
-  band's edges rather than its middle.
+- **One step is coarse, and now measured.** About 1.1 K of steady-state room per
+  step, so the planner's room resolution is the actuator's, not the grid's: −3 is
+  roughly 3.3 K below the curve, which is the whole useful coast. Expect the plan to
+  target the band's edges rather than its middle.
 - **The geometry is one measurement, on one pump.** Base 128 and 12.75 readings
   per step fit all ten samples, but five of them are interior and the panel only
   shows whole offsets, so the fit is under-determined by construction. If a write
@@ -284,7 +304,7 @@ nibeopt/
 │   ├── nibeopt.py       the app: reads entities, plans, decides, writes
 │   └── vvm300-calibrate.py  one-off measurement, never imported by the app
 ├── ha/                  the script replacement and the mode helper
-├── tests/               41 tests: quantiser, plant, planner, policy, subset guard
-├── docs/adr/            five decisions worth not re-litigating
+├── tests/               52 tests: quantiser, plant, planner, policy, subset guard
+├── docs/adr/            eight decisions worth not re-litigating
 └── GLOSSARY.md          the vocabulary: curve offset, step, reading, base, hold
 ```

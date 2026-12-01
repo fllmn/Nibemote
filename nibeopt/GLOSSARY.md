@@ -57,7 +57,7 @@ step, and the shortest possible time between knob writes.
 _Avoid_: tick, slot, cycle
 
 **Horizon**:
-How far ahead the plan looks, 36 hours by default, truncated to whatever price
+How far ahead the plan looks, 24 hours by default, truncated to whatever price
 coverage exists. Beyond the horizon nothing is optimised.
 _Avoid_: window, lookahead
 
@@ -68,13 +68,34 @@ _Avoid_: forecast, simulation, estimate
 
 **Comfort band**:
 The soft interval the predicted room temperature should stay inside, 20.5-22.5 C,
-extended upward by the preheat allowance when expensive hours are due.
+extended upward by the preheat allowance when expensive hours are due. Judged on
+the intervals that are *not* coasting, so a coast may dip below it.
 _Avoid_: setpoint range, tolerance
 
+**Target temperature**:
+21.5 C, what the house is supposed to hold. Being below it outside a coast costs
+1.0 SEK per kelvin per hour, which is what stops the cheapest plan from being
+"always as cold as allowed".
+_Avoid_: setpoint, reference, ideal
+
+**Coast**:
+Running the curve below the offset that would hold the house, spending stored
+heat instead of electricity. Allowed for as long as an expensive stretch lasts
+and down to the comfort floor, because that is what a coast is for.
+_Avoid_: setback, discharge, setback period
+
 **Comfort floor**:
-20.0 C, the hard bound. A plan that predicts going below it is not executed; the
-controller falls back to the warmest reachable offset and says so.
+19.5 C, the hard bound a coast may reach. Outside a coast the band governs. A
+plan that predicts going below the floor is not executed; the controller falls
+back to the cheapest plan that does not, and says so.
 _Avoid_: minimum, limit
+
+**Price tier**:
+Two thresholds off a 3 h moving average of the prices. The *deep* tier is the
+80th percentile and allows -1 to -3 steps; the *mild* tier is the 40th percentile
+and allows -1. Together they make the coast graded: shallow through a ramp, deep
+through a peak.
+_Avoid_: bucket, band, category
 
 **Preheat allowance**:
 The extra 1.0 K above the comfort band that the planner may use when a price peak
