@@ -28,6 +28,11 @@ import json
 import re
 from datetime import datetime, timedelta, timezone
 
+try:
+    import os
+except ImportError:  # pragma: no cover - pyscript without imports enabled
+    os = None
+
 import nibeopt_core as core
 
 CONFIG = {
@@ -84,7 +89,19 @@ state.persist("pyscript.nibeopt_last_notice", default_value="none")
 # then publishes its own idea of the world, and the newest attributes lose fields the
 # older code never knew about. Every instance stamps itself on load; a tick whose
 # instance is no longer the newest one does nothing.
+#
+# That stamp is not enough on its own, because it travels through pyscript's state
+# cache, which can hand back the value it had before `state.set`. So a second,
+# independent check asks the files: if either source file is newer than this load,
+# this context is running code that has already been replaced, and it must neither
+# publish nor write. A stale context in `act` mode would otherwise command offsets
+# chosen by a planner nobody is looking at any more.
 _INSTANCE = str(datetime.now(timezone.utc).timestamp())
+_SOURCES = ("pyscript/nibeopt.py", "pyscript/modules/nibeopt_core.py")
+# A literal, because `hass.config.path(...)` does not survive pyscript's
+# attribute resolution: it raises NameError: name 'hass.config' is not
+# defined, which took the whole tick down when this guard first ran.
+_CONFIG_DIR = "/config"
 
 _forecast_cache = {"at": None, "points": []}
 _tick_clock = {"at": None}
@@ -437,6 +454,8 @@ def _publish(plan, decision, coverage_h, outdoor_ok, commanded, origin, series):
                     [_signed(step) + " at " + str(cost) for step, cost in plan.candidates]
                 ),
                 "origin_step": _signed(origin),
+                "core_fingerprint": core.fingerprint(),
+                "instance": _INSTANCE,
                 "icon": "mdi:chart-timeline-variant",
             },
         )
@@ -493,7 +512,10 @@ def _notify(reason, message):
 @time_trigger("startup")
 def nibeopt_startup():
     state.set("pyscript.nibeopt_instance", _INSTANCE)
-    log.info("nibeopt: loaded as instance %s, mode is %s", _INSTANCE, _mode())
+    log.info(
+        "nibeopt: loaded as instance %s, core %s, mode is %s",
+        _INSTANCE, core.fingerprint(), _mode(),
+    )
     nibeopt_tick("startup")
 
 
@@ -531,10 +553,45 @@ def _superseded():
         return False
 
 
+def _stale_code():
+    """True when the files on disk are newer than the code this context loaded.
+
+    The only check a leftover context cannot lie its way out of: it does not
+    depend on pyscript's state cache, and the files are the single thing both
+    contexts agree on. Failing open if `os` is unavailable keeps a working
+    install working.
+    """
+    if os is None:
+        return False
+    try:
+        newest = 0.0
+        for name in _SOURCES:
+            moment = os.path.getmtime(_CONFIG_DIR + "/" + name)
+            if moment > newest:
+                newest = moment
+        if newest <= 0.0:
+            return False
+        return core.is_stale(_INSTANCE, newest)
+    except Exception as error:
+        # A guard that can break the tick is worse than no guard: failing open
+        # leaves a working install working, and the log says why.
+        log.warning("nibeopt: freshness check failed (%s), assuming current", error)
+        return False
+
+
 def nibeopt_tick(trigger=""):
+    if _stale_code():
+        log.warning(
+            "nibeopt: %s tick ignored, this instance is running code older than the "
+            "files on disk; reload pyscript or restart the app",
+            trigger,
+        )
+        state.set("pyscript.nibeopt_stale", "on")
+        return {"ok": False, "reason": "stale_code"}
     if _superseded():
         log.info("nibeopt: %s tick ignored, superseded instance", trigger)
         return {"ok": False, "reason": "superseded"}
+    state.set("pyscript.nibeopt_stale", "off")
     now = datetime.now(timezone.utc)
     _tick_clock["at"] = now
     intervals = int(round(CONFIG["horizon_h"] / CONFIG["interval_h"]))

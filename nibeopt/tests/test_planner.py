@@ -252,3 +252,24 @@ def test_the_band_is_judged_on_where_the_plan_lives_not_on_the_transient():
     assert min(plan.offsets) <= -4, "the peak should get the deepest step"
     assert plan.min_room < comfort.band_low, "a coast is allowed to dip while it lasts"
     assert plan.min_room >= comfort.floor
+
+
+def test_the_fingerprint_describes_the_planners_real_defaults():
+    """The app publishes it, so a stale pyscript context answering with an old
+    module is visible as a fingerprint that does not match the code."""
+    text = core.fingerprint()
+    config = core.PlanConfig()
+    plant = core.Plant()
+    assert "cap" + str(plant.room_capacity_kwh_per_k) in text
+    assert "deep" + str(len(config.expensive_steps)) in text
+    assert "mildq" + str(config.moderate_quantile) in text
+    assert "const" + str(len(config.constant_steps)) in text
+
+
+def test_a_context_older_than_its_files_is_stale():
+    """pyscript can leave a previous load's triggers running; that context holds the
+    module object it imported and will happily publish, or write, an old plan."""
+    assert core.is_stale(loaded_at=100.0, newest_mtime=200.0)
+    assert not core.is_stale(loaded_at=200.0, newest_mtime=200.0)
+    assert not core.is_stale(loaded_at=200.0, newest_mtime=200.5)
+    assert not core.is_stale(loaded_at=None, newest_mtime=200.0)

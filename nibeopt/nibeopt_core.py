@@ -1034,3 +1034,43 @@ def decide(
         return Decision(write=False, step=step, reason="unchanged", advisories=tuple(advisories))
 
     return Decision(write=True, step=step, reason="write", advisories=tuple(advisories))
+
+
+def fingerprint() -> str:
+    """A short description of this module's own defaults, for the wire.
+
+    Published by the app so the version actually running can be read from an
+    entity instead of inferred: pyscript can leave a previous load's triggers
+    alive after a reload, and that context holds whichever module object it
+    imported. A fingerprint that reports the planner's real defaults is the only
+    cheap way to tell "the new code is running" from "an old context is still
+    answering".
+    """
+    config = PlanConfig()
+    plant = Plant()
+    parts = [
+        "cap" + str(plant.room_capacity_kwh_per_k),
+        "env" + str(plant.envelope_kw_per_k),
+        "deep" + str(len(config.expensive_steps)) + "to" + str(config.expensive_steps[-1]),
+        "mildq" + str(config.moderate_quantile),
+        "const" + str(len(config.constant_steps)),
+        "smooth" + str(config.smooth_intervals),
+        "horizon" + str(config.horizon_h),
+    ]
+    return "/".join(parts)
+
+
+def is_stale(loaded_at: float, newest_mtime: float, slack_s: float = 1.0) -> bool:
+    """True when the source on disk is newer than when this load started.
+
+    A pyscript context that survived a reload keeps running its triggers with the
+    module object it imported at its own load, so it can quietly answer with an
+    old planner or, worse, write an offset an old planner chose. Nothing inside
+    that context knows it is stale; the files do, so the files are what it is
+    asked. Failing open is deliberate: an unreadable mtime must not stop a
+    correct instance from running.
+    """
+    try:
+        return float(newest_mtime) > float(loaded_at) + float(slack_s)
+    except (TypeError, ValueError):
+        return False
