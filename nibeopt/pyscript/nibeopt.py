@@ -56,7 +56,7 @@ CONFIG = {
     "base": core.DEFAULT_BASE,
     "readings_per_step": core.READINGS_PER_STEP,
     # model, hand-set for v0
-    "room_capacity_kwh_per_k": 6.0,
+    "room_capacity_kwh_per_k": 10.0,
     "envelope_kw_per_k": 0.23,
     "radiator_kw_per_k": 0.109,
     "radiator_exponent": 1.3,

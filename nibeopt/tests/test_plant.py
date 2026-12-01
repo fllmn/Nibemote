@@ -63,3 +63,26 @@ def test_a_coast_may_dip_below_the_band_without_a_band_penalty():
     coasting = comfort.cost(20.2, comfort.upper_limit(False), comfort.floor)
     assert normal > 0.0
     assert coasting == 0.0
+
+
+def test_the_equilibrium_reproduces_the_measured_house():
+    """37.7 C of flow at 4.6 C outdoor held the living room at 21.6-21.9 C on the
+    machine, and that is the anchor the radiator law is fitted to."""
+    plant = core.Plant()
+    assert plant.equilibrium_room(37.7, 4.6) == pytest.approx(21.8, abs=0.3)
+    # one step down costs about 1.1 K of steady-state room, measured
+    assert plant.equilibrium_room(37.7 - core.STEP_K, 4.6) == pytest.approx(20.7, abs=0.3)
+
+
+def test_a_coast_may_skip_the_target_charge_but_a_mild_tilt_may_not():
+    """Whether an interval may dip below the band and whether being below the target
+    is free are separate questions. Suspending both together let a flat price day
+    become a permanent setback."""
+    comfort = core.Comfort()
+    upper = comfort.upper_limit(False)
+    deep = comfort.cost(21.0, upper, comfort.floor, False)
+    mild = comfort.cost(21.0, upper, comfort.floor, True)
+    coupled = comfort.cost(21.0, upper, comfort.floor)
+    assert deep == 0.0
+    assert mild > 0.0
+    assert coupled == deep, "the default keeps the older coupling for existing callers"

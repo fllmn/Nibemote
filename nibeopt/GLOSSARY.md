@@ -66,6 +66,20 @@ The room temperature the plant model produces for a plan's offsets. It is a
 model output, not a measurement, and every comfort decision is made on it.
 _Avoid_: forecast, simulation, estimate
 
+**Thermal mass**:
+How much heat the house stores per kelvin, in kWh per K, and the half of the time
+constant that is not the envelope. Fitted at 10 kWh/K against four days of
+recorder history, which puts the time constant at 43 h — longer than the horizon,
+which is why the model cannot be trusted to see a debt repaid inside one plan.
+_Avoid_: inertia, capacitance, buffer
+
+**Equilibrium temperature**:
+The room temperature an offset holds steady: radiator output equal to envelope
+loss. The answer to "where would the house end up", as opposed to where it is on
+the way there. The comfort band is judged on it, because a plan that has not
+finished recovering yet is still a plan that returns to the curve.
+_Avoid_: steady state, target, settling point
+
 **Comfort band**:
 The soft interval the predicted room temperature should stay inside, 20.5-22.5 C,
 extended upward by the preheat allowance when expensive hours are due. Judged on

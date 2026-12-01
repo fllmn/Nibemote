@@ -245,11 +245,20 @@ class Plant:
 
     Hand-set for v0 and meant to be refitted from recorded history. The radiator
     coefficient is anchored on the measurement: 37.7 C of flow holds about 21 C
-    at 4.1 C outdoor. One step is worth about 2.5 K of steady-state room
-    temperature there.
+    at 4.1 C outdoor, which this model reproduces as 21.8 C. One step is worth
+    about 1.1 K of steady-state room temperature there.
     """
 
-    room_capacity_kwh_per_k: float = 6.0
+    # Refitted 2026-12-01 against four days of recorder history (room, outdoor and
+    # the knob), scoring night hours only because a south-facing living room's
+    # afternoons are solar gain rather than heating. Capacity and envelope are a
+    # ridge -- every increase in C can be matched by one in UA -- so the fit does
+    # not pin C down; what it does say is which side of 6 kWh/K the truth is on:
+    # RMSE 0.49 K at 6 (tau 26 h), 0.43 K at 10 (43 h), 0.34 K at 20 (87 h), with
+    # the room's own night-to-night spread at 0.46 K. 10 kWh/K is inside the
+    # preferred region without being its extreme, and tau now sits above the 24 h
+    # horizon, which is the state the owner described from the house.
+    room_capacity_kwh_per_k: float = 10.0
     # Refitted 2026-12-01 from the machine: with the knob on offset 0 and 4.6-5.5 C
     # outdoor the living room sat at 21.6-21.9 C, where 0.25 predicts 21.0. At 0.23
     # the model gives 21.59, which matches. One step is worth about 1.1 K of
@@ -266,6 +275,29 @@ class Plant:
         if drive <= 0.0:
             return 0.0
         return self.radiator_kw_per_k * drive ** self.radiator_exponent
+
+    def equilibrium_room(self, flow_c: float, outdoor_c: float) -> float:
+        """Room temperature this flow rate holds: radiator output = envelope loss.
+
+        Bisection over a bracketed interval, because the radiator law has an
+        exponent and there is no closed form. Forty steps is exact to a
+        thousandth of a kelvin and costs nothing next to a simulation.
+
+        This is the question the planner has to ask about the offset it *leaves
+        behind*: an offset whose equilibrium sits below the band is not a coast,
+        it is a slow setback, and the room only fails to arrive there because the
+        horizon ran out first.
+        """
+        low = float(outdoor_c) - 5.0
+        high = float(flow_c) + 5.0
+        for _ in range(40):
+            middle = 0.5 * (low + high)
+            excess = self.heat_kw(flow_c, middle) - self.envelope_kw_per_k * (middle - outdoor_c)
+            if excess > 0.0:
+                low = middle
+            else:
+                high = middle
+        return 0.5 * (low + high)
 
     def cop(self, flow_c: float, outdoor_c: float) -> float:
         lift = flow_c - outdoor_c
@@ -321,12 +353,26 @@ class Comfort:
     def upper_limit(self, preheat: bool) -> float:
         return self.band_high + (self.preheat_allowance if preheat else 0.0)
 
-    def cost(self, room_c: float, upper_limit: float, lower_limit: Optional[float] = None) -> float:
+    def cost(
+        self,
+        room_c: float,
+        upper_limit: float,
+        lower_limit: Optional[float] = None,
+        charge_target: Optional[bool] = None,
+    ) -> float:
         """Comfort penalty in SEK per hour at a given room temperature.
 
         ``lower_limit`` is the band's lower edge in normal operation and the floor
-        during an expensive stretch: coasting is supposed to dip below the band
-        there, and only the floor is absolute. Passing None means the band edge.
+        during a coast: coasting is supposed to dip below the band there, and only
+        the floor is absolute. Passing None means the band edge.
+
+        ``charge_target`` is a separate question from where the room may go, and it
+        had to be separated: whether an interval is allowed to dip below the band
+        (a coast) is not the same as whether being below the target is free. Leaving
+        it as None keeps the older coupling -- a coast is not charged -- which is
+        what a deep coast through a price peak wants. A mild tilt wants the opposite:
+        it may dip, and it still pays for the kelvins, or a flat price day turns into
+        a permanent setback.
         """
         if lower_limit is None:
             lower_limit = self.band_low
@@ -336,8 +382,9 @@ class Comfort:
             return self.weight_band * (room_c - upper_limit)
         if room_c < lower_limit:
             return self.weight_band * (lower_limit - room_c)
-        coasting = lower_limit <= self.floor + 1e-9
-        if room_c < self.target_c and not coasting:
+        if charge_target is None:
+            charge_target = lower_limit > self.floor + 1e-9
+        if room_c < self.target_c and charge_target:
             return self.weight_target * (self.target_c - room_c)
         return 0.0
 
@@ -367,10 +414,18 @@ class PlanConfig:
     expensive_quantile: float = 80.0
     preheat_leads_h: Tuple[float, ...] = (2.0, 4.0)
     # The mild end matters: coasting one or two steps holds the room inside the band
-    # while saving energy, whereas -4 and beyond walks it through the floor and is
-    # rejected as infeasible. Without -1..-3 the search had no candidate between
-    # "sit on the curve" and "coast hard", so it always chose the curve.
-    expensive_steps: Tuple[int, ...] = (-1, -2, -3)
+    # while saving energy, whereas the deep end walks it toward the floor. Without
+    # -1..-3 the search had no candidate between "sit on the curve" and "coast hard",
+    # so it always chose the curve. -4 used to be in that rejected class; it is
+    # affordable now that the capacity refit below is in place.
+    #
+    # -4 was added 2026-12-01 at the owner's request for more deflection, once the
+    # capacity refit made it affordable: at 10 kWh/K it costs 0.2 K of predicted room
+    # over five hours and 1.3 SEK. It stops at -4 on purpose. The flow setpoint at
+    # 37 C minus four steps is 29.5 C, near the bottom of the curve's own range; a
+    # -5 would command 27.6 C here and 19.4 C at 20 C outdoor, which is below the
+    # flow region the pump is set up for.
+    expensive_steps: Tuple[int, ...] = (-1, -2, -3, -4)
     cheap_steps: Tuple[int, ...] = (0, 2)
     constant_steps: Tuple[int, ...] = (-10, -8, -6, -4, -2, -1, 0, 1, 2, 4)
     # Cheap gaps this short inside an expensive stretch are treated as expensive, so
@@ -408,6 +463,10 @@ class Plan:
     candidates: Tuple[Tuple[int, float], ...] = ()
     # Coldest room outside a coast, which is what the comfort band is judged on.
     min_room_normal: float = 0.0
+    # Room temperature the schedule's last offset would settle at if it were kept.
+    # The band tier requires this to be inside the band, so a plan cannot buy a
+    # cheap horizon by leaving the knob somewhere the house cannot live.
+    tail_equilibrium: float = 0.0
 
 
 def _percentile(values: Sequence[float], pct: float) -> float:
@@ -545,17 +604,63 @@ def _schedules(prices, expensive_mask, moderate_mask, actuator, config, current_
     return schedules
 
 
+def _band_equilibrium(
+    schedule, normal_mask, worst_index, flow_curve, outdoor, curve_equilibrium, actuator, plant
+):
+    """Coldest equilibrium the schedule would settle at where the band applies.
+
+    The band says where the house may *live*, and with a thermal time constant
+    longer than the horizon the room is still travelling when the horizon ends.
+    Judging the band on that transient made deep coasts unreachable: a plan that
+    coasted correctly and had not finished recovering read as living below the
+    band, so it lost to a plan that sat one step cold all day and never recovered
+    either. The band is judged on the equilibrium instead, which does not depend
+    on where the horizon happens to end: offset 0 is the curve, and a colder
+    offset there is a setback however slowly it arrives.
+
+    Only the intervals where the band applies count; a coast may settle anywhere
+    above the floor, which is what the floor tier checks.
+
+    One evaluation, not one per interval: an equilibrium falls with a colder offset
+    and with a lower curve flow, so pairing the coldest offset the plan uses with
+    ``worst_index`` -- the band interval whose curve holds the coldest equilibrium --
+    bounds every interval. It is exact for every shape the search generates (the
+    constant ladder is uniform, the graded and preheat shapes hold offset 0 where
+    the band applies) and conservative when it is not, which is the right direction
+    for a comfort check. The alternative cost ten seconds per tick under pyscript.
+    """
+    if worst_index is None:
+        return float("inf")
+    coldest_step = 0
+    seen = False
+    for k in range(len(schedule)):
+        if not normal_mask[k]:
+            continue
+        if not seen or schedule[k] < coldest_step:
+            coldest_step = schedule[k]
+            seen = True
+    if coldest_step == 0:
+        return curve_equilibrium[worst_index]
+    return plant.equilibrium_room(
+        flow_curve[worst_index] + actuator.flow_shift(coldest_step), outdoor[worst_index]
+    )
+
+
 def _simulate(
     schedule, room_c, prices, outdoor, upper_limits, lower_limits, normal_mask,
-    actuator, flow_curve, plant, comfort, config,
+    target_mask, actuator, flow_curve, plant, comfort, config,
 ):
     """Run one schedule through the plant; return the room trace, cost, minimums.
 
     ``flow_curve`` is the offset-free flow setpoint per interval, priced once for
     all candidates because it does not depend on the schedule. Two minimums come
-    back: over every interval, and over the intervals that are not an expensive
-    stretch. The second is what the comfort band is judged on, so a coast may dip
-    below the band while it lasts without that counting as living there.
+    back: over every interval, and over the intervals that are not a coast. The
+    second is what the comfort band is judged on, so a coast may dip below the band
+    while it lasts without that counting as living there.
+
+    ``target_mask`` is 0 where being below the target is free and 1 where it is
+    charged; see ``Comfort.cost``. It is deliberately not the same mask as
+    ``normal_mask``: a mild tilt may dip and still costs.
     """
     interval = config.interval_h
     room = float(room_c)
@@ -574,7 +679,9 @@ def _simulate(
         room = room + (
             heat - plant.envelope_kw_per_k * (room - outdoor[k])
         ) * interval / plant.room_capacity_kwh_per_k
-        total += comfort.cost(room, upper_limits[k], lower_limits[k]) * interval
+        total += comfort.cost(
+            room, upper_limits[k], lower_limits[k], target_mask[k] != 0
+        ) * interval
         rooms.append(room)
         if room < min_room:
             min_room = room
@@ -640,14 +747,36 @@ def make_plan(
     moderate_mask = _expensive_mask(smoothed, moderate_threshold, config)
     lower_limits = []
     normal_mask = []
+    target_mask = []
     for k in range(length):
-        coasting = expensive_mask[k] or moderate_mask[k]
-        if coasting:
+        # A mild tilt is a coast for the band's purposes -- it is allowed to dip --
+        # but not for the target's: it pays for the kelvins it gives up. Suspending
+        # both together is what let a flat price day turn into a permanent one-step
+        # setback once the thermal mass was raised, because the room never sank far
+        # enough inside the horizon to be charged for it.
+        if expensive_mask[k]:
             lower_limits.append(comfort.floor)
             normal_mask.append(0)
+            target_mask.append(0)
+        elif moderate_mask[k]:
+            lower_limits.append(comfort.floor)
+            normal_mask.append(0)
+            target_mask.append(1)
         else:
             lower_limits.append(comfort.band_low)
             normal_mask.append(1)
+            target_mask.append(1)
+    # The equilibrium the curve holds in each interval, which is what a plan that
+    # sits on offset 0 is choosing. Priced once for every candidate: at an offset
+    # other than 0 the equilibrium is only needed where the band applies, and the
+    # graded shapes put 0 there.
+    curve_equilibrium = [plant.equilibrium_room(flow_curve[k], outdoor[k]) for k in range(length)]
+    worst_normal = None
+    for k in range(length):
+        if not normal_mask[k]:
+            continue
+        if worst_normal is None or curve_equilibrium[k] < curve_equilibrium[worst_normal]:
+            worst_normal = k
     schedules = _schedules(prices, expensive_mask, moderate_mask, actuator, config, current)
 
     # Two tiers, because the band and the floor mean different things. The band is
@@ -659,16 +788,39 @@ def make_plan(
     in_band = None
     floor_only = None
     fallback = None
+    tail_blocked = None
     band_scored = []
     floor_scored = []
     for index in range(len(schedules)):
         schedule = schedules[index]
         rooms, cost, min_room, min_room_normal = _simulate(
             schedule, room_c, prices, outdoor, upper_limits, lower_limits, normal_mask,
-            actuator, flow_curve, plant, comfort, config,
+            target_mask, actuator, flow_curve, plant, comfort, config,
         )
-        candidate = (cost, index, schedule, rooms, min_room, min_room_normal)
-        if min_room_normal >= comfort.band_low - 1e-9 and min_room >= comfort.floor - 1e-9:
+        # What the schedule leaves the knob on has to be an offset the house can
+        # live on. Without this, a plan that coasts all day and never arrives at its
+        # own equilibrium looks cheap: the horizon ends before the room gets there.
+        # That is how a larger thermal mass turned into a permanent setback the
+        # moment the capacity was raised -- the model had no interval in which the
+        # house repaid the debt, so the debt was free.
+        #
+        # Judged at the floor rather than the band, because a coast is supposed to
+        # run to the end of an expensive stretch: a -1 tail settles at 20.5 C, which
+        # is a bad place to live but is still a coast, while a -2 tail settles at
+        # 19.4 C and is a slow way of taking the house below the floor.
+        tail_flow = flow_curve[-1] + actuator.flow_shift(schedule[-1])
+        tail_equilibrium = plant.equilibrium_room(tail_flow, outdoor[-1])
+        band_equilibrium = _band_equilibrium(
+            schedule, normal_mask, worst_normal, flow_curve, outdoor, curve_equilibrium,
+            actuator, plant,
+        )
+        candidate = (cost, index, schedule, rooms, min_room, min_room_normal, tail_equilibrium)
+        holds_tail = tail_equilibrium >= comfort.floor - 1e-9
+        if (
+            band_equilibrium >= comfort.band_low - 1e-9
+            and min_room >= comfort.floor - 1e-9
+            and holds_tail
+        ):
             band_scored.append((cost, index))
             if in_band is None or cost < in_band[0]:
                 in_band = candidate
@@ -676,6 +828,11 @@ def make_plan(
             floor_scored.append((cost, index))
             if floor_only is None or cost < floor_only[0]:
                 floor_only = candidate
+            if (
+                band_equilibrium >= comfort.band_low - 1e-9
+                and (tail_blocked is None or cost < tail_blocked[0])
+            ):
+                tail_blocked = candidate
         elif fallback is None or cost < fallback[0]:
             fallback = candidate
 
@@ -691,11 +848,15 @@ def make_plan(
         schedule = [step] * length
         rooms, cost, min_room, min_room_normal = _simulate(
             schedule, room_c, prices, outdoor, upper_limits, lower_limits, normal_mask,
-            actuator, flow_curve, plant, comfort, config,
+            target_mask, actuator, flow_curve, plant, comfort, config,
         )
-        chosen = (cost, -1, schedule, rooms, min_room, min_room_normal)
+        tail_flow = flow_curve[-1] + actuator.flow_shift(schedule[-1])
+        chosen = (
+            cost, -1, schedule, rooms, min_room, min_room_normal,
+            plant.equilibrium_room(tail_flow, outdoor[-1]),
+        )
 
-    cost, index, schedule, rooms, min_room, normal_min = chosen
+    cost, index, schedule, rooms, min_room, normal_min, tail_equilibrium = chosen
     notes = []
     if not feasible:
         notes.append(
@@ -703,10 +864,17 @@ def make_plan(
             + " C, warmest offset " + str(actuator.max_step())
         )
     elif in_band is None:
-        notes.append(
-            "no candidate holds the comfort band; cheapest that holds the floor dips to "
-            + str(round(min_room, 1)) + " C"
-        )
+        if tail_blocked is not None and tail_blocked[0] <= floor_only[0]:
+            notes.append(
+                "no plan returns the knob to an offset that holds the band; the cheapest "
+                + str(tail_blocked[2][-1]) + " step end settles at "
+                + str(round(tail_blocked[6], 1)) + " C"
+            )
+        else:
+            notes.append(
+                "no candidate holds the comfort band; cheapest that holds the floor dips to "
+                + str(round(min_room, 1)) + " C"
+            )
     if min(schedule) == actuator.min_step():
         notes.append("cold end of the reachable range in use")
     if max(schedule) == actuator.max_step():
@@ -727,6 +895,7 @@ def make_plan(
         notes=tuple(notes),
         candidates=candidates,
         min_room_normal=round(normal_min, 3),
+        tail_equilibrium=round(tail_equilibrium, 3),
     )
 
 

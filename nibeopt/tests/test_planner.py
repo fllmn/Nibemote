@@ -205,3 +205,50 @@ def test_short_cheap_gaps_inside_an_expensive_block_do_not_flap_the_knob():
     plan = core.make_plan(room_c=21.6, prices=prices, outdoor=[4.0] * 96, current_step=0)
     moves = [k for k in range(1, len(plan.offsets)) if plan.offsets[k] != plan.offsets[k - 1]]
     assert len(moves) <= 4, "held across a 30 minute cheap gap instead of toggling: " + str(moves)
+
+
+def test_a_larger_thermal_mass_buys_a_deeper_coast():
+    """The owner's read of the house: if the mass is bigger than the model thought,
+    the same coast costs less comfort, so the search should be willing to spend it.
+    Measured on a three-block day, six hours of peak coasting."""
+    prices = [1.9] * 24 + [2.45] * 24 + [3.0] * 24 + [1.9] * 24
+    outdoor = [4.0] * 96
+    small = core.make_plan(room_c=21.7, prices=prices, outdoor=outdoor, current_step=0,
+                           comfort=core.Comfort(floor=19.5),
+                           plant=core.Plant(room_capacity_kwh_per_k=6.0))
+    large = core.make_plan(room_c=21.7, prices=prices, outdoor=outdoor, current_step=0,
+                           comfort=core.Comfort(floor=19.5),
+                           plant=core.Plant(room_capacity_kwh_per_k=10.0))
+    assert min(large.offsets) < min(small.offsets)
+    assert large.cost < small.cost
+
+
+def test_a_permanent_setback_cannot_win_through_a_big_thermal_mass():
+    """A big mass makes a permanent setback look free inside a 24 h horizon: the room
+    never arrives at its own equilibrium, so nothing charges for it. Raised to
+    20 kWh/K the plan used to be "one step colder, all day, every day" again."""
+    prices = [2.1] * 96
+    outdoor = [4.0] * 96
+    comfort = core.Comfort(floor=19.5)
+    for capacity in (6.0, 10.0, 12.0, 20.0):
+        plan = core.make_plan(room_c=21.6, prices=prices, outdoor=outdoor, current_step=0,
+                              comfort=comfort,
+                              plant=core.Plant(room_capacity_kwh_per_k=capacity))
+        assert set(plan.offsets) == {0}, f"capacity {capacity} ratcheted to {sorted(set(plan.offsets))}"
+        assert plan.tail_equilibrium >= comfort.band_low
+
+
+def test_the_band_is_judged_on_where_the_plan_lives_not_on_the_transient():
+    """With a time constant longer than the horizon a correct coast is still
+    recovering when the horizon ends. Judging the band on that trace made every deep
+    coast look like living below the band, so a flat one-step setback won instead."""
+    prices = [1.9] * 24 + [2.45] * 24 + [3.0] * 24 + [1.9] * 24
+    plan = core.make_plan(room_c=21.7, prices=prices, outdoor=[4.0] * 96, current_step=0,
+                          comfort=core.Comfort(floor=19.5),
+                          plant=core.Plant(room_capacity_kwh_per_k=10.0))
+    comfort = core.Comfort(floor=19.5)
+    assert plan.feasible
+    assert 0 in set(plan.offsets), "the plan must return to the curve, not sit below it"
+    assert min(plan.offsets) <= -4, "the peak should get the deepest step"
+    assert plan.min_room < comfort.band_low, "a coast is allowed to dip while it lasts"
+    assert plan.min_room >= comfort.floor

@@ -82,13 +82,13 @@ anchored on the 37.7 °C reading at 4.1 °C outdoor.
 |---|---|
 | `Actuator` | reachable offsets, reading ↔ offset arithmetic, `fit_calibration` |
 | `Curve` | outdoor temperature → flow setpoint, as a lookup with linear segments |
-| `Plant` | 1R1C house (6 kWh/K, 0.23 kW/K refitted on the machine), radiator law with an exponent, Carnot-style COP |
+| `Plant` | 1R1C house (10 kWh/K refitted against recorder history, 0.23 kW/K from the machine), radiator law with an exponent, Carnot-style COP, and `equilibrium_room` — the steady-state question the band is judged on |
 | `Comfort` | band 20.5–22.5 °C (filter tier outside expensive hours), target 21.5 °C at 1.0 SEK/K/h, floor 19.5 °C reachable while coasting, +1.0 K preheat allowance |
-| `make_plan` | enumerates 25 candidate schedules (a constant-offset ladder plus preheat/coast shapes), simulates each, and prefers the cheapest that holds the whole band over any that only holds the floor |
+| `make_plan` | enumerates 30 candidate schedules (a constant-offset ladder plus preheat/coast shapes), simulates each, and prefers the cheapest that leaves the house able to hold the band over any that only holds the floor |
 | `decide` | mode, data health, manual override → write / hold with a reason |
 
-A 24-hour plan at 15-minute resolution is 25 candidates over 96 intervals, 2,400
-simulated intervals: 5.4 ms in CPython and **3.5 s end to end** through
+A 24-hour plan at 15-minute resolution is 30 candidates over 96 intervals, 2,880
+simulated intervals: 13 ms in CPython and **5.2 s end to end** through
 `pyscript.nibeopt_run` on the machine. That size is not an accident: it has to stay
 affordable under pyscript's interpreter, which is where it runs. See
 `docs/adr/0004-candidate-search-instead-of-dp.md` — and note that this replaced a
@@ -109,15 +109,27 @@ prices (see `docs/adr/0008-graded-coast.md`):
 
 | tier | threshold | offsets | what it answers |
 | --- | --- | --- | --- |
-| deep | p80 of the smoothed series | −1 to −3 | the evening peak |
+| deep | p80 of the smoothed series | −1 to −4 | the evening peak |
 | mild | p40 of the smoothed series | −1 | the morning ramp |
 
 The graded candidate runs deep where the deep mask holds, mild where the mild mask
 holds, and holds the curve otherwise. On a live Wednesday that is `0` overnight, `−1`
-from 07:00, `−3` from 16:00, `−1` after 20:45, for 43.84 SEK against 52.34 for holding
-the curve and 46.12 for a permanent one-step setback. Smoothing is what keeps the mask
+from 07:00, `−4` from 16:00, `−1` after 20:45, for 43.69 SEK against 53.04 for holding
+the curve and 48.31 for a permanent one-step setback — and the setback leaves the house
+colder (20.9) than the plan that costs less (20.4). Smoothing is what keeps the mask
 describing a trend: without it the mask follows every ±0.03 SEK wobble and the knob
 flaps all morning.
+
+Two details make that comparison honest, and both are in `docs/adr/0009-mass-and-depth.md`:
+
+- `Comfort.cost` prices "may I dip below the band here" and "is being below the target
+  free here" separately. Both are suspended on a deep coast; only the first is
+  suspended on a mild tilt, which is what stops a flat price day from becoming a
+  permanent setback.
+- The band is judged on the equilibrium the plan chooses to sit at, not on the coldest
+  point of its simulated room trace. With a 43 h time constant the room is still
+  recovering when the horizon ends, and the trace test made every deep coast look like
+  living below the band.
 
 ## Seeing the plan
 
@@ -202,7 +214,7 @@ pyscript:
 Then reload pyscript (Developer Tools → Actions → `pyscript.reload`) and check the
 log for `nibeopt: loaded, mode is shadow`.
 
-`make test` runs the 52 core tests. `make deploy-notes` prints the table above.
+`make test` runs the 57 core tests. `make deploy-notes` prints the table above.
 
 ## Commissioning
 
@@ -266,9 +278,13 @@ not under CPython. Three consequences, each learned by loading it on the machine
   sensor only exists since 2026-11-25. Raise `purge_keep_days` and let `pyscript.nibeopt_curve_offset` accumulate
   statistics; refit later.
 - **One step is coarse, and now measured.** About 1.1 K of steady-state room per
-  step, so the planner's room resolution is the actuator's, not the grid's: −3 is
-  roughly 3.3 K below the curve, which is the whole useful coast. Expect the plan to
-  target the band's edges rather than its middle.
+  step, so the planner's room resolution is the actuator's, not the grid's: −4 is
+  roughly 4.4 K below the curve, and that is the deepest coast the ladder offers.
+  Expect the plan to target the band's edges rather than its middle.
+- **The thermal mass is a fit, not a measurement.** Four days of night-time history
+  prefer a longer time constant than 26 h but cannot pin it down (capacity and
+  envelope trade off along a ridge; 10 kWh/K sits mid-ridge). An offset held for six
+  hours with the room watched would settle it.
 - **The geometry is one measurement, on one pump.** Base 128 and 12.75 readings
   per step fit all ten samples, but five of them are interior and the panel only
   shows whole offsets, so the fit is under-determined by construction. If a write
@@ -304,7 +320,7 @@ nibeopt/
 │   ├── nibeopt.py       the app: reads entities, plans, decides, writes
 │   └── vvm300-calibrate.py  one-off measurement, never imported by the app
 ├── ha/                  the script replacement and the mode helper
-├── tests/               52 tests: quantiser, plant, planner, policy, subset guard
-├── docs/adr/            eight decisions worth not re-litigating
+├── tests/               57 tests: quantiser, plant, planner, policy, subset guard
+├── docs/adr/            nine decisions worth not re-litigating
 └── GLOSSARY.md          the vocabulary: curve offset, step, reading, base, hold
 ```
