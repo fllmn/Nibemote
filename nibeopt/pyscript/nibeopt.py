@@ -67,7 +67,7 @@ CONFIG = {
     "floor": 20.0,
     "preheat_allowance": 1.0,
     "max_move_steps": 2,
-    "move_penalty": 0.5,
+    "move_penalty": 0.25,
 }
 
 MAIN_SCREEN = re.compile(r"^\s*\d+\.0")

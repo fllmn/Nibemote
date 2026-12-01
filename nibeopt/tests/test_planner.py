@@ -140,3 +140,46 @@ def test_the_published_candidate_spread_is_ordered_and_contains_the_choice():
     assert costs == sorted(costs)
     assert round(costs[0], 2) == round(plan.cost, 2)
     assert plan.candidates[0][0] == plan.first_step
+
+
+def evening_peak_prices(length=96, base=1.5, start=70, stop=94):
+    """A day with one expensive evening block that ramps to its peak.
+
+    The ramp matters: a flat block of 24 intervals *is* the 80th percentile of 96
+    values, so nothing is strictly above it and every shape collapses to sitting on
+    the curve. Real evenings arrive through a ramp, and so must these.
+    """
+    prices = []
+    for k in range(length):
+        if start <= k < stop:
+            prices.append(3.2 + (k - start) * 0.05)
+        else:
+            prices.append(base + 0.2 * ((k % 8) / 8.0))
+    return prices
+
+
+def test_the_search_can_express_a_mild_coast():
+    """The first candidate set jumped from the curve straight to -4, which walks the
+    room through the band and is rejected, so every plan came out flat."""
+    prices = evening_peak_prices()
+    outdoor = [4.0] * 96
+    plan = core.make_plan(room_c=21.6, prices=prices, outdoor=outdoor, current_step=0)
+    assert plan.feasible
+    assert len(set(plan.offsets)) > 1, "flat plan: no coast candidate could win"
+    assert min(plan.offsets) < 0
+
+
+def test_a_plan_that_holds_the_band_beats_a_cheaper_one_that_does_not():
+    prices = evening_peak_prices()
+    outdoor = [4.0] * 96
+    plan = core.make_plan(room_c=21.2, prices=prices, outdoor=outdoor, current_step=0)
+    assert plan.min_room >= core.Comfort().band_low - 1e-6
+
+
+def test_short_cheap_gaps_inside_an_expensive_block_do_not_flap_the_knob():
+    prices = evening_peak_prices()
+    prices[80] = 1.2
+    prices[81] = 1.2
+    plan = core.make_plan(room_c=21.6, prices=prices, outdoor=[4.0] * 96, current_step=0)
+    moves = [k for k in range(1, len(plan.offsets)) if plan.offsets[k] != plan.offsets[k - 1]]
+    assert len(moves) <= 4, "held across a 30 minute cheap gap instead of toggling: " + str(moves)

@@ -338,12 +338,24 @@ class PlanConfig:
     interval_h: float = 0.25
     horizon_h: float = 24.0
     max_move_steps: int = 2
-    move_penalty: float = 0.5
+    # Price of changing the offset by one step, in SEK. It has to stay below what a
+    # step is worth over an expensive stretch, or the search can never justify any
+    # movement: one step is about 0.35 SEK/h of electricity, so 0.5 SEK per change
+    # made every coasting shape lose to sitting still.
+    move_penalty: float = 0.25
     expensive_quantile: float = 80.0
     preheat_leads_h: Tuple[float, ...] = (2.0, 4.0)
-    expensive_steps: Tuple[int, ...] = (-4, -6, -8, -10)
+    # The mild end matters: coasting one or two steps holds the room inside the band
+    # while saving energy, whereas -4 and beyond walks it through the floor and is
+    # rejected as infeasible. Without -1..-3 the search had no candidate between
+    # "sit on the curve" and "coast hard", so it always chose the curve.
+    expensive_steps: Tuple[int, ...] = (-1, -2, -3, -4, -6, -8, -10)
     cheap_steps: Tuple[int, ...] = (0, 2)
-    constant_steps: Tuple[int, ...] = (-10, -8, -6, -4, -2, 0, 2, 4)
+    constant_steps: Tuple[int, ...] = (-10, -8, -6, -4, -2, -1, 0, 1, 2, 4)
+    # Cheap gaps this short inside an expensive stretch are treated as expensive, so
+    # the schedule does not toggle across them; each toggle costs the move penalty
+    # and saves less than that over a single interval.
+    merge_gap_intervals: int = 4
 
 
 @dataclass(frozen=True)
@@ -409,6 +421,22 @@ def _schedules(prices, threshold, actuator, config, current_step):
     def first_step(step):
         return max(coldest, min(warmest, max(low, min(high, step))))
 
+    expensive_mask = []
+    for k in range(length):
+        expensive_mask.append(1 if prices[k] > threshold else 0)
+    gap = int(config.merge_gap_intervals)
+    k = 0
+    while k < length:
+        if expensive_mask[k] == 0:
+            start = k
+            while k < length and expensive_mask[k] == 0:
+                k += 1
+            if start > 0 and k < length and (k - start) <= gap:
+                for m in range(start, k):
+                    expensive_mask[m] = 1
+        else:
+            k += 1
+
     schedules = []
     for step in config.constant_steps:
         schedule = [clamped[step]] * length
@@ -421,12 +449,12 @@ def _schedules(prices, threshold, actuator, config, current_step):
             for cheap in config.cheap_steps:
                 schedule = []
                 for k in range(length):
-                    if prices[k] > threshold:
+                    if expensive_mask[k]:
                         schedule.append(clamped[expensive])
                     else:
                         hot_ahead = False
                         for j in range(k, min(length, k + lead)):
-                            if prices[j] > threshold:
+                            if expensive_mask[j]:
                                 hot_ahead = True
                                 break
                         if hot_ahead:
@@ -516,24 +544,41 @@ def make_plan(
     flow_curve = [curve.flow(value) for value in outdoor]
     schedules = _schedules(prices, threshold, actuator, config, current)
 
-    best = None
+    # Two tiers, because the band and the floor mean different things. The band is
+    # what the house is meant to live in; the floor is the point where a cheap plan
+    # stops being acceptable at all. Pricing the band edge (weight_band) was not
+    # enough: at 5 SEK per kelvin-hour the search happily sat 0.2 K below the band
+    # for a whole evening to save 2 SEK. So a candidate that holds the band always
+    # beats one that merely holds the floor, whatever the price.
+    in_band = None
+    floor_only = None
     fallback = None
-    scored = []
+    band_scored = []
+    floor_scored = []
     for index in range(len(schedules)):
         schedule = schedules[index]
         rooms, cost, min_room = _simulate(
             schedule, room_c, prices, outdoor, upper_limits, actuator, flow_curve, plant, comfort, config
         )
         candidate = (cost, index, schedule, rooms, min_room)
-        if min_room >= comfort.floor - 1e-9:
-            scored.append((cost, index))
-            if best is None or cost < best[0]:
-                best = candidate
+        if min_room >= comfort.band_low - 1e-9:
+            band_scored.append((cost, index))
+            if in_band is None or cost < in_band[0]:
+                in_band = candidate
+        elif min_room >= comfort.floor - 1e-9:
+            floor_scored.append((cost, index))
+            if floor_only is None or cost < floor_only[0]:
+                floor_only = candidate
         elif fallback is None or cost < fallback[0]:
             fallback = candidate
 
-    feasible = best is not None
-    chosen = best if feasible else fallback
+    feasible = in_band is not None or floor_only is not None
+    chosen = in_band
+    if chosen is None:
+        chosen = floor_only
+    if chosen is None:
+        chosen = fallback
+    scored = band_scored if band_scored else floor_scored
     if chosen is None:
         step = actuator.max_step()
         schedule = [step] * length
@@ -548,6 +593,11 @@ def make_plan(
         notes.append(
             "no candidate holds the comfort floor; minimum " + str(round(min_room, 1))
             + " C, warmest offset " + str(actuator.max_step())
+        )
+    elif in_band is None:
+        notes.append(
+            "no candidate holds the comfort band; cheapest that holds the floor dips to "
+            + str(round(min_room, 1)) + " C"
         )
     if min(schedule) == actuator.min_step():
         notes.append("cold end of the reachable range in use")

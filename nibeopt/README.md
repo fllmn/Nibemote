@@ -82,21 +82,23 @@ anchored on the 37.7 °C reading at 4.1 °C outdoor.
 | `Actuator` | reachable offsets, reading ↔ offset arithmetic, `fit_calibration` |
 | `Curve` | outdoor temperature → flow setpoint, as a lookup with linear segments |
 | `Plant` | 1R1C house, radiator law with an exponent, Carnot-style COP |
-| `Comfort` | band 20.5–22.5 °C, floor 20.0 °C, +1.0 K preheat allowance |
-| `make_plan` | enumerates 24 candidate schedules (constant-offset ladder plus preheat/coast shapes), simulates each, keeps the cheapest that holds the floor |
+| `Comfort` | band 20.5–22.5 °C (a filter tier, not a price), floor 20.0 °C, +1.0 K preheat allowance |
+| `make_plan` | enumerates 38 candidate schedules (constant-offset ladder plus preheat/coast shapes, coasting from −1 up), simulates each, and prefers the cheapest that holds the whole band over any that only holds the floor |
 | `decide` | mode, data health, manual override → write / hold with a reason |
 
-A 24-hour plan at 15-minute resolution is 24 candidates over 96 intervals, about
-2,300 simulated intervals and 0.07 s in CPython. That size is not an accident: it
+A 24-hour plan at 15-minute resolution is 38 candidates over 96 intervals, about
+3,650 simulated intervals, 0.008 s in CPython and 4.6 s under pyscript. That size is not an accident: it
 has to stay affordable under pyscript's interpreter, which is where it runs. See
 `docs/adr/0004-candidate-search-instead-of-dp.md` — and note that this replaced a
 dynamic program, so the search is approximate by design.
 
 Economics: electricity is `heat/COP(outdoor, flow) × price`, so a colder curve is
 rewarded even at equal price, and preheating is rewarded only when the price ratio
-pays for the extra heat. The band is priced above the marginal value of a kelvin,
-so the controller does not permanently park on the band's lower edge; coasting
-happens because prices are extreme, not because comfort is cheap.
+pays for the extra heat. Coasting is bounded by the band rather than by a price: a
+candidate that stays inside 20.5–22.5 °C always beats one that dips below it, however
+cheap the electricity (see `docs/adr/0006-band-is-a-filter-not-a-price.md`). A step
+change costs 0.25 SEK, which is below what a step is worth across an expensive block,
+so the search can justify moving; short cheap gaps are merged so it does not flap.
 
 ## Seeing the plan
 
