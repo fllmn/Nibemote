@@ -219,7 +219,14 @@ not under CPython. Three consequences, each learned by loading it on the machine
 2. **`task.executor` is unusable.** It rejects everything pyscript has wrapped,
    which is every function in the app *and* every function imported from a
    module. There is no way to hand the planner to a thread.
-3. **Numeric loops cost orders of magnitude more than CPython.** Measured on this
+3. **`pyscript.reload` can leave the previous module's time triggers alive.** A
+   reload re-imports the app, but the older module's cron and startup handlers keep
+   firing, so two versions of the controller run their own quarter-hour ticks. The
+   older one republished its own attribute set on top of the newer one — which is
+   how a chart reading a new attribute went blank again a few minutes later. Every
+   load now stamps `pyscript.nibeopt_instance` with its load time, and a tick from a
+   strictly older instance returns without publishing or writing.
+4. **Numeric loops cost orders of magnitude more than CPython.** Measured on this
    machine: **29,627 interpreted iterations per second**, against millions in
    CPython. That is why the planner enumerates candidates (2,304 sample-steps,
    about 0.08 s) instead of running a dynamic program (470k iterations, ~16 s) —

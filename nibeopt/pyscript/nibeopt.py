@@ -77,6 +77,13 @@ state.persist("pyscript.nibeopt_written_at", default_value="none")
 state.persist("pyscript.nibeopt_calibration", default_value="none")
 state.persist("pyscript.nibeopt_last_notice", default_value="none")
 
+# pyscript.reload re-imports the app but leaves the previous module's time triggers
+# registered, so a reload can leave two instances both running ticks. The older one
+# then publishes its own idea of the world, and the newest attributes lose fields the
+# older code never knew about. Every instance stamps itself on load; a tick whose
+# instance is no longer the newest one does nothing.
+_INSTANCE = str(datetime.now(timezone.utc).timestamp())
+
 _forecast_cache = {"at": None, "points": []}
 _tick_clock = {"at": None}
 
@@ -481,7 +488,8 @@ def _notify(reason, message):
 
 @time_trigger("startup")
 def nibeopt_startup():
-    log.info("nibeopt: loaded, mode is %s", _mode())
+    state.set("pyscript.nibeopt_instance", _INSTANCE)
+    log.info("nibeopt: loaded as instance %s, mode is %s", _INSTANCE, _mode())
     nibeopt_tick("startup")
 
 
@@ -505,7 +513,24 @@ def nibeopt_run():
     return nibeopt_tick("manual")
 
 
+def _superseded():
+    """True when another load of this app is newer than this one.
+
+    Compares load timestamps rather than the current owner, because pyscript's
+    state cache can still hold the previous value right after ``state.set``: an
+    equality check made the newest instance skip its own startup tick.
+    """
+    owner = _state("pyscript.nibeopt_instance")
+    try:
+        return float(owner) > float(_INSTANCE) + 0.001
+    except (TypeError, ValueError):
+        return False
+
+
 def nibeopt_tick(trigger=""):
+    if _superseded():
+        log.info("nibeopt: %s tick ignored, superseded instance", trigger)
+        return {"ok": False, "reason": "superseded"}
     now = datetime.now(timezone.utc)
     _tick_clock["at"] = now
     intervals = int(round(CONFIG["horizon_h"] / CONFIG["interval_h"]))
