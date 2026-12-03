@@ -102,7 +102,10 @@ coast is for (see `docs/adr/0006` and `0007`). Inside the band the temperature i
 free — 1.0 SEK per kelvin-hour below the 21.5 °C target — otherwise the cheapest plan
 is always the coldest allowed one and the knob ratchets down a step a day. A step
 change costs 0.25 SEK, below what a step is worth across an expensive block, and short
-cheap gaps are merged so the knob does not flap.
+cheap gaps are merged so the knob does not flap. The move **from where the knob
+currently is** is charged too: without that, a price wobble worth a hundredth of a krona
+flipped the first offset and the pump was written twice an hour
+(`docs/adr/0011-self-demotion.md`).
 
 The coast is graded, and the thresholds are read off a 3 h moving average of the
 prices (see `docs/adr/0008-graded-coast.md`):
@@ -191,7 +194,11 @@ Hold reasons: `mode_off`, `mode_shadow`, `mode_advise`, `unchanged`,
 `stale_room`, `prices_incomplete`, `emulation_off`, `display_not_polled`,
 `setting_screen`, `manual_override`, `no_room_data`, `no_prices`,
 `write_rejected`. Holding is normal; only `manual_override` also demotes the mode
-to `shadow`.
+to `shadow`. That check is grace-windowed for 90 s after every write, and the window is
+measured against a clock this process keeps in memory — reading it back from a state
+entity made the window look expired three seconds after a write, and the controller
+demoted itself on its own knob movement twice in one day
+(`docs/adr/0011-self-demotion.md`).
 
 ## Deployment
 
@@ -231,7 +238,7 @@ cannot generate, means a previous context is still answering (see
 `docs/adr/0010-stale-context.md`). `pyscript.reload` is not equivalent: it only reloads
 files whose mtime changed, and it leaves the previous load's triggers running.
 
-`make test` runs the 59 core tests. `make deploy-notes` prints the table above.
+`make test` runs the 64 core tests. `make deploy-notes` prints the table above.
 
 ## Commissioning
 
@@ -278,17 +285,21 @@ not under CPython. Three consequences, each learned by loading it on the machine
    how a chart reading a new attribute went blank again a few minutes later. Every
    load now stamps `pyscript.nibeopt_instance` with its load time, and a tick from a
    strictly older instance returns without publishing or writing.
-4. **A context that survives a reload keeps its own idea of the code.** `pyscript.reload`
+4. **A state read right after a state write can return the old value.** pyscript's
+   cache is not guaranteed to reflect `state.set` on the next read. Anything measured
+   against our own recent action — the echo grace window above all — must use a clock
+   the process keeps in memory, with the state entity as the across-restart fallback.
+5. **A context that survives a reload keeps its own idea of the code.** `pyscript.reload`
    leaves the previous load's triggers registered, and those run the app code they
    loaded; a module object, by contrast, is updated in place, so an old app can read a
    new module. The result is a plan that looks current and is not. The app now refuses
    to run when its files are newer than its own load time, publishes `core_fingerprint`
    so the mismatch is visible, and is deployed by reloading the config entry rather
    than the service. See `docs/adr/0010-stale-context.md`.
-5. **`hass.config.path(...)` does not work.** It raises `NameError: name 'hass.config'
+6. **`hass.config.path(...)` does not work.** It raises `NameError: name 'hass.config'
    is not defined`, and if you catch only the exceptions you expected, your guard takes
    the whole tick down with it. Paths are literals under `/config` here.
-6. **Numeric loops cost orders of magnitude more than CPython.** Measured on this
+7. **Numeric loops cost orders of magnitude more than CPython.** Measured on this
    machine: **29,627 interpreted iterations per second**, against millions in
    CPython. That is why the planner enumerates candidates (2,304 sample-steps,
    about 0.08 s) instead of running a dynamic program (470k iterations, ~16 s) —
@@ -347,7 +358,7 @@ nibeopt/
 │   ├── nibeopt.py       the app: reads entities, plans, decides, writes
 │   └── vvm300-calibrate.py  one-off measurement, never imported by the app
 ├── ha/                  the script replacement and the mode helper
-├── tests/               59 tests: quantiser, plant, planner, policy, subset guard
-├── docs/adr/            ten decisions worth not re-litigating
+├── tests/               64 tests: quantiser, plant, planner, policy, subset guard
+├── docs/adr/            eleven decisions worth not re-litigating
 └── GLOSSARY.md          the vocabulary: curve offset, step, reading, base, hold
 ```

@@ -273,3 +273,87 @@ def test_a_context_older_than_its_files_is_stale():
     assert not core.is_stale(loaded_at=200.0, newest_mtime=200.0)
     assert not core.is_stale(loaded_at=200.0, newest_mtime=200.5)
     assert not core.is_stale(loaded_at=None, newest_mtime=200.0)
+
+
+def test_leaving_the_current_offset_costs_one_move():
+    """Moving from where the knob actually is has to be paid for. Charging only the
+    moves *inside* a schedule let a marginal price wobble flip the first offset for
+    free, and the knob was written twice an hour on 2026-12-02."""
+    config = core.PlanConfig()
+    plant = core.Plant(room_capacity_kwh_per_k=10.0)
+    comfort = core.Comfort(floor=19.5)
+    actuator = core.Actuator()
+    curve = core.Curve()
+    length = 8
+    outdoor = [4.0] * length
+    prices = [1.9] * length
+    flow_curve = [curve.flow(value) for value in outdoor]
+    upper = [comfort.upper_limit(False)] * length
+    lower = [comfort.band_low] * length
+    normal = [1] * length
+    target = [1] * length
+    schedule = [-1] * length
+
+    def cost_with(current):
+        rooms, cost, _min_room, _normal_min = core._simulate(
+            schedule, 21.5, prices, outdoor, upper, lower, normal, target,
+            actuator, flow_curve, plant, comfort, config, current,
+        )
+        return cost
+
+    assert cost_with(0) - cost_with(-1) == pytest.approx(config.move_penalty)
+    assert cost_with(-1) < cost_with(0)
+
+
+def test_an_expensive_stretch_still_moves_the_knob():
+    """The charge is a move penalty, not a lock: when the peak is still ahead the
+    plan holds the curve now and takes the coast when it arrives."""
+    prices = [1.9] * 24 + [3.2] * 24 + [1.9] * 48
+    plan = core.make_plan(room_c=21.7, prices=prices, outdoor=[4.0] * 96, current_step=0,
+                          comfort=core.Comfort(floor=19.5),
+                          plant=core.Plant(room_capacity_kwh_per_k=10.0))
+    assert min(plan.offsets) < 0, "the peak should still be coasted"
+    assert plan.first_step == 0, "but not before it is worth the move"
+
+
+def test_the_knob_does_not_zig_zag_on_a_marginal_price_edge():
+    """The reported symptom: the plan moving the knob, then moving it further, then
+    giving it all back, for a price structure that had not changed. Replanned against
+    a horizon that slides one interval at a time, which is what the real controller
+    does every quarter hour.
+
+    Under the old cost model the same fixture went 0, 0, -1, -1, -1, -1, -1, -1, -2,
+    0 for a single 15 minute bump: two steps down, then a jump back. With the first
+    move charged it goes down once and comes back once.
+    """
+    prices = [2.45] * 8 + [2.47] + [2.45] * 87
+    current = 0
+    steps = []
+    for _ in range(10):
+        plan = core.make_plan(room_c=21.7, prices=prices, outdoor=[4.0] * 96,
+                              current_step=current, comfort=core.Comfort(floor=19.5),
+                              plant=core.Plant(room_capacity_kwh_per_k=10.0))
+        steps.append(plan.first_step)
+        current = plan.first_step
+        prices = prices[1:] + [prices[-1]]
+    downs = sum(1 for a, b in zip(steps, steps[1:]) if b < a)
+    ups = sum(1 for a, b in zip(steps, steps[1:]) if b > a)
+    assert downs <= 1, "moved the knob down more than once for one price bump: " + str(steps)
+    assert ups <= 1, "gave the offset back more than once: " + str(steps)
+
+
+def test_the_write_clock_prefers_what_this_process_remembers():
+    """The echoed write time can come back from pyscript's cache as the value from
+    before the write, which made the grace window look expired three seconds after
+    one and demoted the controller on its own knob movement."""
+    now = 1000.0
+    assert core.write_age_s(now, 995.0, "none") == pytest.approx(5.0)
+    assert core.write_age_s(now, None, "990") == pytest.approx(10.0)
+    assert core.write_age_s(now, None, "none") == pytest.approx(1.0e9)
+
+
+def test_the_fingerprint_carries_a_revision():
+    """Defaults can stay identical while the cost model changes, which is exactly
+    what happened twice on 2026-12-02, so the fingerprint needs a revision of its own
+    or a stale context and a fresh one look the same."""
+    assert "rev" + core.CORE_REV in core.fingerprint()

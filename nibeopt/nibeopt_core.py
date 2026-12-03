@@ -29,6 +29,11 @@ from typing import List, Optional, Sequence, Tuple
 # Measured on the machine, 2026-12-01, by walking menu 2.2 and reading the flow
 # setpoint on menu 2.0: readings 0/77/84/119/126/133/255 showed offsets
 # -10/-4/-3/-1/0/0/+10, and 4 steps of offset moved the setpoint 30.1 -> 37.7 C.
+# Bumped when the planner's *behaviour* changes without a default changing, so the
+# published fingerprint can tell a reloaded context from a stale one. The defaults
+# alone were not enough: the cost model changed twice without any of them moving.
+CORE_REV = "2026-12-02a"
+
 STEP_K = 1.9
 READINGS_PER_STEP = 12.75
 DEFAULT_BASE = 128.0
@@ -648,7 +653,7 @@ def _band_equilibrium(
 
 def _simulate(
     schedule, room_c, prices, outdoor, upper_limits, lower_limits, normal_mask,
-    target_mask, actuator, flow_curve, plant, comfort, config,
+    target_mask, actuator, flow_curve, plant, comfort, config, current_step,
 ):
     """Run one schedule through the plant; return the room trace, cost, minimums.
 
@@ -661,6 +666,12 @@ def _simulate(
     ``target_mask`` is 0 where being below the target is free and 1 where it is
     charged; see ``Comfort.cost``. It is deliberately not the same mask as
     ``normal_mask``: a mild tilt may dip and still costs.
+
+    ``current_step`` is where the knob actually is, and the first interval pays to
+    leave it. Without that the plan could move the knob for nothing, so a price
+    wobble worth a hundredth of a krona flipped the first offset and the pump was
+    written twice an hour -- while every move *inside* the schedule was charged.
+    It also gives the schedule the hysteresis it needs to sit still.
     """
     interval = config.interval_h
     room = float(room_c)
@@ -668,7 +679,7 @@ def _simulate(
     rooms = [room]
     min_room = room
     min_room_normal = room
-    previous = None
+    previous = current_step
     for k in range(len(schedule)):
         step = schedule[k]
         flow = flow_curve[k] + actuator.flow_shift(step)
@@ -795,7 +806,7 @@ def make_plan(
         schedule = schedules[index]
         rooms, cost, min_room, min_room_normal = _simulate(
             schedule, room_c, prices, outdoor, upper_limits, lower_limits, normal_mask,
-            target_mask, actuator, flow_curve, plant, comfort, config,
+            target_mask, actuator, flow_curve, plant, comfort, config, current,
         )
         # What the schedule leaves the knob on has to be an offset the house can
         # live on. Without this, a plan that coasts all day and never arrives at its
@@ -848,7 +859,7 @@ def make_plan(
         schedule = [step] * length
         rooms, cost, min_room, min_room_normal = _simulate(
             schedule, room_c, prices, outdoor, upper_limits, lower_limits, normal_mask,
-            target_mask, actuator, flow_curve, plant, comfort, config,
+            target_mask, actuator, flow_curve, plant, comfort, config, current,
         )
         tail_flow = flow_curve[-1] + actuator.flow_shift(schedule[-1])
         chosen = (
@@ -1049,6 +1060,7 @@ def fingerprint() -> str:
     config = PlanConfig()
     plant = Plant()
     parts = [
+        "rev" + CORE_REV,
         "cap" + str(plant.room_capacity_kwh_per_k),
         "env" + str(plant.envelope_kw_per_k),
         "deep" + str(len(config.expensive_steps)) + "to" + str(config.expensive_steps[-1]),
@@ -1074,3 +1086,28 @@ def is_stale(loaded_at: float, newest_mtime: float, slack_s: float = 1.0) -> boo
         return float(newest_mtime) > float(loaded_at) + float(slack_s)
     except (TypeError, ValueError):
         return False
+
+
+def write_age_s(now_s: float, remembered, persisted) -> float:
+    """Seconds since our last write, preferring what this process remembers.
+
+    ``persisted`` is the value of ``pyscript.nibeopt_written_at``, and a state entity
+    read back through pyscript's cache can still hold the value it had *before* the
+    write. On 2026-12-02 that made the echo grace window look long expired three
+    seconds after a write: the controller read the knob echo before the panel had
+    applied the new placement, called it a foreign write, and demoted itself to
+    shadow twice in one day -- which read from the outside as "I had to set act
+    again". What this process remembers cannot go stale, so it wins.
+
+    Returning "forever" when neither is usable is deliberate: an unknown write time
+    must not silence the foreign-write check indefinitely.
+    """
+    if remembered is not None:
+        try:
+            return max(0.0, float(now_s) - float(remembered))
+        except (TypeError, ValueError):
+            pass
+    try:
+        return max(0.0, float(now_s) - float(persisted))
+    except (TypeError, ValueError):
+        return 1.0e9

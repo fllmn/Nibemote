@@ -105,6 +105,10 @@ _CONFIG_DIR = "/config"
 
 _forecast_cache = {"at": None, "points": []}
 _tick_clock = {"at": None}
+# Our own last write, in memory. The persisted copy is for across a restart;
+# this copy is for the ninety seconds after a write, when pyscript's state cache
+# can still hand back the value from before it and the grace window looks expired.
+_write_clock = {"at": None}
 
 
 # --------------------------------------------------------------------------
@@ -168,11 +172,11 @@ def _since_write_s():
     Used for the echo grace window: right after a write the knob still reports the
     old placement, and that is not a foreign write.
     """
-    raw = _state("pyscript.nibeopt_written_at")
-    try:
-        return max(0.0, datetime.now(timezone.utc).timestamp() - float(raw))
-    except (TypeError, ValueError):
-        return 1.0e9
+    return core.write_age_s(
+        datetime.now(timezone.utc).timestamp(),
+        _write_clock["at"],
+        _state("pyscript.nibeopt_written_at"),
+    )
 
 
 def _as_datetime(value):
@@ -681,8 +685,10 @@ def nibeopt_tick(trigger=""):
                 demote=decision.demote,
             )
         else:
+            written_now = datetime.now(timezone.utc).timestamp()
+            _write_clock["at"] = written_now
             state.set("pyscript.nibeopt_last_step", str(decision.step))
-            state.set("pyscript.nibeopt_written_at", str(datetime.now(timezone.utc).timestamp()))
+            state.set("pyscript.nibeopt_written_at", str(written_now))
             wrote = decision.step
             log.info(
                 "nibeopt: wrote offset %+d (was %s) cost %.2f SEK min room %.1f C",
