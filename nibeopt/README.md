@@ -129,6 +129,9 @@ Two details make that comparison honest, and both are in `docs/adr/0009-mass-and
   free here" separately. Both are suspended on a deep coast; only the first is
   suspended on a mild tilt, which is what stops a flat price day from becoming a
   permanent setback.
+- The offset a plan leaves behind must settle at or above the floor — but only when the
+  horizon ends outside a coast. A plan still coasting into an expensive stretch at the
+  edge of the horizon is doing its job (`docs/adr/0012-two-strikes-and-the-tail.md`).
 - The band is judged on the equilibrium the plan chooses to sit at, not on the coldest
   point of its simulated room trace. With a 43 h time constant the room is still
   recovering when the horizon ends, and the trace test made every deep coast look like
@@ -194,11 +197,11 @@ Hold reasons: `mode_off`, `mode_shadow`, `mode_advise`, `unchanged`,
 `stale_room`, `prices_incomplete`, `emulation_off`, `display_not_polled`,
 `setting_screen`, `manual_override`, `no_room_data`, `no_prices`,
 `write_rejected`. Holding is normal; only `manual_override` also demotes the mode
-to `shadow`. That check is grace-windowed for 90 s after every write, and the window is
-measured against a clock this process keeps in memory — reading it back from a state
-entity made the window look expired three seconds after a write, and the controller
-demoted itself on its own knob movement twice in one day
-(`docs/adr/0011-self-demotion.md`).
+to `shadow`, and that needs the knob echo to disagree on **two consecutive ticks**, past
+a 90 s grace window measured against a clock the app keeps in memory. One reading is not
+evidence: the panel takes a few seconds to apply a placement, and a sibling context
+evaluating inside that window demoted the controller on its own write twice in one day
+(`docs/adr/0011-self-demotion.md`, `docs/adr/0012-two-strikes-and-the-tail.md`).
 
 ## Deployment
 
@@ -225,12 +228,16 @@ Then reload the pyscript **config entry**, not the service:
 homeassistant.reload_config_entry   entry_id: <pyscript's entry id>
 ```
 
-`ha_get_integration` with `query: "pyscript"` returns the id. Then check that the code
-actually running is the code you wrote — `pyscript.nibeopt_plan` carries
-`core_fingerprint`, built from the module's own defaults:
+`ha_get_integration` with `query: "pyscript"` returns the id. **Only changed files are
+reloaded**: if the files on disk are byte-identical to what is already loaded, the reload
+is a no-op and a stale context keeps answering. That is not a hypothesis — on 2026-12-03
+three reloads in a row left an ancient planner publishing, and touching one line of the
+app replaced it. So after a reload, check that the code actually running is the code you
+wrote: `pyscript.nibeopt_plan` carries `core_fingerprint`, built from the module's own
+defaults and a revision:
 
 ```
-cap10.0/env0.23/deep4to-4/mildq40.0/const10/smooth12/horizon24.0
+rev2026-12-03b/cap10.0/env0.23/deep4to-4/mildq40.0/const10/smooth12/horizon24.0
 ```
 
 A fingerprint that does not match, or a `notes` count of candidates the current code
@@ -238,7 +245,7 @@ cannot generate, means a previous context is still answering (see
 `docs/adr/0010-stale-context.md`). `pyscript.reload` is not equivalent: it only reloads
 files whose mtime changed, and it leaves the previous load's triggers running.
 
-`make test` runs the 64 core tests. `make deploy-notes` prints the table above.
+`make test` runs the 67 core tests. `make deploy-notes` prints the table above.
 
 ## Commissioning
 
@@ -358,7 +365,7 @@ nibeopt/
 │   ├── nibeopt.py       the app: reads entities, plans, decides, writes
 │   └── vvm300-calibrate.py  one-off measurement, never imported by the app
 ├── ha/                  the script replacement and the mode helper
-├── tests/               64 tests: quantiser, plant, planner, policy, subset guard
-├── docs/adr/            eleven decisions worth not re-litigating
+├── tests/               67 tests: quantiser, plant, planner, policy, subset guard
+├── docs/adr/            twelve decisions worth not re-litigating
 └── GLOSSARY.md          the vocabulary: curve offset, step, reading, base, hold
 ```

@@ -32,7 +32,7 @@ from typing import List, Optional, Sequence, Tuple
 # Bumped when the planner's *behaviour* changes without a default changing, so the
 # published fingerprint can tell a reloaded context from a stale one. The defaults
 # alone were not enough: the cost model changed twice without any of them moving.
-CORE_REV = "2026-12-02a"
+CORE_REV = "2026-12-03b"
 
 STEP_K = 1.9
 READINGS_PER_STEP = 12.75
@@ -826,7 +826,12 @@ def make_plan(
             actuator, plant,
         )
         candidate = (cost, index, schedule, rooms, min_room, min_room_normal, tail_equilibrium)
-        holds_tail = tail_equilibrium >= comfort.floor - 1e-9
+        # Only when the horizon ends *outside* a coast. A plan whose last interval is
+        # still expensive is supposed to be coasting then -- the mask is what ends the
+        # coast, and the next tick replans. Applying the guard there rejected the deep
+        # plan on 2026-12-03 for ending on a -4 during a 7 SEK morning, and a flat
+        # one-step plan won by 12 SEK instead.
+        holds_tail = normal_mask[-1] == 0 or tail_equilibrium >= comfort.floor - 1e-9
         if (
             band_equilibrium >= comfort.band_low - 1e-9
             and min_room >= comfort.floor - 1e-9
@@ -956,6 +961,10 @@ class PolicyConfig:
     # Comparing inside this window reads our own write as someone else's, and
     # demotes a working controller to shadow on its first successful write.
     echo_grace_s: float = 90.0
+    # How many consecutive disagreeing readings count as a foreign write. Two, so a
+    # single sample inside the panel's apply window cannot demote anything: the very
+    # next tick sees the settled echo and the count resets.
+    override_strikes: int = 2
 
 
 @dataclass(frozen=True)
@@ -972,6 +981,11 @@ class Health:
     last_step: Optional[int] = None
     # Seconds since our last successful write; large when there has never been one.
     since_write_s: float = 1.0e9
+    # Consecutive ticks, including this one, on which the knob echo disagreed with
+    # the offset we believe is set. One reading is not evidence: the panel takes a
+    # few seconds to apply a placement, and a sibling context evaluating in that
+    # window used to demote the controller on its own write.
+    override_strikes: int = 0
 
 
 @dataclass(frozen=True)
@@ -981,6 +995,27 @@ class Decision:
     reason: str
     advisories: Tuple[str, ...] = ()
     demote: bool = False
+
+
+def echo_disagrees(
+    actuator: Actuator,
+    last_step: Optional[int],
+    observed_reading: Optional[float],
+    since_write_s: float,
+    grace_s: float,
+) -> bool:
+    """True when the knob echo contradicts the offset we believe is set.
+
+    Silent inside the grace window: right after a write the panel still reports the
+    previous placement, and that is not a foreign write. Outside it, a disagreement
+    is only *one* sample -- the caller counts consecutive ones and ``decide`` demotes
+    on the second, so a single stale read cannot take the controller out of `act`.
+    """
+    if last_step is None or observed_reading is None:
+        return False
+    if since_write_s < grace_s:
+        return False
+    return abs(float(observed_reading) - actuator.reading(last_step)) > 0.5
 
 
 def decide(
@@ -1026,20 +1061,17 @@ def decide(
     if not health.main_screen:
         return Decision(write=False, step=None, reason="setting_screen", advisories=tuple(advisories))
 
-    if (
-        health.last_step is not None
-        and health.observed_reading is not None
-        and health.since_write_s >= config.echo_grace_s
-    ):
+    if health.override_strikes >= config.override_strikes and health.last_step is not None:
         expected = actuator.reading(health.last_step)
-        if abs(float(health.observed_reading) - expected) > 0.5:
-            advisories.append(
-                "knob reads " + str(int(round(float(health.observed_reading))))
-                + ", expected " + str(expected) + ": something else wrote it"
-            )
-            return Decision(
-                write=False, step=None, reason="manual_override", advisories=tuple(advisories), demote=True
-            )
+        observed = health.observed_reading
+        advisories.append(
+            "knob reads " + (str(int(round(float(observed)))) if observed is not None else "?")
+            + ", expected " + str(expected) + " on " + str(health.override_strikes)
+            + " ticks running: something else wrote it"
+        )
+        return Decision(
+            write=False, step=None, reason="manual_override", advisories=tuple(advisories), demote=True
+        )
 
     if health.last_step is not None and step == health.last_step:
         return Decision(write=False, step=step, reason="unchanged", advisories=tuple(advisories))

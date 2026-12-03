@@ -79,7 +79,10 @@ def test_a_disarmed_bridge_holds():
 def test_a_foreign_write_demotes_instead_of_fighting():
     decision = core.decide(
         plan=plan_stub(first_step=3),
-        health=core.Health(mode=core.MODE_ACT, last_step=2, observed_reading=133),
+        health=core.Health(
+            mode=core.MODE_ACT, last_step=2, observed_reading=133,
+            override_strikes=core.PolicyConfig().override_strikes,
+        ),
     )
     assert decision.write is False
     assert decision.reason == "manual_override"
@@ -138,8 +141,41 @@ def test_a_disagreeing_echo_after_the_grace_window_is_a_foreign_write():
             last_step=0,
             observed_reading=float(actuator.reading(1)),
             since_write_s=core.PolicyConfig().echo_grace_s + 1.0,
+            override_strikes=core.PolicyConfig().override_strikes,
         ),
         actuator=actuator,
     )
     assert decision.demote is True
     assert decision.reason == "manual_override"
+
+
+def test_one_disagreeing_reading_is_not_enough_to_demote():
+    """The panel takes a few seconds to apply a placement, and a second context can
+    evaluate inside that window. On 2026-12-03 that demoted the controller three
+    seconds after its own successful write, twice, and read as the mode resetting
+    itself."""
+    actuator = core.Actuator()
+    config = core.PolicyConfig()
+    strikes = 1
+    decision = core.decide(
+        plan=plan_stub(first_step=0),
+        health=core.Health(
+            mode=core.MODE_ACT,
+            last_step=0,
+            observed_reading=float(actuator.reading(1)),
+            since_write_s=config.echo_grace_s + 1.0,
+            override_strikes=strikes,
+        ),
+        actuator=actuator,
+    )
+    assert decision.demote is False
+    assert strikes < config.override_strikes
+
+
+def test_the_grace_window_still_shields_our_own_write():
+    actuator = core.Actuator()
+    grace = core.PolicyConfig().echo_grace_s
+    assert core.echo_disagrees(actuator, 0, float(actuator.reading(1)), 3.0, grace) is False
+    assert core.echo_disagrees(actuator, 0, float(actuator.reading(1)), grace + 1.0, grace) is True
+    assert core.echo_disagrees(actuator, 0, float(actuator.reading(0)), grace + 1.0, grace) is False
+    assert core.echo_disagrees(actuator, None, 144.0, grace + 1.0, grace) is False

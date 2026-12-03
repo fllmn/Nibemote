@@ -109,6 +109,10 @@ _tick_clock = {"at": None}
 # this copy is for the ninety seconds after a write, when pyscript's state cache
 # can still hand back the value from before it and the grace window looks expired.
 _write_clock = {"at": None}
+# Consecutive ticks on which the knob echo contradicted what we believe is set.
+# One sample is not evidence -- the panel takes a few seconds to apply a write --
+# so the override is only declared on the second tick in a row.
+_echo_strikes = {"count": 0}
 
 
 # --------------------------------------------------------------------------
@@ -648,6 +652,27 @@ def nibeopt_tick(trigger=""):
         observed_reading=_float(CONFIG["knob_entity"]),
         last_step=last_step,
         since_write_s=_since_write_s(),
+    )
+    disagrees = core.echo_disagrees(
+        actuator,
+        last_step,
+        health.observed_reading,
+        health.since_write_s,
+        core.PolicyConfig(max_room_age_s=CONFIG["max_room_age_s"],
+                          min_price_coverage_h=CONFIG["min_price_coverage_h"]).echo_grace_s,
+    )
+    _echo_strikes["count"] = _echo_strikes["count"] + 1 if disagrees else 0
+    health = core.Health(
+        mode=health.mode,
+        emulating=health.emulating,
+        display_polled=health.display_polled,
+        main_screen=health.main_screen,
+        room_age_s=health.room_age_s,
+        price_coverage_h=health.price_coverage_h,
+        observed_reading=health.observed_reading,
+        last_step=health.last_step,
+        since_write_s=health.since_write_s,
+        override_strikes=_echo_strikes["count"],
     )
     decision = core.decide(
         plan=plan,

@@ -357,3 +357,16 @@ def test_the_fingerprint_carries_a_revision():
     what happened twice on 2026-12-02, so the fingerprint needs a revision of its own
     or a stale context and a fresh one look the same."""
     assert "rev" + core.CORE_REV in core.fingerprint()
+
+
+def test_a_plan_may_still_be_coasting_when_the_horizon_ends():
+    """On 2026-12-03 the horizon ended inside a 7 SEK morning and the deep plan ended
+    on a -4 coast. The tail guard read that as leaving the knob somewhere the house
+    cannot live and rejected it, so a flat one-step plan won by 12 SEK."""
+    prices = [2.0] * 56 + [2.2 + 0.1 * k for k in range(40)]
+    plan = core.make_plan(room_c=22.0, prices=prices, outdoor=[4.0] * 96, current_step=0,
+                          comfort=core.Comfort(floor=19.5),
+                          plant=core.Plant(room_capacity_kwh_per_k=10.0))
+    assert plan.feasible
+    assert plan.offsets[-1] < 0, "the expensive tail should be coasted: " + str(plan.offsets[-6:])
+    assert min(plan.offsets) <= -2, "and coasted properly, not one step: " + str(sorted(set(plan.offsets)))
