@@ -23,6 +23,7 @@ that plan is marked infeasible — which is what stops it being written.
 from __future__ import annotations
 
 import math
+import re
 from dataclasses import dataclass
 from typing import List, Optional, Sequence, Tuple
 
@@ -378,6 +379,134 @@ class Plant:
         """Steady-state room-temperature change per curve-offset step."""
         flow = curve.flow(outdoor_c)
         return (self.heat_kw(flow + actuator.flow_shift(1), room_c) - self.heat_kw(flow, room_c)) / self.envelope_kw_per_k
+
+
+# --------------------------------------------------------------------------
+# the panel's own rows: the only window onto hot water and gradminuter
+# --------------------------------------------------------------------------
+
+# Menu numbers read off the panel on 2026-11-30 by walking it and pairing row 4
+# against rows 2 and 3. The number is the only stable thing on the screen: the
+# title on row 3 is localised and changes with the menu type (Normal / Utokad /
+# Service), and a service menu carries items the others do not.
+#
+#   1.0   hot water temperature          "  49.7C"      (no setpoint)
+#   2.0   flow temperature               " 34.6(38.4)C" (actual and setpoint)
+#   2.1   curve slope                    "     9"
+#   2.2   curve offset                   "    -4"        <- the knob
+#   2.3   min flow temperature           "    15C"
+#   2.4   max flow temperature           "    55C"
+#   2.5   outdoor compensation           "     0"
+#   2.6.x own curve                      a submenu
+#   2.7   return temperature             "  22.1C"
+#   2.8   gradminuter                    "   -20"
+#   2.9   (duplicate of 2.0 in the walk)
+PANEL_MENU_HOT_WATER = "1.0"
+PANEL_MENU_FLOW = "2.0"
+
+
+def panel_menu(row4: object) -> str:
+    """The menu number the panel is showing, from row 4's leading token.
+
+    Row 4 is ``<menu> <clock>`` -- ``'1.0            18:45'``. Keying on the
+    number rather than the title on row 3 is what makes this survive a menu-type
+    change: the number stays 1.0 for hot water, the heading does not have to.
+    """
+    text = str(row4 or "").strip()
+    match = re.match(r"^(\d+(?:\.\d+)*)\b", text)
+    return match.group(1) if match else ""
+
+
+def panel_value(row2: object) -> Optional[float]:
+    """A single temperature reading off row 2, or None.
+
+    Row 2 carries a bare ``'  49.7C'`` on some menus and an actual-and-setpoint
+    pair ``' 34.6(38.4)C'`` on the flow screen. Only the bare form is a reading;
+    treating a ``(`` pair as one would silently publish a setpoint as a
+    measurement, so the parenthesis disqualifies it.
+    """
+    text = str(row2 or "").strip()
+    if not text or "(" in text or ")" in text:
+        return None
+    match = re.match(r"^(-?\d+(?:\.\d+)?)", text)
+    if not match:
+        return None
+    return float(match.group(1))
+
+
+def tank_temperature(row2: object, row4: object, menu: str = PANEL_MENU_HOT_WATER) -> Optional[float]:
+    """Hot water temperature, but only when the panel is actually on that menu.
+
+    Both checks are needed and they are independent: the menu number says which
+    screen it is, and the bare-value test says the line really is a reading. A
+    panel left on the flow screen must not publish a flow temperature as a tank.
+    """
+    if panel_menu(row4) != menu:
+        return None
+    return panel_value(row2)
+
+
+def tank_slope_c_per_h(samples: Sequence[Tuple[float, float]]) -> Optional[float]:
+    """Least-squares slope of the tank against time, in C per hour.
+
+    ``samples`` are ``(seconds, degrees)``. Returns None when there is too little
+    to say: fewer than three points, or less than twenty minutes of them. The
+    tank cools slowly enough (about 0.15 C/min when nobody is drawing) that a
+    panel which is only on the hot water menu half the time still fits.
+    """
+    points = [(float(t), float(v)) for t, v in samples]
+    if len(points) < 3:
+        return None
+    first = points[0][0]
+    last = points[-1][0]
+    span = last - first
+    if span < 1200.0:
+        return None
+    # Loops, not generator expressions: pyscript's own interpreter has no
+    # generators, and tests/test_pyscript_subset.py fails the build on them.
+    total_t = 0.0
+    total_v = 0.0
+    for t, v in points:
+        total_t += t
+        total_v += v
+    mean_t = total_t / len(points)
+    mean_v = total_v / len(points)
+    cov = 0.0
+    var = 0.0
+    for t, v in points:
+        dt_ = t - mean_t
+        cov += dt_ * (v - mean_v)
+        var += dt_ * dt_
+    if var <= 0.0:
+        return None
+    return cov / var * 3600.0
+
+
+def hours_to_charge(
+    samples: Sequence[Tuple[float, float]],
+    start_c: float,
+    min_rate_c_per_h: float = 0.3,
+) -> Optional[float]:
+    """Hours until the tank falls to the temperature that starts a charge.
+
+    The machine charges at about 40 C and stops somewhere short of 55 C
+    (measured 2026-12-04: started at 39.9, stopped at 52.8, interrupted by a
+    draw). What decides *when* the next charge happens is the draw, which is not
+    observable, so the honest forecast is the decay extrapolated to the start
+    point -- useful for hours, not days, and only while nobody is drawing.
+
+    Returns None when the tank is not falling slowly enough to extrapolate,
+    including while a charge is in progress.
+    """
+    slope = tank_slope_c_per_h(samples)
+    if slope is None:
+        return None
+    if slope > -min_rate_c_per_h:
+        return None
+    current = float(samples[-1][1])
+    if current <= start_c:
+        return 0.0
+    return (current - start_c) / (-slope)
 
 
 # --------------------------------------------------------------------------

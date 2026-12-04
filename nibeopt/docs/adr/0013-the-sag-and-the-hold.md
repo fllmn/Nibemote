@@ -11,7 +11,17 @@ against the house afterwards. It was not the day the model predicted.
 The plan put the knob on −4 at 14:00 and left it there until 18:45. The pump
 stopped at 13:46 and did not start again until 15:23 — 97 minutes of coast —
 and then ran **continuously for 56 minutes, across the second-highest price of
-the day** (6.91 SEK/kWh at 16:00), before falling quiet again. The plan's own
+the day** (6.91 SEK/kWh at 16:00), before falling quiet again.
+
+> **Corrected 2026-12-04, the same evening.** That run was not the coast repaying
+> itself. The panel was on `Varmvattentemperatur` for the afternoon and shows the
+> tank falling 50.5 °C at 13:00 to 39.9 °C at 15:23, at which point the pump started
+> charging it and stopped at 52.8 °C at 16:19:39 — matching the 56 minutes exactly.
+> The coast had done its job; the peak consumption was hot water, a load the plan
+> could not see and did not model. See
+> [0014](0014-the-panel-as-a-read-channel.md). The sag below is what the room did,
+> which is a separate question and still measured.
+ The plan's own
 trace, published at 14:00, had the living room at 21.16 °C by 20:45. The house
 stopped at **21.79 °C**, held it from 16:30 onwards, and never went lower:
 

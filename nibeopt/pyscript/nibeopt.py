@@ -48,6 +48,16 @@ CONFIG = {
     "screen_row_entity": "sensor.nibe_vvm300_display_row_4",
     "knob_entity": "number.nibe_vvm300_display_knob",
     "write_script": "vvm300_set_heat_curve_displace",
+    # The panel, as a read channel for the one thing the bus does not carry: the hot
+    # water temperature. Row 4 leads with the menu number and row 2 carries the value,
+    # so the number says which screen it is -- the heading on row 3 changes with the
+    # menu type and a service menu carries items the others do not.
+    "tank_row_entity": "sensor.nibe_vvm300_display_row_2",
+    "menu_row_entity": "sensor.nibe_vvm300_display_row_4",
+    "tank_menu": core.PANEL_MENU_HOT_WATER,
+    # Where the machine starts a charge. Measured 2026-12-04: the pump started at a
+    # tank of 39.9 C, so the panel's "42" is an upper reference, not the trigger.
+    "tank_start_c": 40.0,
     # timing
     "interval_h": 0.25,
     "interval_min": 15,
@@ -117,6 +127,12 @@ _write_clock = {"at": None}
 # One sample is not evidence -- the panel takes a few seconds to apply a write --
 # so the override is only declared on the second tick in a row.
 _echo_strikes = {"count": 0}
+# Tank samples in memory, newest last: (epoch seconds, degrees). Only while the panel
+# is actually on the hot water menu, which is roughly half the time, so the window is
+# generous -- the tank cools slowly enough that a gap does not spoil a slope fit.
+_tank_samples = {"points": []}
+_TANK_WINDOW_S = 4 * 3600.0
+_TANK_MAX_POINTS = 400
 
 
 # --------------------------------------------------------------------------
@@ -185,6 +201,60 @@ def _since_write_s():
         _write_clock["at"],
         _state("pyscript.nibeopt_written_at"),
     )
+
+
+def _tank_reading():
+    """The hot water temperature, or None when the panel is not showing it.
+
+    The panel is the only place it exists: the bus carries the refrigerant loop, the
+    outdoor temperature and the water return, and nothing about the tank. Both the
+    menu number and the bare-value test have to agree before this reports anything --
+    a panel left on the flow screen must not publish a flow temperature as a tank.
+    """
+    return core.tank_temperature(
+        _state(CONFIG["tank_row_entity"]),
+        _state(CONFIG["menu_row_entity"]),
+        CONFIG["tank_menu"],
+    )
+
+
+def _tank_remember():
+    """Keep a rolling window of tank samples; return the current reading or None.
+
+    In memory only, like the write clock: this is a fit, not a record. The window is
+    four hours because the panel is only on the hot water menu about half the time and
+    the tank cools at roughly a kelvin an hour, so a gap costs resolution rather than
+    the answer.
+    """
+    value = _tank_reading()
+    if value is None:
+        return None
+    now = datetime.now(timezone.utc).timestamp()
+    points = _tank_samples["points"]
+    points.append((now, value))
+    cutoff = now - _TANK_WINDOW_S
+    while points and (points[0][0] < cutoff or len(points) > _TANK_MAX_POINTS):
+        points.pop(0)
+    return value
+
+
+def _tank_forecast():
+    """(temperature, hours to the next charge) from the samples we have.
+
+    Hours is None whenever the decay cannot be extrapolated: too few samples, a tank
+    that is charging, or one that has stopped falling because the afternoon is warm.
+    A confident number there would be worse than none.
+    """
+    points = _tank_samples["points"]
+    if not points:
+        return None, None
+    value = points[-1][1]
+    now = datetime.now(timezone.utc).timestamp()
+    if now - points[-1][0] > 2400.0:
+        # Nothing from the panel for forty minutes: the reading is still the last
+        # truth but the slope through it is not.
+        return value, None
+    return value, core.hours_to_charge(points, CONFIG["tank_start_c"])
 
 
 def _as_datetime(value):
@@ -535,6 +605,79 @@ def nibeopt_startup():
 @time_trigger("cron(0,15,30,45 * * * *)")
 def nibeopt_quarter():
     nibeopt_tick("quarter")
+
+
+@state_trigger(
+    CONFIG["tank_row_entity"] + " or " + CONFIG["menu_row_entity"]
+)
+def nibeopt_on_panel(value=None, old_value=None, **kwargs):
+    """The panel redraws on its own schedule; only remember, never publish.
+
+    Publishing here would put a state change into the recorder every second the hot
+    water menu is up, and the derived entities are computed once a minute anyway.
+    """
+    _tank_remember()
+
+
+@time_trigger("cron(* * * * *)")
+def nibeopt_minute():
+    """Publish the tank and its forecast.
+
+    One entity per fact, because these two answer different questions: the temperature
+    is a measurement the dashboard can trust whenever the panel is on that menu, and
+    the forecast is an inference that has to be allowed to say it does not know.
+    """
+    value = _tank_remember()
+    temperature, hours = _tank_forecast()
+    if temperature is None:
+        state.set(
+            "pyscript.nibeopt_tank_c",
+            "unknown",
+            {
+                "friendly_name": "nibeopt hot water",
+                "icon": "mdi:water-thermometer",
+                "menu": core.panel_menu(_state(CONFIG["menu_row_entity"])),
+                "note": "panel is not on the hot water menu",
+            },
+        )
+    else:
+        state.set(
+            "pyscript.nibeopt_tank_c",
+            str(round(temperature, 1)),
+            {
+                "friendly_name": "nibeopt hot water",
+                "unit_of_measurement": "\u00b0C",
+                "icon": "mdi:water-thermometer",
+                "menu": core.panel_menu(_state(CONFIG["menu_row_entity"])),
+                "samples": len(_tank_samples["points"]),
+                "window_h": _TANK_WINDOW_S / 3600.0,
+            },
+        )
+    if hours is None:
+        state.set(
+            "pyscript.nibeopt_dhw_eta",
+            "unknown",
+            {
+                "friendly_name": "nibeopt hot water charge due",
+                "icon": "mdi:water-boiler",
+                "start_c": CONFIG["tank_start_c"],
+                "note": "not falling slowly enough to forecast",
+            },
+        )
+    else:
+        due = datetime.now(timezone.utc) + timedelta(hours=hours)
+        state.set(
+            "pyscript.nibeopt_dhw_eta",
+            due.astimezone().strftime("%H:%M"),
+            {
+                "friendly_name": "nibeopt hot water charge due",
+                "icon": "mdi:water-boiler",
+                "hours": round(hours, 2),
+                "start_c": CONFIG["tank_start_c"],
+                "samples": len(_tank_samples["points"]),
+                "tank_c": round(temperature, 1),
+            },
+        )
 
 
 @state_trigger(CONFIG["price_entity"])

@@ -192,7 +192,7 @@ Reads: `sensor.nordpool_kwh_se3_sek_3_095_025` (`raw_today`/`raw_tomorrow`),
 `weather.ekvagen` via `weather.get_forecasts`, `sensor.vardagsrum_temperature`,
 `sensor.nibe_vvm300_f2025_outdoor_temperature`, `binary_sensor.nibe_vvm300_display_polled`,
 `switch.nibe_vvm300_enable_display_emulation`, `sensor.nibe_vvm300_display_row_4`,
-`number.nibe_vvm300_display_knob`.
+`sensor.nibe_vvm300_display_row_2`, `number.nibe_vvm300_display_knob`.
 
 Writes: `script.vvm300_set_heat_curve_displace` with `curve_step`, and its own
 published entities. It never touches DHW, the curve slope, flow limits or the knob number directly.
@@ -208,6 +208,8 @@ Publishes (as `pyscript.*` entities, so no template helpers are needed):
 | `pyscript.nibeopt_advisories` | count with the messages in an attribute |
 | `pyscript.nibeopt_calibration` | `base,readings_per_step` once measured |
 | `pyscript.nibeopt_stale` | `on` when this context is running code older than the files on disk, and refused to act |
+| `pyscript.nibeopt_tank_c` | hot water temperature off the panel (menu `1.0`), or `unknown` with the menu it saw instead — that is the only place the tank exists |
+| `pyscript.nibeopt_dhw_eta` | clock time the tank is expected to reach its charge point, from the observed decay; `unknown` while it is charging or barely falling |
 
 Services are called through `service.call(domain, service, ...)`, never as
 `getattr(script, name)(...)`: pyscript resolves a literal `domain.service(...)` call
@@ -266,7 +268,7 @@ cannot generate, means a previous context is still answering (see
 `docs/adr/0010-stale-context.md`). `pyscript.reload` is not equivalent: it only reloads
 files whose mtime changed, and it leaves the previous load's triggers running.
 
-`make test` runs the 74 core tests. `make deploy-notes` prints the table above.
+`make test` runs the 80 core tests. `make deploy-notes` prints the table above.
 
 ## Commissioning
 
@@ -366,8 +368,17 @@ not under CPython. Three consequences, each learned by loading it on the machine
   ever lands a step off, re-measure with samples at 0 and 255.
 - **Nothing is closed loop on the offset itself.** The pump never reports the
   offset except as text on menu 2.2, so the controller believes its own echo.
-- **DHW is unmodelled.** The pump's own hot-water priority steals compressor time
-  and the plan does not know. Preheat exists to absorb it.
+- **DHW is observable now, and still not planned.** The bus carries nothing about the
+  tank, but the panel does: menu `1.0` shows the hot water temperature, and the app
+  publishes it as `pyscript.nibeopt_tank_c` together with a decay forecast to the
+  charge point (`pyscript.nibeopt_dhw_eta`) — see
+  `docs/adr/0014-the-panel-as-a-read-channel.md`. Measured 2026-12-04: a charge starts
+  near 40 °C, stops short of 55 °C, and cost 56 minutes across the 6.91 SEK peak in an
+  hour when the plan had the knob coasting and expected nothing to run. The plan does
+  not yet treat a charge as a hole in the heating, and it cannot move one: forcing an
+  earlier charge is a panel setting, which nibeopt may only ask the owner to change.
+  Coverage is also opportunistic — the panel is on that menu about half the time, and
+  a knob write leaves it on the main screen.
 - **Open loop.** An ESP reboot, a silent write failure or a manual knob turn is
   only visible as an echo mismatch, and only if something else changes the echo.
 - **Staleness detection is best-effort.** If pyscript cannot supply an entity's
@@ -401,7 +412,7 @@ nibeopt/
 │   ├── nibeopt.py       the app: reads entities, plans, decides, writes
 │   └── vvm300-calibrate.py  one-off measurement, never imported by the app
 ├── ha/                  the script replacement and the mode helper
-├── tests/               74 tests: quantiser, plant, planner, policy, subset guard
+├── tests/               80 tests: quantiser, plant, planner, policy, subset guard
 ├── docs/adr/            twelve decisions worth not re-litigating
 └── GLOSSARY.md          the vocabulary: curve offset, step, reading, base, hold
 ```
