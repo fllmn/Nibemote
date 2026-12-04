@@ -408,9 +408,10 @@ def test_a_coast_stalls_instead_of_reaching_the_offsets_equilibrium():
         [-4] * length, 22.4, prices, outdoor, upper, lower, normal, target,
         actuator, flow_curve, plant, comfort, config, -4,
     )
-    sag_floor = 22.4 - plant.coast_sag_kwh / plant.room_capacity_kwh_per_k
-    assert min_room == pytest.approx(sag_floor, abs=0.15), (
-        "a flat -4 should stall at the sag floor, got " + str(round(min_room, 2))
+    sag_floor = (plant.equilibrium_room(curve.flow(1.5), 1.5)
+                 - plant.coast_sag_kwh / plant.room_capacity_kwh_per_k)
+    assert min_room == pytest.approx(sag_floor, abs=0.25), (
+        "a flat -4 should stall at the machine's hold less the sag, got " + str(round(min_room, 2))
     )
     assert min_room > plant.equilibrium_room(curve.flow(1.5) + actuator.flow_shift(-4), 1.5) + 3.0, (
         "and far above the offset's own equilibrium, which is where the old model went"
@@ -462,3 +463,27 @@ def test_the_sag_is_spent_on_the_peak_and_not_before_it():
         "the deepest offset " + str(deepest) + " lands on "
         + str(spent) + ", clear of the peak " + str(peak)
     )
+
+
+def test_a_cheap_hour_buys_the_coast_that_follows_it():
+    """The trade the controller exists for, and the one the first cut of the sag threw
+    away by measuring the floor from wherever the plan started: on a 1.0/8.0/1.2 SEK day
+    the search never preheated at all, because a kelvin of preheat bought no extra
+    coast. Anchored on the machine's own hold, +4 before the peak buys kelvin for
+    kelvin, and the plan empties the peak instead of tipping a step or two into it."""
+    prices = [1.0] * 24 + [8.0] * 24 + [1.2] * 24 + [2.0] * 24
+    outdoor = [1.5] * 96
+    plan = core.make_plan(room_c=21.0, prices=prices, outdoor=outdoor, current_step=0,
+                          comfort=core.Comfort(floor=19.5), plant=core.Plant(),
+                          config=core.PlanConfig())
+    assert plan.feasible
+    preheat = plan.offsets[:24]
+    peak = plan.offsets[24:48]
+    assert max(preheat) > 0, "the cheap hours should be used to preheat: " + str(sorted(set(preheat)))
+    assert max(plan.room) > 21.0 + 0.8, (
+        "preheating has to move the room, not just the knob: peak " + str(round(max(plan.room), 2))
+    )
+    assert sum(1 for step in peak if step <= -2) > 12, (
+        "the peak should be coasted hard: " + str(sorted(set(peak)))
+    )
+    assert min(peak) <= -4, "and to the bottom of the ladder: " + str(sorted(set(peak)))

@@ -32,7 +32,7 @@ from typing import List, Optional, Sequence, Tuple
 # Bumped when the planner's *behaviour* changes without a default changing, so the
 # published fingerprint can tell a reloaded context from a stale one. The defaults
 # alone were not enough: the cost model changed twice without any of them moving.
-CORE_REV = "2026-12-04a"
+CORE_REV = "2026-12-04b"
 
 STEP_K = 1.9
 READINGS_PER_STEP = 12.75
@@ -270,12 +270,19 @@ class Plant:
     # room stopped at 21.79 C and stayed there for two hours with the pump cycling about
     # a third of the time. The radiator law alone has that offset settling at 16.9 C and
     # the plan duly expected 21.16 C by the evening; what the house gave was half a
-    # kelvin, about 5 kWh of it.
+    # kelvin, about 7 kWh of it.
     #
     # This is the sag: a budget, not extra capacity -- the room trace already carries
     # the capacity. It caps how long a coast lasts, and therefore which hours a coast
     # can reach, and it is spent in kWh rather than kelvin so that a refit of the
     # capacity does not silently move it.
+    #
+    # It is measured *below the machine's own hold*, not below wherever a particular
+    # plan happens to start. That distinction is the whole incentive: anchored on the
+    # start room, preheating buys nothing, because the room can only ever fall the sag
+    # below itself -- and a controller that cannot profit from making the house warmer
+    # in a cheap hour before a dear one has lost the only trade it has. Anchored on the
+    # hold, one kelvin of preheat is one kelvin of extra coast.
     coast_sag_kwh: float = 7.0
     # Refitted 2026-12-01 from the machine: with the knob on offset 0 and 4.6-5.5 C
     # outdoor the living room sat at 21.6-21.9 C, where 0.25 predicts 21.0. At 0.23
@@ -393,7 +400,10 @@ class Comfort:
     band_high: float = 22.5
     floor: float = 20.0
     preheat_allowance: float = 1.0
-    preheat_lookahead_h: float = 6.0
+    # Has to match the longest preheat lead, or the +1 K allowance stops applying
+    # half way through the preheat the search is generating and the band's charge eats
+    # the trade it was trying to make.
+    preheat_lookahead_h: float = 8.0
     preheat_price_percentile: float = 80.0
     weight_floor: float = 1000.0
     weight_band: float = 5.0
@@ -467,7 +477,7 @@ class PlanConfig:
     # made every coasting shape lose to sitting still.
     move_penalty: float = 0.25
     expensive_quantile: float = 80.0
-    preheat_leads_h: Tuple[float, ...] = (2.0, 4.0)
+    preheat_leads_h: Tuple[float, ...] = (4.0, 8.0)
     # The mild end matters: coasting one or two steps holds the room inside the band
     # while saving energy, whereas the deep end walks it toward the floor. Without
     # -1..-3 the search had no candidate between "sit on the curve" and "coast hard",
@@ -481,7 +491,12 @@ class PlanConfig:
     # -5 would command 27.6 C here and 19.4 C at 20 C outdoor, which is below the
     # flow region the pump is set up for.
     expensive_steps: Tuple[int, ...] = (-1, -2, -3, -4)
-    cheap_steps: Tuple[int, ...] = (0, 2)
+    # +4 as well as +2, and a lead long enough to use it. At offset +2 the model
+    # delivers about 5.6 kW against a 4.6 kW loss -- 0.1 K/h of refill -- so four hours
+    # of +2 is half a kelvin. +4 is 7.4 kW, and eight hours of it is the kelvin and a
+    # half that pays for a peak. Measured on a 1.0/8.0/1.2 SEK day: +2 over four hours
+    # costs 89.92, +4 over eight costs 83.01, and the peak is emptied either way.
+    cheap_steps: Tuple[int, ...] = (0, 2, 4)
     constant_steps: Tuple[int, ...] = (-10, -8, -6, -4, -2, -1, 0, 1, 2, 4)
     # Cheap gaps this short inside an expensive stretch are treated as expensive, so
     # the schedule does not toggle across them; each toggle costs the move penalty
@@ -704,6 +719,7 @@ def _band_equilibrium(
 def _simulate(
     schedule, room_c, prices, outdoor, upper_limits, lower_limits, normal_mask,
     target_mask, actuator, flow_curve, plant, comfort, config, current_step,
+    sag_floors=None,
 ):
     """Run one schedule through the plant; return the room trace, cost, minimums.
 
@@ -730,16 +746,20 @@ def _simulate(
     min_room = room
     min_room_normal = room
     previous = current_step
-    # Where the machine stops letting the offset push the room down. Measured from the
-    # room the plan starts at, not from the model's own equilibrium, because the
-    # equilibrium is exactly what is wrong here: at 1.5 C outdoor the law puts offset
-    # -4 at 16.9 C and the house held 21.8 C. A sag budget relative to the observed
-    # room is right by construction and self-heals when the room has already been spent.
-    sag_floor = room - plant.coast_sag_kwh / plant.room_capacity_kwh_per_k
+    # Where the machine stops letting the offset push the room down: its own hold,
+    # less the sag. Passed in from the planner, which has already priced the curve's
+    # equilibrium for every interval; deriving it here would add one bisection per
+    # interval per candidate, which under pyscript is the whole tick's budget.
+    if sag_floors is None:
+        sag_drop = plant.coast_sag_kwh / plant.room_capacity_kwh_per_k
+        sag_floors = [
+            plant.equilibrium_room(flow_curve[k], outdoor[k]) - sag_drop
+            for k in range(len(schedule))
+        ]
     for k in range(len(schedule)):
         step = schedule[k]
         flow = flow_curve[k] + actuator.flow_shift(step)
-        heat = plant.held_kw(flow, room, outdoor[k], flow_curve[k], sag_floor, interval)
+        heat = plant.held_kw(flow, room, outdoor[k], flow_curve[k], sag_floors[k], interval)
         # A held interval is the pump running the curve, not the offset, so it pays the
         # curve's COP. Charging the offset's COP instead made the hold look cheaper
         # than it is, which is the wrong direction for a mechanism whose whole purpose
@@ -843,6 +863,11 @@ def make_plan(
     # other than 0 the equilibrium is only needed where the band applies, and the
     # graded shapes put 0 there.
     curve_equilibrium = [plant.equilibrium_room(flow_curve[k], outdoor[k]) for k in range(length)]
+    # The floor a coast lands on: the machine's own hold in that interval, less the sag.
+    # Absolute, so a kelvin of preheat is a kelvin more coast; per interval, because the
+    # hold follows the outdoor temperature.
+    sag_drop = plant.coast_sag_kwh / plant.room_capacity_kwh_per_k
+    sag_floors = [curve_equilibrium[k] - sag_drop for k in range(length)]
     worst_normal = None
     for k in range(length):
         if not normal_mask[k]:
@@ -867,7 +892,7 @@ def make_plan(
         schedule = schedules[index]
         rooms, cost, min_room, min_room_normal = _simulate(
             schedule, room_c, prices, outdoor, upper_limits, lower_limits, normal_mask,
-            target_mask, actuator, flow_curve, plant, comfort, config, current,
+            target_mask, actuator, flow_curve, plant, comfort, config, current, sag_floors,
         )
         # What the schedule leaves the knob on has to be an offset the house can
         # live on. Without this, a plan that coasts all day and never arrives at its
@@ -925,7 +950,7 @@ def make_plan(
         schedule = [step] * length
         rooms, cost, min_room, min_room_normal = _simulate(
             schedule, room_c, prices, outdoor, upper_limits, lower_limits, normal_mask,
-            target_mask, actuator, flow_curve, plant, comfort, config, current,
+            target_mask, actuator, flow_curve, plant, comfort, config, current, sag_floors,
         )
         tail_flow = flow_curve[-1] + actuator.flow_shift(schedule[-1])
         chosen = (
@@ -956,8 +981,7 @@ def make_plan(
         notes.append("cold end of the reachable range in use")
     if max(schedule) == actuator.max_step():
         notes.append("warm end of the reachable range in use")
-    sag_floor = room_c - plant.coast_sag_kwh / plant.room_capacity_kwh_per_k
-    if min_room <= sag_floor + 1e-6:
+    if min_room <= min(sag_floors) + 1e-6:
         notes.append(
             "coast spent its sag and the pump holds from " + str(round(min_room, 2)) + " C"
         )

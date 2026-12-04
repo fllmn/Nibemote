@@ -114,6 +114,14 @@ prices (see `docs/adr/0008-graded-coast.md`):
 | --- | --- | --- | --- |
 | deep | p80 of the smoothed series | −1 to −4 | the evening peak |
 | mild | p40 of the smoothed series | −1 | the morning ramp |
+| preheat | 4 h and 8 h before a deep stretch, while it is cheap | 0, +2, +4 | buying the coast first |
+
+The preheat steps have to be this strong: at +2 the plant refills at about 0.1 K/h, so
+four hours of it is half a kelvin, while eight hours of +4 is the kelvin and a half a
+peak costs. The +1 K band allowance looks the same 8 h ahead, or it expires half way
+through the preheat it generated. On a 1.0 / 8.0 / 1.2 SEK day the plan heats at +4
+for eight hours and then holds −4 across the whole peak, for 83.01 SEK against 89.92
+for the four-hour version.
 
 The graded candidate runs deep where the deep mask holds, mild where the mild mask
 holds, and holds the curve otherwise. On a live Wednesday that is `0` overnight, `−1`
@@ -123,14 +131,18 @@ colder (20.9) than the plan that costs less (20.4). Smoothing is what keeps the 
 describing a trend: without it the mask follows every ±0.03 SEK wobble and the knob
 flaps all morning.
 
-**Coasting is bounded by a budget, not by an equilibrium.** Measured on 2026-12-04:
-the knob sat on −4 from 14:00 to 18:45 and the room gave 0.7 K and then stopped,
-while the model had it gliding to the offset's own equilibrium 0.7 K lower still. A
-coast now spends `coast_sag_kwh` (7 kWh, that measured 0.7 K at 10 kWh/K) and past
-that the pump holds the room and pays whatever that hour costs
-(`docs/adr/0013-the-sag-and-the-hold.md`). The consequence is that depth is a *rate*
-control — −4 covers a two-hour peak, −1 a long ramp — and the budget is what decides
-which hours a coast can reach.
+**Coasting is bounded by a budget, measured below the machine's own hold.** Measured
+on 2026-12-04: the knob sat on −4 from 14:00 to 18:45 and the room gave 0.7 K and then
+stopped, while the model had it gliding to the offset's own equilibrium 0.7 K lower
+still. A coast now spends `coast_sag_kwh` (7 kWh, that measured 0.7 K at 10 kWh/K)
+below the hold the curve would give, and past that the pump holds the room and pays
+whatever that hour costs (`docs/adr/0013-the-sag-and-the-hold.md`).
+
+Anchoring that floor on the *hold* rather than on where a plan happens to start is
+what makes the trade two-sided: a kelvin of preheat is a kelvin more coast, so the
+plan will heat hard in a cheap hour to empty a dear one. Depth becomes a *rate*
+control — −4 covers a two-hour peak, −1 a long ramp — and the budget decides which
+hours a coast can reach.
 
 Two details make that comparison honest, and both are in `docs/adr/0009-mass-and-depth.md`:
 
@@ -254,7 +266,7 @@ cannot generate, means a previous context is still answering (see
 `docs/adr/0010-stale-context.md`). `pyscript.reload` is not equivalent: it only reloads
 files whose mtime changed, and it leaves the previous load's triggers running.
 
-`make test` runs the 73 core tests. `make deploy-notes` prints the table above.
+`make test` runs the 74 core tests. `make deploy-notes` prints the table above.
 
 ## Commissioning
 
@@ -337,11 +349,13 @@ not under CPython. Three consequences, each learned by loading it on the machine
   (measured 2026-12-04), so the offset's authority over a coast is a budget in kWh,
   not a target temperature. Depth sets how fast the budget goes, not how far.
 - **The model's own equilibrium is 0.7–0.9 K cold at 1–3 °C outdoor.** Measured
-  2026-12-04: offset 0 held 22.3 °C where the model predicts 21.39 °C. A plan that
-  starts above its equilibrium therefore still reports a slow sink the house does not
-  have. This is a refit of the curve or of `envelope_kw_per_k`, and it is the next
-  thing to settle; it does not affect the sag, which is anchored on the observed
-  room.
+  2026-12-04: offset 0 held 22.3 °C where the model predicts 21.39 °C, so the hold a
+  coast lands on is that much too low: the plan glides to ~20.7 °C where the house
+  stops at 21.8, which leaves it over-confident at the start of a plan and
+  under-charging the hold when the house pins early. This is the one thing left to
+  fix, and it is a refit of the curve or of `envelope_kw_per_k`, not another anchoring
+  rule. No single curve shift reconciles the 1–3 °C anchor with the 4.6 °C one, which
+  suggests the machine holds a near-constant room of its own accord.
 - **The thermal mass is a fit, not a measurement.** Four days of night-time history
   prefer a longer time constant than 26 h but cannot pin it down (capacity and
   envelope trade off along a ridge; 10 kWh/K sits mid-ridge). An offset held for six
@@ -387,7 +401,7 @@ nibeopt/
 │   ├── nibeopt.py       the app: reads entities, plans, decides, writes
 │   └── vvm300-calibrate.py  one-off measurement, never imported by the app
 ├── ha/                  the script replacement and the mode helper
-├── tests/               73 tests: quantiser, plant, planner, policy, subset guard
+├── tests/               74 tests: quantiser, plant, planner, policy, subset guard
 ├── docs/adr/            twelve decisions worth not re-litigating
 └── GLOSSARY.md          the vocabulary: curve offset, step, reading, base, hold
 ```
