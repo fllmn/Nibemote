@@ -207,10 +207,17 @@ def test_short_cheap_gaps_inside_an_expensive_block_do_not_flap_the_knob():
     assert len(moves) <= 4, "held across a 30 minute cheap gap instead of toggling: " + str(moves)
 
 
-def test_a_larger_thermal_mass_buys_a_deeper_coast():
-    """The owner's read of the house: if the mass is bigger than the model thought,
-    the same coast costs less comfort, so the search should be willing to spend it.
-    Measured on a three-block day, six hours of peak coasting."""
+def test_a_larger_thermal_mass_buys_a_longer_coast_not_a_deeper_one():
+    """ADR-0009 held that a bigger mass buys a *deeper* coast, and it did: the room
+    never arrived at the offset's equilibrium inside the horizon, so the search spent
+    whatever the offsets offered.
+
+    With the sag (ADR-0013) a coast is bounded by a budget in kWh, not by an
+    equilibrium, so the same budget in a bigger house is fewer kelvin and more hours.
+    On a three-block day: 19 intervals of -1 at 6 kWh/K, 57 of -1 at 10 kWh/K. Depth is
+    now the rate control -- how fast the budget is spent -- and duration is what the
+    mass buys.
+    """
     prices = [1.9] * 24 + [2.45] * 24 + [3.0] * 24 + [1.9] * 24
     outdoor = [4.0] * 96
     small = core.make_plan(room_c=21.7, prices=prices, outdoor=outdoor, current_step=0,
@@ -219,8 +226,9 @@ def test_a_larger_thermal_mass_buys_a_deeper_coast():
     large = core.make_plan(room_c=21.7, prices=prices, outdoor=outdoor, current_step=0,
                            comfort=core.Comfort(floor=19.5),
                            plant=core.Plant(room_capacity_kwh_per_k=10.0))
-    assert min(large.offsets) < min(small.offsets)
-    assert large.cost < small.cost
+    assert min(large.offsets) >= min(small.offsets), "the bigger mass did not go deeper"
+    assert sum(1 for step in large.offsets if step < 0) > sum(1 for step in small.offsets if step < 0)
+    assert large.cost <= small.cost
 
 
 def test_a_permanent_setback_cannot_win_through_a_big_thermal_mass():
@@ -243,9 +251,11 @@ def test_the_band_is_judged_on_where_the_plan_lives_not_on_the_transient():
     recovering when the horizon ends. Judging the band on that trace made every deep
     coast look like living below the band, so a flat one-step setback won instead."""
     prices = [1.9] * 24 + [2.45] * 24 + [3.0] * 24 + [1.9] * 24
+    # The sag is widened on purpose: with the measured 7 kWh the coast never leaves the
+    # band, and this guard exists for the plans that do.
     plan = core.make_plan(room_c=21.7, prices=prices, outdoor=[4.0] * 96, current_step=0,
                           comfort=core.Comfort(floor=19.5),
-                          plant=core.Plant(room_capacity_kwh_per_k=10.0))
+                          plant=core.Plant(room_capacity_kwh_per_k=10.0, coast_sag_kwh=40.0))
     comfort = core.Comfort(floor=19.5)
     assert plan.feasible
     assert 0 in set(plan.offsets), "the plan must return to the curve, not sit below it"
@@ -370,3 +380,85 @@ def test_a_plan_may_still_be_coasting_when_the_horizon_ends():
     assert plan.feasible
     assert plan.offsets[-1] < 0, "the expensive tail should be coasted: " + str(plan.offsets[-6:])
     assert min(plan.offsets) <= -2, "and coasted properly, not one step: " + str(sorted(set(plan.offsets)))
+
+
+def _replay_day_1418():
+    """The 2026-12-04 afternoon: a -4 coast from 14:00 that was still on -4 at 18:45,
+    with the second price peak of the day inside it."""
+    length = 24                       # six hours, 14:00 to 20:00
+    outdoor = [1.5] * length
+    prices = [5.5, 5.5, 6.2, 6.2, 6.9, 6.9, 6.9, 6.9, 6.4, 6.4, 6.3, 6.3,
+              6.3, 6.3, 6.0, 6.0, 6.1, 6.1, 5.6, 5.6, 5.4, 5.4, 4.2, 4.2]
+    return length, prices, outdoor
+
+
+def test_a_coast_stalls_instead_of_reaching_the_offsets_equilibrium():
+    """On 2026-12-04 the plan predicted the room at 21.16 C by 20:45 and the house
+    stopped at 21.83 C. Without the stall the model spends a glide the machine will not
+    give it, and then prices the coast as free right through a peak it is paying for."""
+    plant, curve, actuator = core.Plant(), core.Curve(), core.Actuator()
+    comfort, config = core.Comfort(), core.PlanConfig()
+    length, prices, outdoor = _replay_day_1418()
+    flow_curve = [curve.flow(value) for value in outdoor]
+    upper = [comfort.upper_limit(False)] * length
+    lower = [comfort.floor] * length
+    normal = [0] * length
+    target = [0] * length
+    rooms, cost, min_room, _normal_min = core._simulate(
+        [-4] * length, 22.4, prices, outdoor, upper, lower, normal, target,
+        actuator, flow_curve, plant, comfort, config, -4,
+    )
+    sag_floor = 22.4 - plant.coast_sag_kwh / plant.room_capacity_kwh_per_k
+    assert min_room == pytest.approx(sag_floor, abs=0.15), (
+        "a flat -4 should stall at the sag floor, got " + str(round(min_room, 2))
+    )
+    assert min_room > plant.equilibrium_room(curve.flow(1.5) + actuator.flow_shift(-4), 1.5) + 3.0, (
+        "and far above the offset's own equilibrium, which is where the old model went"
+    )
+
+
+def test_the_hours_the_machine_holds_cost_what_those_hours_cost():
+    """The stall is not free: the pump runs to hold the room and pays the price of the
+    interval it happens to fall in. Moving the same stall into a dearer stretch has to
+    make the identical coast dear, or the planner cannot choose when to spend it."""
+    plant, curve, actuator = core.Plant(), core.Curve(), core.Actuator()
+    comfort, config = core.Comfort(), core.PlanConfig()
+    length = 16
+    outdoor = [1.5] * length
+    flow_curve = [curve.flow(value) for value in outdoor]
+    upper = [comfort.upper_limit(False)] * length
+    lower = [comfort.floor] * length
+    normal = [0] * length
+    target = [0] * length
+
+    def cost_with(prices):
+        return core._simulate(
+            [-4] * length, 22.4, prices, outdoor, upper, lower, normal, target,
+            actuator, flow_curve, plant, comfort, config, -4,
+        )[1]
+
+    cheap_tail = [2.0] * 4 + [2.0] * 12
+    dear_tail = [2.0] * 4 + [9.0] * 12
+    assert cost_with(dear_tail) > cost_with(cheap_tail) + 1.0
+
+
+def test_the_sag_is_spent_on_the_peak_and_not_before_it():
+    """The rebound changes what a coast is *for*. If the room only gives half a kelvin,
+    the coast is a fixed budget and where it is spent is the decision: a plan that
+    starts a four hour coast too early spends the budget before the peak and then has
+    the pump holding the room, at the peak's price, which is what happened on
+    2026-12-04 between 15:23 and 16:19."""
+    plant = core.Plant()
+    comfort, config = core.Comfort(floor=19.5), core.PlanConfig()
+    length, prices, outdoor = _replay_day_1418()
+    plan = core.make_plan(room_c=22.4, prices=prices, outdoor=outdoor, current_step=0,
+                          comfort=comfort, plant=plant, config=config)
+    assert plan.feasible
+    peak = [k for k in range(length) if prices[k] == max(prices)]
+    deepest = min(plan.offsets)
+    assert deepest < 0, "the peak should be coasted at all: " + str(plan.offsets)
+    spent = [k for k in range(length) if plan.offsets[k] == deepest]
+    assert set(spent) & set(peak), (
+        "the deepest offset " + str(deepest) + " lands on "
+        + str(spent) + ", clear of the peak " + str(peak)
+    )

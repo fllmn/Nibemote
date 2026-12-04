@@ -32,7 +32,7 @@ from typing import List, Optional, Sequence, Tuple
 # Bumped when the planner's *behaviour* changes without a default changing, so the
 # published fingerprint can tell a reloaded context from a stale one. The defaults
 # alone were not enough: the cost model changed twice without any of them moving.
-CORE_REV = "2026-12-03b"
+CORE_REV = "2026-12-04a"
 
 STEP_K = 1.9
 READINGS_PER_STEP = 12.75
@@ -264,6 +264,19 @@ class Plant:
     # preferred region without being its extreme, and tau now sits above the 24 h
     # horizon, which is the state the owner described from the house.
     room_capacity_kwh_per_k: float = 10.0
+    # How much stored heat the room will let a commanded setback spend before the
+    # machine's own controller stops it. Measured 2026-12-04, a 1-3 C day: the knob sat
+    # on -4 from 14:00 to 18:45 while the living room held 22.3 C on offset 0, and the
+    # room stopped at 21.79 C and stayed there for two hours with the pump cycling about
+    # a third of the time. The radiator law alone has that offset settling at 16.9 C and
+    # the plan duly expected 21.16 C by the evening; what the house gave was half a
+    # kelvin, about 5 kWh of it.
+    #
+    # This is the sag: a budget, not extra capacity -- the room trace already carries
+    # the capacity. It caps how long a coast lasts, and therefore which hours a coast
+    # can reach, and it is spent in kWh rather than kelvin so that a refit of the
+    # capacity does not silently move it.
+    coast_sag_kwh: float = 7.0
     # Refitted 2026-12-01 from the machine: with the knob on offset 0 and 4.6-5.5 C
     # outdoor the living room sat at 21.6-21.9 C, where 0.25 predicts 21.0. At 0.23
     # the model gives 21.59, which matches. One step is worth about 1.1 K of
@@ -314,6 +327,43 @@ class Plant:
     def next_room(self, room_c: float, outdoor_c: float, flow_c: float, interval_h: float) -> float:
         net_kw = self.heat_kw(flow_c, room_c) - self.envelope_kw_per_k * (room_c - outdoor_c)
         return room_c + net_kw * interval_h / self.room_capacity_kwh_per_k
+
+    def held_kw(
+        self,
+        flow_c: float,
+        room_c: float,
+        outdoor_c: float,
+        curve_flow_c: float,
+        sag_floor_c: float,
+        interval_h: float = 0.25,
+    ) -> float:
+        """Heat actually delivered this interval, allowing for the machine's own hold.
+
+        A commanded setback is a request, not a delivery. While the room is falling the
+        VVM300's controller runs the compressor to stop it, so a coast spends the sag
+        down to ``sag_floor_c`` and no further: past that floor the interval is held at
+        the envelope loss, and paid for at that interval's price. That is what makes the
+        hour a coast lands on a decision instead of a detail.
+
+        The machine can only hold what the curve could deliver. On a cold enough day
+        that is less than the loss, the room keeps falling and no floor invents the
+        difference -- a cold snap is not a coast.
+        """
+        heat = self.heat_kw(flow_c, room_c)
+        loss = self.envelope_kw_per_k * (room_c - outdoor_c)
+        if heat >= loss:
+            return heat
+        available = self.heat_kw(curve_flow_c, room_c)
+        if available <= heat:
+            return heat
+        # Enough heat to land on the floor this interval and no further: the room
+        # approaches the floor, it does not step through it. Delivering the whole loss
+        # on the interval the floor is crossed overshot by an interval's worth of glide
+        # and made the floor itself depend on the interval width.
+        floor_kw = loss - (room_c - sag_floor_c) * self.room_capacity_kwh_per_k / interval_h
+        if floor_kw > available:
+            floor_kw = available
+        return floor_kw if floor_kw > heat else heat
 
     def steady_room_gain_per_step(
         self, actuator: Actuator, curve: Curve, outdoor_c: float, room_c: float = 21.0
@@ -680,11 +730,22 @@ def _simulate(
     min_room = room
     min_room_normal = room
     previous = current_step
+    # Where the machine stops letting the offset push the room down. Measured from the
+    # room the plan starts at, not from the model's own equilibrium, because the
+    # equilibrium is exactly what is wrong here: at 1.5 C outdoor the law puts offset
+    # -4 at 16.9 C and the house held 21.8 C. A sag budget relative to the observed
+    # room is right by construction and self-heals when the room has already been spent.
+    sag_floor = room - plant.coast_sag_kwh / plant.room_capacity_kwh_per_k
     for k in range(len(schedule)):
         step = schedule[k]
         flow = flow_curve[k] + actuator.flow_shift(step)
-        heat = plant.heat_kw(flow, room)
-        total += prices[k] * heat * interval / plant.cop(flow, outdoor[k])
+        heat = plant.held_kw(flow, room, outdoor[k], flow_curve[k], sag_floor, interval)
+        # A held interval is the pump running the curve, not the offset, so it pays the
+        # curve's COP. Charging the offset's COP instead made the hold look cheaper
+        # than it is, which is the wrong direction for a mechanism whose whole purpose
+        # is to make an overspent coast expensive.
+        running_flow = flow if heat == plant.heat_kw(flow, room) else flow_curve[k]
+        total += prices[k] * heat * interval / plant.cop(running_flow, outdoor[k])
         if previous is not None:
             total += config.move_penalty * abs(step - previous)
         room = room + (
@@ -895,6 +956,11 @@ def make_plan(
         notes.append("cold end of the reachable range in use")
     if max(schedule) == actuator.max_step():
         notes.append("warm end of the reachable range in use")
+    sag_floor = room_c - plant.coast_sag_kwh / plant.room_capacity_kwh_per_k
+    if min_room <= sag_floor + 1e-6:
+        notes.append(
+            "coast spent its sag and the pump holds from " + str(round(min_room, 2)) + " C"
+        )
     notes.append("chosen from " + str(len(schedules)) + " candidates over " + str(length) + " intervals")
     scored.sort()
     candidates = tuple(
@@ -1098,6 +1164,9 @@ def fingerprint() -> str:
         "deep" + str(len(config.expensive_steps)) + "to" + str(config.expensive_steps[-1]),
         "mildq" + str(config.moderate_quantile),
         "const" + str(len(config.constant_steps)),
+        # The sag changes what a coast can reach, so a context that lacks it is not the
+        # same controller even with identical prices in front of it.
+        "sag" + str(plant.coast_sag_kwh),
         "smooth" + str(config.smooth_intervals),
         "horizon" + str(config.horizon_h),
     ]

@@ -1,0 +1,85 @@
+# 0013 — A coast spends a sag, and the pump holds the room afterwards
+
+Status: accepted (2026-12-04). Amends [0009](0009-mass-and-depth.md) and
+[0006](0006-band-is-a-filter-not-a-price.md).
+
+## Context
+
+On 2026-12-04 the controller ran `act` for a full day and the plan was checked
+against the house afterwards. It was not the day the model predicted.
+
+The plan put the knob on −4 at 14:00 and left it there until 18:45. The pump
+stopped at 13:46 and did not start again until 15:23 — 97 minutes of coast —
+and then ran **continuously for 56 minutes, across the second-highest price of
+the day** (6.91 SEK/kWh at 16:00), before falling quiet again. The plan's own
+trace, published at 14:00, had the living room at 21.16 °C by 20:45. The house
+stopped at **21.79 °C**, held it from 16:30 onwards, and never went lower:
+
+```
+t      off   predicted   actual   pump
+14:00   -4     22.49      22.49    off
+15:23   -4     22.15      21.95    on     <- the hold begins
+16:15   -4     21.88      21.95    on
+16:30   -4     21.82      22.02    off
+18:00   -4     21.44      21.79    off
+20:45   -1     21.16      21.83    off
+```
+
+The rate of glide was right to within 0.13 K for two hours; the divergence
+starts exactly when the room stops falling. Two more measurements pin it:
+
+- Offset 0 held 22.3 °C overnight at 1–3 °C outdoor with about half duty.
+- Offset −4 held 21.79 °C from 16:15 with about a third of the time running,
+  and the machine's water return temperature spiking to 52–56 °C in bursts.
+
+So the house gave about **0.7 K, seven kWh at 10 kWh/K, and then refused**.
+The model had no such limit: `_simulate` ran the radiator law at the commanded
+flow, where offset −4 at 1.5 °C outdoor settles at 16.9 °C, and with a 43 h time
+constant four and a half hours of coast was worth 1.3 K and no more. The model
+therefore believed it owned a glide the house would not sell, and priced the
+four hours at −4 as free heat — including the four hours the pump spent holding
+the room at the peak's price.
+
+## Decision
+
+**`Plant.coast_sag_kwh = 7.0` is the stored heat a coast may spend.**
+`Plant.held_kw` returns the heat actually delivered: while the commanded offset
+asks for less than the envelope loss, the room may fall until it has spent the
+sag, and from there the interval is held at the loss. The hold is charged at
+**that interval's price** and at the curve's COP, because that is what the pump
+is doing.
+
+- The floor is relative to the room the plan starts at (`room_c − sag/K`), not
+  to the model's own equilibrium. The equilibrium is the thing that was wrong
+  here, so a budget measured from the observed room is the right construction,
+  and it re-anchors every tick.
+- The sag is spent in **kWh**, not kelvin, so a refit of the capacity does not
+  silently move it.
+- The hold only applies while the curve could deliver more than the commanded
+  offset. When the curve cannot hold the room either, the room is short of
+  heat rather than coasting and no floor invents the difference: an
+  under-heated house must never read as comfortable.
+- Depth becomes a **rate control** — how fast the budget is spent — and the
+  budget, not the depth, is what bounds a coast.
+
+## Consequences
+
+- **ADR-0009's claim that a bigger mass buys a deeper coast no longer holds**
+  and its test now asserts a *longer* coast at a shallower depth instead. On the
+  three-block fixture: 19 intervals of −1 at 6 kWh/K, 57 of −1 at 10 kWh/K.
+- **ADR-0006's floor tier becomes a safety net rather than an operating mode.**
+  Seven kWh from a room at 21.7 °C is 0.7 K, which lands inside the 20.5–22.5
+  band. Plans only leave the band if the sag is larger than the band is wide.
+- The plan now spends its budget where the price is highest rather than
+  starting the deepest offset as early as the mask allows. Replayed on the real
+  prices of 2026-12-04 the shape is unchanged (`−2` at the 08:00 peak and `−2`
+  at the 16:00 peak, against `−4` at both before), and the predicted cost rises
+  from 124.85 to 132.15 SEK because the earlier number was fiction.
+- The predicted cost of a plan is now larger and honest. A day that shifts
+  about an hour of runtime is worth about 8 SEK, not the 20–30 the old model
+  implied, and the controller should be judged against that.
+- **Residual, and named:** the model's own offset-0 equilibrium is 0.7–0.9 K
+  below the measured house at 1–3 °C outdoor (21.39 predicted, 22.3 measured).
+  A plan that starts above its own equilibrium therefore still reports a slow
+  sink that the house does not have. That is a refit of the curve or the
+  envelope, not a modelling decision, and it is the next thing to settle.

@@ -82,7 +82,7 @@ anchored on the 37.7 °C reading at 4.1 °C outdoor.
 |---|---|
 | `Actuator` | reachable offsets, reading ↔ offset arithmetic, `fit_calibration` |
 | `Curve` | outdoor temperature → flow setpoint, as a lookup with linear segments |
-| `Plant` | 1R1C house (10 kWh/K refitted against recorder history, 0.23 kW/K from the machine), radiator law with an exponent, Carnot-style COP, and `equilibrium_room` — the steady-state question the band is judged on |
+| `Plant` | 1R1C house (10 kWh/K refitted against recorder history, 0.23 kW/K from the machine), radiator law with an exponent, Carnot-style COP, `equilibrium_room` — the steady-state question the band is judged on — and `held_kw`, the sag a coast may spend before the pump holds the room (`docs/adr/0013`) |
 | `Comfort` | band 20.5–22.5 °C (filter tier outside expensive hours), target 21.5 °C at 1.0 SEK/K/h, floor 19.5 °C reachable while coasting, +1.0 K preheat allowance |
 | `make_plan` | enumerates 30 candidate schedules (a constant-offset ladder plus preheat/coast shapes), simulates each, and prefers the cheapest that leaves the house able to hold the band over any that only holds the floor |
 | `decide` | mode, data health, manual override → write / hold with a reason |
@@ -122,6 +122,15 @@ the curve and 48.31 for a permanent one-step setback — and the setback leaves 
 colder (20.9) than the plan that costs less (20.4). Smoothing is what keeps the mask
 describing a trend: without it the mask follows every ±0.03 SEK wobble and the knob
 flaps all morning.
+
+**Coasting is bounded by a budget, not by an equilibrium.** Measured on 2026-12-04:
+the knob sat on −4 from 14:00 to 18:45 and the room gave 0.7 K and then stopped,
+while the model had it gliding to the offset's own equilibrium 0.7 K lower still. A
+coast now spends `coast_sag_kwh` (7 kWh, that measured 0.7 K at 10 kWh/K) and past
+that the pump holds the room and pays whatever that hour costs
+(`docs/adr/0013-the-sag-and-the-hold.md`). The consequence is that depth is a *rate*
+control — −4 covers a two-hour peak, −1 a long ramp — and the budget is what decides
+which hours a coast can reach.
 
 Two details make that comparison honest, and both are in `docs/adr/0009-mass-and-depth.md`:
 
@@ -245,7 +254,7 @@ cannot generate, means a previous context is still answering (see
 `docs/adr/0010-stale-context.md`). `pyscript.reload` is not equivalent: it only reloads
 files whose mtime changed, and it leaves the previous load's triggers running.
 
-`make test` runs the 67 core tests. `make deploy-notes` prints the table above.
+`make test` runs the 73 core tests. `make deploy-notes` prints the table above.
 
 ## Commissioning
 
@@ -322,10 +331,17 @@ not under CPython. Three consequences, each learned by loading it on the machine
   It is still one mild evening, not a fit: the recorder keeps 10 days and the room
   sensor only exists since 2026-11-25. Raise `purge_keep_days` and let `pyscript.nibeopt_curve_offset` accumulate
   statistics; refit later.
-- **One step is coarse, and now measured.** About 1.1 K of steady-state room per
-  step, so the planner's room resolution is the actuator's, not the grid's: −4 is
-  roughly 4.4 K below the curve, and that is the deepest coast the ladder offers.
-  Expect the plan to target the band's edges rather than its middle.
+- **One step is coarse, and the reachable depth is much shallower than the step
+  size suggests.** About 1.1 K of steady-state room per step in principle, but the
+  machine holds the room after about 0.7 K of sag whatever offset is commanded
+  (measured 2026-12-04), so the offset's authority over a coast is a budget in kWh,
+  not a target temperature. Depth sets how fast the budget goes, not how far.
+- **The model's own equilibrium is 0.7–0.9 K cold at 1–3 °C outdoor.** Measured
+  2026-12-04: offset 0 held 22.3 °C where the model predicts 21.39 °C. A plan that
+  starts above its equilibrium therefore still reports a slow sink the house does not
+  have. This is a refit of the curve or of `envelope_kw_per_k`, and it is the next
+  thing to settle; it does not affect the sag, which is anchored on the observed
+  room.
 - **The thermal mass is a fit, not a measurement.** Four days of night-time history
   prefer a longer time constant than 26 h but cannot pin it down (capacity and
   envelope trade off along a ridge; 10 kWh/K sits mid-ridge). An offset held for six
@@ -354,6 +370,12 @@ not under CPython. Three consequences, each learned by loading it on the machine
   a repeat of the menu-2.0 reading.
 - Fit the plant from accumulated statistics; the hand-set numbers are placeholders.
 - Decide whether the DHW priority windows are worth modelling once `act` data exists.
+- Refit the base curve or the envelope against 2026-12-04, where offset 0 held
+  22.3 °C at 1.5 °C outdoor and the model predicts 21.39 °C. Until then every plan
+  starting above equilibrium reports a sink the house does not have.
+- Settle whether the cutoff between a coast and a cold snap — the machine's own
+  controller taking over — is sharp at 1–3 °C outdoor or a function of the outdoor
+  temperature. One day is one point.
 - Revisit the comfort weights once a winter of plans exist.
 
 ## Layout
@@ -365,7 +387,7 @@ nibeopt/
 │   ├── nibeopt.py       the app: reads entities, plans, decides, writes
 │   └── vvm300-calibrate.py  one-off measurement, never imported by the app
 ├── ha/                  the script replacement and the mode helper
-├── tests/               67 tests: quantiser, plant, planner, policy, subset guard
+├── tests/               73 tests: quantiser, plant, planner, policy, subset guard
 ├── docs/adr/            twelve decisions worth not re-litigating
 └── GLOSSARY.md          the vocabulary: curve offset, step, reading, base, hold
 ```

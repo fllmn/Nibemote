@@ -62,6 +62,10 @@ CONFIG = {
     "readings_per_step": core.READINGS_PER_STEP,
     # model, hand-set for v0
     "room_capacity_kwh_per_k": 10.0,
+    # How much stored heat a coast may spend before the VVM300's own controller stops
+    # it and holds the room (ADR-0013). Measured 2026-12-04: 0.7 K of glide over two
+    # and a half hours, which is this many kWh at the capacity above.
+    "coast_sag_kwh": 7.0,
     "envelope_kw_per_k": 0.23,
     "radiator_kw_per_k": 0.109,
     "radiator_exponent": 1.3,
@@ -385,6 +389,7 @@ def _model():
         curve=core.Curve(points=CONFIG["curve_points"]),
         plant=core.Plant(
             room_capacity_kwh_per_k=CONFIG["room_capacity_kwh_per_k"],
+            coast_sag_kwh=CONFIG["coast_sag_kwh"],
             envelope_kw_per_k=CONFIG["envelope_kw_per_k"],
             radiator_kw_per_k=CONFIG["radiator_kw_per_k"],
             radiator_exponent=CONFIG["radiator_exponent"],
