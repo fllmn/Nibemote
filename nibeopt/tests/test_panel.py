@@ -63,3 +63,30 @@ def test_a_tank_already_at_the_charge_point_is_due_now():
     # 41.5 falling at 1 K/h, sampled over half an hour: now at 41.0, so one hour left
     assert core.hours_to_charge(_series(0.0, 41.5, -1.0, 4), 40.0) == pytest.approx(1.0, rel=0.1)
     assert core.hours_to_charge(_series(0.0, 39.5, -1.0, 10), 40.0) == 0.0
+
+
+def test_a_charge_in_progress_says_so_instead_of_forecasting():
+    """A rising tank means the compressor is running for hot water, which is the one
+    state worth naming: the house is getting nothing and the price is already paid.
+    Measured 2026-12-04, a charge climbs at about 40 K/h."""
+    rising = _series(0.0, 40.2, +40.0, 10)
+    assert core.tank_is_charging(rising)
+    assert core.dhw_forecast(rising, 40.0) == ("charging", 0.0)
+    falling = _series(0.0, 45.0, -1.0, 10)
+    assert not core.tank_is_charging(falling)
+    assert core.dhw_forecast(falling, 40.0)[0] == "due"
+
+
+def test_a_forecast_beyond_the_horizon_is_not_a_forecast():
+    """A tank at 52 C cooling at 0.45 K/h is due in 26 hours, and that is a lie
+    dressed as a forecast: somebody will have had a shower first. The first cut
+    published exactly that -- '11:13' the next morning -- from a four hour window
+    that had really been seven minutes of one-second samples."""
+    slow = _series(0.0, 52.0, -0.45, 10)
+    state, hours = core.dhw_forecast(slow, 40.0)
+    assert (state, hours) == ("unknown", None)
+    # and the same tank inside the horizon is a real answer
+    assert core.hours_to_charge(slow, 40.0) > 24.0
+    near = _series(0.0, 43.0, -0.45, 10)
+    state, hours = core.dhw_forecast(near, 40.0)
+    assert state == "due" and hours < 6.0

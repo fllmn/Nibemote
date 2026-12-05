@@ -64,17 +64,34 @@ carries the value. Walking the panel on 2026-11-30 and pairing the histories giv
   forecast good for hours and never for days.
 - **`tank_start_c = 40.0`**, from the measured start at 39.9 °C. The panel's 42 is a
   reference, not the trigger.
-- Published as `pyscript.nibeopt_tank_c` (with `menu`, `samples`) and
-  `pyscript.nibeopt_dhw_eta` (clock time, `hours`, `tank_c`). Remembered on every
-  panel redraw, published once a minute, so the recorder is not flooded by a screen
-  that redraws every second.
+- **The panel returns to menu 1.0 by itself** after about thirty minutes of no key
+  presses. Measured over a week: eleven instances of 30.2–30.8 minutes, and the longer
+  gaps are multiples of it (45, 60, 75, 120). A knob write necessarily navigates the
+  panel to 2.2 and leaves it on the main screen, so this is what makes the reading
+  self-healing — nothing in the app has to restore the screen.
+- **`dhw_forecast` is three states, not a number.** `charging` while the tank rises
+  (the compressor is on hot water, the house is getting nothing, the price is being
+  paid); `due` with a clock time when the decay reaches the charge point *inside a six
+  hour horizon*; `unknown` otherwise. The horizon is not timidity: the first cut
+  published "11:13" the next morning from a tank cooling at 0.45 K/h, which is a lie
+  dressed as a forecast — somebody has a shower first.
+- **One sample a minute, and `unknown` when the panel has been away for 45 minutes.**
+  The panel redraws about once a second, so storing every redraw made a nominal four
+  hour window seven minutes of near-duplicates. And a stale tank published as a fresh
+  one is worse than no tank: the last reading is carried in `last_c` with the age next
+  to it, not in the state.
+- Published as `pyscript.nibeopt_tank_c` (`menu`, `age_min`, `samples`, `charging`)
+  and `pyscript.nibeopt_dhw_eta` (clock time, `hours`, `tank_c`). Remembered on every
+  panel redraw, published once a minute.
 
 ## Consequences and limits
 
-- **Coverage depends on the resting screen.** The panel is on 1.0 roughly half the
-  time, in stretches from fifteen minutes to four hours, and a knob write leaves it on
-  the main screen. The fit tolerates the gaps because the tank cools slowly, but a
-  charge that starts while the panel is away is seen late or not at all.
+- **Coverage is opportunistic, and that is now a managed limitation.** The panel is
+  on 1.0 roughly half the time, in stretches from fifteen minutes to four hours; after
+  a write it is on the main screen for about half an hour before returning by itself.
+  The fit tolerates the gaps because the tank cools slowly, but a charge that starts
+  while the panel is away is seen late or not at all — and a charge is exactly the
+  event worth seeing.
 - **Nothing is planned against it yet.** The planner still has no hot water term; this
   ADR buys the measurement. The next step is to model a charge window as a hole in the
   heating — the compressor's output goes to the tank and the house gets nothing, at

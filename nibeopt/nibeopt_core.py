@@ -482,6 +482,45 @@ def tank_slope_c_per_h(samples: Sequence[Tuple[float, float]]) -> Optional[float
     return cov / var * 3600.0
 
 
+def tank_is_charging(
+    samples: Sequence[Tuple[float, float]],
+    min_rate_c_per_h: float = 0.5,
+) -> bool:
+    """True while the pump is filling the tank.
+
+    A rising tank is the one thing worth saying out loud: it means the compressor is
+    running for hot water, the house is getting nothing, and the price is already
+    being paid. Measured 2026-12-04, a charge climbs about 40 K/h, so half a kelvin an
+    hour separates it from a warm afternoon.
+    """
+    slope = tank_slope_c_per_h(samples)
+    return slope is not None and slope > min_rate_c_per_h
+
+
+def dhw_forecast(
+    samples: Sequence[Tuple[float, float]],
+    start_c: float,
+    max_horizon_h: float = 6.0,
+    charging_rate_c_per_h: float = 0.5,
+) -> Tuple[str, Optional[float]]:
+    """``('charging' | 'due' | 'unknown', hours)`` for the hot water tank.
+
+    The forward-looking part is a decay extrapolation, and it stops being worth
+    anything once the horizon is long enough that somebody will have had a shower
+    first: a tank at 52 C cooling at 0.45 K/h is mathematically due in 26 hours, and
+    that number is a lie dressed as a forecast. Six hours is inside a day's use and
+    long enough to cover an evening peak.
+    """
+    if tank_is_charging(samples, charging_rate_c_per_h):
+        return "charging", 0.0
+    hours = hours_to_charge(samples, start_c)
+    if hours is None:
+        return "unknown", None
+    if hours > max_horizon_h:
+        return "unknown", None
+    return "due", hours
+
+
 def hours_to_charge(
     samples: Sequence[Tuple[float, float]],
     start_c: float,

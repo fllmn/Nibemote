@@ -58,6 +58,19 @@ CONFIG = {
     # Where the machine starts a charge. Measured 2026-12-04: the pump started at a
     # tank of 39.9 C, so the panel's "42" is an upper reference, not the trigger.
     "tank_start_c": 40.0,
+    # The panel returns to menu 1.0 by itself after about thirty minutes of no key
+    # presses (eleven instances of 30.2-30.8 min in a week, and the longer gaps are
+    # multiples of it, worst two hours). So a write blinds the reading for a while and
+    # then it comes back on its own; nothing here has to restore the screen. Forty-five
+    # minutes of silence is the point where the last reading stops being current.
+    "tank_max_age_s": 2700.0,
+    # One sample a minute, not one per redraw. The panel redraws about once a second,
+    # which made a "four hour window" seven minutes of one-second samples and a slope
+    # that was mostly rounding.
+    "tank_sample_s": 60.0,
+    # Beyond this the decay extrapolation stops being a forecast: somebody will have
+    # had a shower first. Six hours still covers the evening peak.
+    "tank_horizon_h": 6.0,
     # timing
     "interval_h": 0.25,
     "interval_min": 15,
@@ -231,7 +244,13 @@ def _tank_remember():
         return None
     now = datetime.now(timezone.utc).timestamp()
     points = _tank_samples["points"]
-    points.append((now, value))
+    # One sample a minute: the panel redraws about once a second and the value moves
+    # by a hundredth of a degree, so storing every redraw fills the window with near
+    # duplicates and the slope stops meaning anything.
+    if not points or now - points[-1][0] >= CONFIG["tank_sample_s"]:
+        points.append((now, value))
+    else:
+        points[-1] = (points[-1][0], value)
     cutoff = now - _TANK_WINDOW_S
     while points and (points[0][0] < cutoff or len(points) > _TANK_MAX_POINTS):
         points.pop(0)
@@ -239,22 +258,24 @@ def _tank_remember():
 
 
 def _tank_forecast():
-    """(temperature, hours to the next charge) from the samples we have.
+    """(temperature, state, hours, age_s) for the tank, using only fresh samples.
 
-    Hours is None whenever the decay cannot be extrapolated: too few samples, a tank
-    that is charging, or one that has stopped falling because the afternoon is warm.
-    A confident number there would be worse than none.
+    ``state`` is ``charging``, ``due`` or ``unknown`` as the core decides. The
+    temperature is None when the panel has been away long enough that the last
+    reading is no longer current -- publishing yesterday evening's tank as this
+    morning's measurement is the one thing this must not do.
     """
     points = _tank_samples["points"]
     if not points:
-        return None, None
-    value = points[-1][1]
+        return None, "unknown", None, None
     now = datetime.now(timezone.utc).timestamp()
-    if now - points[-1][0] > 2400.0:
-        # Nothing from the panel for forty minutes: the reading is still the last
-        # truth but the slope through it is not.
-        return value, None
-    return value, core.hours_to_charge(points, CONFIG["tank_start_c"])
+    age = now - points[-1][0]
+    if age > CONFIG["tank_max_age_s"]:
+        return None, "unknown", None, age
+    state, hours = core.dhw_forecast(
+        points, CONFIG["tank_start_c"], CONFIG["tank_horizon_h"]
+    )
+    return points[-1][1], state, hours, age
 
 
 def _as_datetime(value):
@@ -623,21 +644,31 @@ def nibeopt_on_panel(value=None, old_value=None, **kwargs):
 def nibeopt_minute():
     """Publish the tank and its forecast.
 
-    One entity per fact, because these two answer different questions: the temperature
-    is a measurement the dashboard can trust whenever the panel is on that menu, and
-    the forecast is an inference that has to be allowed to say it does not know.
+    Two entities, because they answer different questions. The temperature is a
+    measurement, and it goes `unknown` the moment the panel has been away long enough
+    that the last reading is not current -- a stale tank published as a fresh one is
+    worse than no tank at all. The forecast is an inference and has three states:
+    ``charging`` while the pump is filling the tank, a clock time when the decay
+    reaches the charge point inside the horizon, and `unknown` otherwise.
     """
-    value = _tank_remember()
-    temperature, hours = _tank_forecast()
+    _tank_remember()
+    temperature, state_name, hours, age = _tank_forecast()
+    menu = core.panel_menu(_state(CONFIG["menu_row_entity"]))
+    points = _tank_samples["points"]
     if temperature is None:
+        if not points:
+            note = "no reading yet; the panel has to be on menu 1.0"
+        else:
+            note = "panel is elsewhere; last reading " + str(int((age or 0.0) / 60.0)) + " min ago"
         state.set(
             "pyscript.nibeopt_tank_c",
             "unknown",
             {
                 "friendly_name": "nibeopt hot water",
                 "icon": "mdi:water-thermometer",
-                "menu": core.panel_menu(_state(CONFIG["menu_row_entity"])),
-                "note": "panel is not on the hot water menu",
+                "menu": menu,
+                "note": note,
+                "last_c": None if not points else round(points[-1][1], 1),
             },
         )
     else:
@@ -648,34 +679,53 @@ def nibeopt_minute():
                 "friendly_name": "nibeopt hot water",
                 "unit_of_measurement": "\u00b0C",
                 "icon": "mdi:water-thermometer",
-                "menu": core.panel_menu(_state(CONFIG["menu_row_entity"])),
-                "samples": len(_tank_samples["points"]),
+                "menu": menu,
+                "age_min": round((age or 0.0) / 60.0, 1),
+                "samples": len(points),
                 "window_h": _TANK_WINDOW_S / 3600.0,
+                "charging": state_name == "charging",
             },
         )
-    if hours is None:
+    if state_name == "charging":
         state.set(
             "pyscript.nibeopt_dhw_eta",
-            "unknown",
+            "charging",
             {
-                "friendly_name": "nibeopt hot water charge due",
+                "friendly_name": "nibeopt hot water charge",
                 "icon": "mdi:water-boiler",
                 "start_c": CONFIG["tank_start_c"],
-                "note": "not falling slowly enough to forecast",
+                "tank_c": None if temperature is None else round(temperature, 1),
+                "note": "the pump is filling the tank; the house gets nothing meanwhile",
             },
         )
-    else:
+    elif state_name == "due":
         due = datetime.now(timezone.utc) + timedelta(hours=hours)
         state.set(
             "pyscript.nibeopt_dhw_eta",
             due.astimezone().strftime("%H:%M"),
             {
-                "friendly_name": "nibeopt hot water charge due",
+                "friendly_name": "nibeopt hot water charge",
                 "icon": "mdi:water-boiler",
                 "hours": round(hours, 2),
                 "start_c": CONFIG["tank_start_c"],
-                "samples": len(_tank_samples["points"]),
+                "samples": len(points),
                 "tank_c": round(temperature, 1),
+            },
+        )
+    else:
+        state.set(
+            "pyscript.nibeopt_dhw_eta",
+            "unknown",
+            {
+                "friendly_name": "nibeopt hot water charge",
+                "icon": "mdi:water-boiler",
+                "start_c": CONFIG["tank_start_c"],
+                "tank_c": None if temperature is None else round(temperature, 1),
+                "note": (
+                    "no reading from the panel"
+                    if temperature is None
+                    else "not due inside " + str(CONFIG["tank_horizon_h"]) + " h"
+                ),
             },
         )
 

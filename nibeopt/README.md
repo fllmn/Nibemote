@@ -209,7 +209,7 @@ Publishes (as `pyscript.*` entities, so no template helpers are needed):
 | `pyscript.nibeopt_calibration` | `base,readings_per_step` once measured |
 | `pyscript.nibeopt_stale` | `on` when this context is running code older than the files on disk, and refused to act |
 | `pyscript.nibeopt_tank_c` | hot water temperature off the panel (menu `1.0`), or `unknown` with the menu it saw instead — that is the only place the tank exists |
-| `pyscript.nibeopt_dhw_eta` | clock time the tank is expected to reach its charge point, from the observed decay; `unknown` while it is charging or barely falling |
+| `pyscript.nibeopt_dhw_eta` | `charging` while the pump fills the tank, a clock time when the decay reaches the charge point inside six hours, `unknown` otherwise |
 
 Services are called through `service.call(domain, service, ...)`, never as
 `getattr(script, name)(...)`: pyscript resolves a literal `domain.service(...)` call
@@ -268,7 +268,7 @@ cannot generate, means a previous context is still answering (see
 `docs/adr/0010-stale-context.md`). `pyscript.reload` is not equivalent: it only reloads
 files whose mtime changed, and it leaves the previous load's triggers running.
 
-`make test` runs the 80 core tests. `make deploy-notes` prints the table above.
+`make test` runs the 82 core tests. `make deploy-notes` prints the table above.
 
 ## Commissioning
 
@@ -377,8 +377,11 @@ not under CPython. Three consequences, each learned by loading it on the machine
   hour when the plan had the knob coasting and expected nothing to run. The plan does
   not yet treat a charge as a hole in the heating, and it cannot move one: forcing an
   earlier charge is a panel setting, which nibeopt may only ask the owner to change.
-  Coverage is also opportunistic — the panel is on that menu about half the time, and
-  a knob write leaves it on the main screen.
+  Coverage is opportunistic but self-healing: the panel returns to menu 1.0 about
+  thirty minutes after the last key press (measured: eleven instances of 30.2–30.8 min
+  in a week, worst two hours), so a knob write blinds the reading for half an hour and
+  it comes back on its own. The forecast names a charge in progress rather than
+  extrapolating through it, and gives up beyond six hours.
 - **Open loop.** An ESP reboot, a silent write failure or a manual knob turn is
   only visible as an echo mismatch, and only if something else changes the echo.
 - **Staleness detection is best-effort.** If pyscript cannot supply an entity's
@@ -412,7 +415,7 @@ nibeopt/
 │   ├── nibeopt.py       the app: reads entities, plans, decides, writes
 │   └── vvm300-calibrate.py  one-off measurement, never imported by the app
 ├── ha/                  the script replacement and the mode helper
-├── tests/               80 tests: quantiser, plant, planner, policy, subset guard
+├── tests/               82 tests: quantiser, plant, planner, policy, subset guard
 ├── docs/adr/            twelve decisions worth not re-litigating
 └── GLOSSARY.md          the vocabulary: curve offset, step, reading, base, hold
 ```
