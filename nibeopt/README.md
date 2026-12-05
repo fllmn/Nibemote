@@ -211,6 +211,12 @@ Publishes (as `pyscript.*` entities, so no template helpers are needed):
 | `pyscript.nibeopt_tank_c` | hot water temperature off the panel (menu `1.0`), or `unknown` with the menu it saw instead — that is the only place the tank exists |
 | `pyscript.nibeopt_dhw_eta` | `charging` while the pump fills the tank, a clock time when the decay reaches the charge point inside six hours, `unknown` otherwise |
 
+The charge point the forecast measures against is `input_number.nibeopt_dhw_charge_start`
+(30–55 °C, default 40 from the measured start at 39.9), so it can be moved from the
+heating page without a code edit. It is a threshold for the forecast, not a setting on
+the pump: nothing here writes to hot water, and forcing an earlier charge is a panel
+setting only the owner can change.
+
 Services are called through `service.call(domain, service, ...)`, never as
 `getattr(script, name)(...)`: pyscript resolves a literal `domain.service(...)` call
 at compile time, but a bare name lookup for `script` fails at runtime with

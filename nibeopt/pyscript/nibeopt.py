@@ -58,6 +58,10 @@ CONFIG = {
     # Where the machine starts a charge. Measured 2026-12-04: the pump started at a
     # tank of 39.9 C, so the panel's "42" is an upper reference, not the trigger.
     "tank_start_c": 40.0,
+    # ...and the threshold is an input_number, so it can be moved from the heating page
+    # without a code edit. It is the point the forecast measures against, not a setting
+    # on the pump: nothing here writes to the VVM300 but the curve offset.
+    "tank_start_entity": "input_number.nibeopt_dhw_charge_start",
     # The panel returns to menu 1.0 by itself after about thirty minutes of no key
     # presses (eleven instances of 30.2-30.8 min in a week, and the longer gaps are
     # multiples of it, worst two hours). So a write blinds the reading for a while and
@@ -257,6 +261,19 @@ def _tank_remember():
     return value
 
 
+def _tank_start_c():
+    """The tank temperature at which the machine starts a charge.
+
+    From the helper when the owner has set one, else the configured default. Clamped
+    to a range where a decay extrapolation still means something -- a threshold at the
+    bottom of the tank would forecast a charge that is never due.
+    """
+    value = _float(CONFIG["tank_start_entity"], CONFIG["tank_start_c"])
+    if value is None:
+        value = CONFIG["tank_start_c"]
+    return max(20.0, min(60.0, value))
+
+
 def _tank_forecast():
     """(temperature, state, hours, age_s) for the tank, using only fresh samples.
 
@@ -273,7 +290,7 @@ def _tank_forecast():
     if age > CONFIG["tank_max_age_s"]:
         return None, "unknown", None, age
     state, hours = core.dhw_forecast(
-        points, CONFIG["tank_start_c"], CONFIG["tank_horizon_h"]
+        points, _tank_start_c(), CONFIG["tank_horizon_h"]
     )
     return points[-1][1], state, hours, age
 
@@ -693,7 +710,7 @@ def nibeopt_minute():
             {
                 "friendly_name": "nibeopt hot water charge",
                 "icon": "mdi:water-boiler",
-                "start_c": CONFIG["tank_start_c"],
+                "start_c": _tank_start_c(),
                 "tank_c": None if temperature is None else round(temperature, 1),
                 "note": "the pump is filling the tank; the house gets nothing meanwhile",
             },
@@ -707,7 +724,7 @@ def nibeopt_minute():
                 "friendly_name": "nibeopt hot water charge",
                 "icon": "mdi:water-boiler",
                 "hours": round(hours, 2),
-                "start_c": CONFIG["tank_start_c"],
+                "start_c": _tank_start_c(),
                 "samples": len(points),
                 "tank_c": round(temperature, 1),
             },
@@ -719,7 +736,7 @@ def nibeopt_minute():
             {
                 "friendly_name": "nibeopt hot water charge",
                 "icon": "mdi:water-boiler",
-                "start_c": CONFIG["tank_start_c"],
+                "start_c": _tank_start_c(),
                 "tank_c": None if temperature is None else round(temperature, 1),
                 "note": (
                     "no reading from the panel"

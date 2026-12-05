@@ -83,6 +83,11 @@ carries the value. Walking the panel on 2026-11-30 and pairing the histories giv
 - Published as `pyscript.nibeopt_tank_c` (`menu`, `age_min`, `samples`, `charging`)
   and `pyscript.nibeopt_dhw_eta` (clock time, `hours`, `tank_c`). Remembered on every
   panel redraw, published once a minute.
+- **The charge point is `input_number.nibeopt_dhw_charge_start`**, 30–55 °C with a
+  default of 40, so it can be moved from the heating page rather than a code edit. It
+  is a threshold for the forecast, not a setting on the pump; the app reads it and
+  clamps to 20–60. Nothing in this project writes to hot water, and forcing an earlier
+  charge is a panel setting only the owner can change.
 
 ## Consequences and limits
 
