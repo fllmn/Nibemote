@@ -17,6 +17,41 @@ struct FrameView {
   uint8_t len;
 };
 
+/// Row-1 symbol-strip annunciators (cmd 0x50). These are the panel's indicators, not a plant model.
+enum SymbolFlag : uint8_t {
+  SYM_COMPRESSOR_RUNNING = 0,  // b0.7: compressor running
+  SYM_FAN_A,                   // b0.6: outdoor fan speed A
+  SYM_FAN_B,                   // b0.5: outdoor fan speed B
+  SYM_HOT_WATER,               // b1.7: extra hot water
+  SYM_HOT_WATER_A,             // b1.6: hot water A (3 h)
+  SYM_HOT_WATER_B,             // b1.5: hot water B (periodic), heuristic
+  SYM_PUMP,                    // b2.7: circulation pump
+  SYM_HEATING,                 // b2.3: heating system
+  SYM_DEFROST,                 // b2.0: defrost
+  SYM_COUNT,
+  SYM_NONE = 0xFF,
+};
+
+inline uint32_t symbol_mask(SymbolFlag flag) { return 1UL << static_cast<uint8_t>(flag); }
+
+/// One row-1 bit and the flag it maps to. `SYM_NONE` keeps experimental bits visible to the web table.
+struct SymbolBit {
+  uint8_t byte;
+  uint8_t bit;
+  SymbolFlag flag;
+  const char *label;
+  const char *json;
+  bool confirmed;
+};
+
+extern const SymbolBit SYMBOL_BITS[];
+extern const size_t SYMBOL_BIT_COUNT;
+
+/// Decode a row-1 strip (up to 3 bytes) into a bitmask of `SymbolFlag`.
+uint32_t decode_symbol_bits(const uint8_t *data, size_t len);
+/// Compact state from the flags: "off", "running", "running / fan A", "off / fan B", ...
+void describe_symbol_state(uint32_t flags, char *out, size_t len);
+
 /// F2025 sensor block (cmd 0x65): word `index` as a signed LE 16-bit value.
 bool f2025_word(const FrameView &f, uint8_t index, int16_t *raw);
 /// F2025 sensor words are tenths of a degree.

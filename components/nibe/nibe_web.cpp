@@ -20,40 +20,6 @@ static const uint8_t WEB_KEY_PLUS = 0x01;
 static const uint8_t WEB_KEY_MINUS = 0x02;
 static const uint8_t WEB_KEY_ENTER = 0x04;
 
-// operating bits of the symbol strip (row 1 / cmd 50; see docs/commands.md)
-struct WebSymbolBit {
-  uint8_t byte;
-  uint8_t bit;
-  const char *label;
-  bool confirmed;
-};
-static const WebSymbolBit WEB_BITS[] = {
-    {0, 7, "compressor symbol", false},
-    {0, 6, "compressor A", false},
-    {0, 5, "compressor B", true},
-    {0, 4, "?", false},
-    {0, 3, "?", false},
-    {0, 2, "?", false},
-    {0, 1, "?", false},
-    {0, 0, "?", false},
-    {1, 7, "extra hot water", true},
-    {1, 6, "hw A (3h)", true},
-    {1, 5, "hw B (periodic)", false},
-    {1, 4, "?", false},
-    {1, 3, "?", false},
-    {1, 2, "?", false},
-    {1, 1, "?", false},
-    {1, 0, "?", false},
-    {2, 7, "pump", true},
-    {2, 6, "?", false},
-    {2, 5, "?", false},
-    {2, 4, "?", false},
-    {2, 3, "heating system", true},
-    {2, 2, "?", false},
-    {2, 1, "? (addition heater?)", false},
-    {2, 0, "defrost", true},
-};
-
 static size_t web_append_escaped(std::string &out, const char *text) {
   for (const char *p = text; *p; p++) {
     switch (*p) {
@@ -99,6 +65,25 @@ static void append_symbol_hex_(std::string &out, const ScreenState &s) {
   }
 }
 
+// decoded row-1 flags as a stable-named JSON object; the web page and HA entities share the names
+static void append_symbol_json_(std::string &out, uint32_t flags) {
+  out += "\"sym\":{";
+  bool first = true;
+  for (size_t i = 0; i < SYMBOL_BIT_COUNT; i++) {
+    const SymbolBit &b = SYMBOL_BITS[i];
+    if (b.flag == SYM_NONE)
+      continue;
+    if (!first)
+      out += ',';
+    first = false;
+    out += '"';
+    out += b.json;
+    out += "\":";
+    out += (flags & symbol_mask(b.flag)) ? "true" : "false";
+  }
+  out += '}';
+}
+
 // Builds the JSON screen state served at /j (polled by the page script).
 std::string NibeBus::build_display_json_() {
   std::string row2 = this->screen_.row(2);
@@ -135,7 +120,12 @@ std::string NibeBus::build_display_json_() {
   json_str_(out, r4r.c_str());
   out += ",\"hx\":\"";
   append_symbol_hex_(out, this->screen_);
-  out += "\"";
+  out += "\",";
+  append_symbol_json_(out, this->screen_.symbol_flags());
+  char state_buf[48];
+  describe_symbol_state(this->screen_.symbol_flags(), state_buf, sizeof(state_buf));
+  out += ",\"state\":";
+  json_str_(out, state_buf);
   char buf[16];
   snprintf(buf, sizeof(buf), ",\"k\":%u}", (unsigned) this->screen_.knob());
   out += buf;
@@ -155,17 +145,18 @@ std::string NibeBus::build_display_page_() {
   std::string row3 = trim(this->screen_.row(3));
   std::string row4 = this->screen_.row(4);
 
-  // symbol strip state (see WEB_BITS for the mapping)
-  auto bit_on = [this](uint8_t byte, uint8_t mask) -> bool { return this->screen_.symbol(byte) & mask; };
-  bool comp_on = bit_on(0, 0x80);
-  bool comp_a = bit_on(0, 0x40);
-  bool comp_b = bit_on(0, 0x20);
-  bool hw_on = bit_on(1, 0x80);
-  bool hw_a = bit_on(1, 0x40);
-  bool hw_b = bit_on(1, 0x20);
-  bool pump_on = bit_on(2, 0x80);
-  bool heat_on = bit_on(2, 0x08);
-  // addition heater I/II/III bits are not mapped (always dim); defrost is b2.0 (bit table)
+  // symbol strip state (decoded once in nibe_codec; the table in SYMBOL_BITS is the single source)
+  const uint32_t sym = this->screen_.symbol_flags();
+  bool running = sym & symbol_mask(SYM_COMPRESSOR_RUNNING);
+  bool fan_a = sym & symbol_mask(SYM_FAN_A);
+  bool fan_b = sym & symbol_mask(SYM_FAN_B);
+  bool hw_on = sym & symbol_mask(SYM_HOT_WATER);
+  bool hw_a = sym & symbol_mask(SYM_HOT_WATER_A);
+  bool hw_b = sym & symbol_mask(SYM_HOT_WATER_B);
+  bool pump_on = sym & symbol_mask(SYM_PUMP);
+  bool heat_on = sym & symbol_mask(SYM_HEATING);
+  bool defrost_on = sym & symbol_mask(SYM_DEFROST);
+  // addition heater I/II/III bits remain unmapped and stay dim
 
   // row 4: split "menu        clock" into left/right values
   std::string r4l, r4r;
@@ -236,11 +227,11 @@ std::string NibeBus::build_display_page_() {
       "<div class=syms>"
       // Kompressorsymbol A/B
       "<div class=col><div class=ann><span id=cA class=";
-  page += comp_a ? "'lit'>A</span>" : "'dim'>A</span>";
+  page += fan_a ? "'lit'>A</span>" : "'dim'>A</span>";
   page += " <span id=cB class=";
-  page += comp_b ? "'lit'>B</span>" : "'dim'>B</span>";
-  page += "</div><div data-b='0.7' class=";
-  page += comp_on ? "'on'>&#127744;</div></div>" : "'off'>&#127744;</div></div>";
+  page += fan_b ? "'lit'>B</span>" : "'dim'>B</span>";
+  page += "</div><div data-sym='compressor_running' class=";
+  page += running ? "'on'>&#127744;</div></div>" : "'off'>&#127744;</div></div>";
 
   // Tillsatssymbol I/II/III (bits unmapped: annotations stay dim)
   page += "<div class=col><div class=ann><span class='dim'>I II III</span>"
@@ -251,19 +242,20 @@ std::string NibeBus::build_display_page_() {
   page += hw_a ? "'lit'>A</span>" : "'dim'>A</span>";
   page += " <span id=hB class=";
   page += hw_b ? "'lit'>B</span>" : "'dim'>B</span>";
-  page += "</div><div data-b='1.7' class=";
+  page += "</div><div data-sym='hot_water' class=";
   page += hw_on ? "'on'>&#128703;</div></div>" : "'off'>&#128703;</div></div>";
 
   // Cirkulationspumpsymbol
-  page += "<div class=col><div class=ann>&nbsp;</div><div data-b='2.7' class=";
+  page += "<div class=col><div class=ann>&nbsp;</div><div data-sym='pump' class=";
   page += pump_on ? "'on'>&#128260;</div></div>" : "'off'>&#128260;</div></div>";
 
   // Värmesystemsymbol
-  page += "<div class=col><div class=ann>&nbsp;</div><div data-b='2.3' class=";
+  page += "<div class=col><div class=ann>&nbsp;</div><div data-sym='heating' class=";
   page += heat_on ? "'on'>&#127968;</div></div>" : "'off'>&#127968;</div></div>";
 
-  // Avfrostningssymbol (bits unmapped: shown dim)
-  page += "<div class=col><div class=ann>&nbsp;</div><div class='off'>&#10052;</div></div>";
+  // Avfrostningssymbol (b2.0, decoded)
+  page += "<div class=col><div class=ann>&nbsp;</div><div data-sym='defrost' class=";
+  page += defrost_on ? "'on'>&#10052;</div></div>" : "'off'>&#10052;</div></div>";
   page += "</div>";
   // row 2: value — centered, larger
   page += "<div class=row1 id=rv>";
@@ -321,7 +313,8 @@ std::string NibeBus::build_display_page_() {
   // bit table for matching yet-unknown symbols
   page += "<table>";
   char buf[64];
-  for (const auto &b : WEB_BITS) {
+  for (size_t i = 0; i < SYMBOL_BIT_COUNT; i++) {
+    const SymbolBit &b = SYMBOL_BITS[i];
     bool on = (this->screen_.symbol(b.byte) >> b.bit) & 1;
     bool confirmed_unmapped = !b.confirmed && b.label[0] == '?';
     snprintf(buf, sizeof(buf), "<tr class=%s data-b='%u.%u'><td class=bit>b%u.%u</td><td", on ? "on" : "off",
@@ -358,11 +351,14 @@ std::string NibeBus::build_display_page_() {
       "s('rv',d.v);s('rl',d.l);s('rm',d.m);s('rc',d.c);s('hx',d.hx);"
       "var st=document.querySelector('.marker');"
       "if(st)st.style.transform='rotate('+((d.k-127)*3/4)+'deg)';"
+      "function sym(n){return d.sym&&d.sym[n];}"
+      "function cls(i,on){var e=document.getElementById(i);if(e)e.className=on?'lit':'dim';}"
+      "cls('cA',sym('fan_speed_a'));cls('cB',sym('fan_speed_b'));cls('hA',sym('hot_water_a'));cls('hB',sym('hot_water_b'));"
+      "var sn=document.querySelectorAll('[data-sym]');"
+      "for(var i=0;i<sn.length;i++){sn[i].className=sym(sn[i].getAttribute('data-sym'))?'on':'off';}"
       "var b=d.hx.split(' ');var by=[];"
       "for(var i=0;i<b.length;i++)by[i]=parseInt(b[i],16)||0;"
       "function bit(o,m){return by.length>o&&(by[o]&m)!=0;}"
-      "function cls(i,on){var e=document.getElementById(i);if(e)e.className=on?'lit':'dim';}"
-      "cls('cA',bit(0,0x40));cls('cB',bit(0,0x20));cls('hA',bit(1,0x40));cls('hB',bit(1,0x20));"
       "var nodes=document.querySelectorAll('[data-b]');"
       "for(var i=0;i<nodes.length;i++){"
       "var p=nodes[i].getAttribute('data-b').split('.');"

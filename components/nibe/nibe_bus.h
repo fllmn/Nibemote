@@ -184,6 +184,8 @@ class NibeBus : public Component, public ExchangeSink, public QueryContext {
 #ifdef USE_TEXT_SENSOR
   void attach_row_sensor(uint8_t row, text_sensor::TextSensor *s) { this->row_sinks_.push_back({row, s}); }
   void attach_key_name(text_sensor::TextSensor *s) { this->key_name_sink_ = s; }
+  /// Decoded row-1 state ("running / fan A", "off", ...) from nibe_codec::describe_symbol_state.
+  void attach_compressor_state(text_sensor::TextSensor *s) { this->compressor_state_sink_ = s; }
   /// Raw 16-bit sensor-block word as hex ("0x3400") — for non-thermal words that /10-°C rendering cannot carry.
   void attach_f2025_word_hex(uint8_t idx, text_sensor::TextSensor *s) {
     this->f2025_word_hex_sinks_.push_back({idx, s});
@@ -210,6 +212,10 @@ class NibeBus : public Component, public ExchangeSink, public QueryContext {
 #endif
 #ifdef USE_BINARY_SENSOR
   void attach_polled(binary_sensor::BinarySensor *s) { this->polled_sink_ = s; }
+  /// A decoded row-1 annunciator: `mask` selects the SymbolFlag bit(s) this entity publishes.
+  void attach_symbol(binary_sensor::BinarySensor *s, uint32_t mask) {
+    this->symbol_sinks_.push_back({mask, s});
+  }
 #endif
 
   /// Queue a key press frame for delivery on our next poll (emulator only).
@@ -448,6 +454,7 @@ class NibeBus : public Component, public ExchangeSink, public QueryContext {
   };
   std::vector<RowSink> row_sinks_;
   text_sensor::TextSensor *key_name_sink_{nullptr};
+  text_sensor::TextSensor *compressor_state_sink_{nullptr};
   std::vector<std::pair<uint8_t, text_sensor::TextSensor *>> f2025_word_hex_sinks_{};
   std::vector<std::pair<uint8_t, text_sensor::TextSensor *>> f2025_frame_hex_sinks_{};
 #endif
@@ -480,6 +487,11 @@ class NibeBus : public Component, public ExchangeSink, public QueryContext {
 #endif
 #ifdef USE_BINARY_SENSOR
   binary_sensor::BinarySensor *polled_sink_{nullptr};
+  struct SymbolSink {
+    uint32_t mask;
+    binary_sensor::BinarySensor *sensor;
+  };
+  std::vector<SymbolSink> symbol_sinks_;
 #endif
 };
 

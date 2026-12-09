@@ -1,6 +1,7 @@
 // Plain-C++ tests for the pure decode/encode helpers (no ESPHome, no transport).
 // Run with `make test`; the gate runs it after compiling the firmware.
 #include <cstdio>
+#include <cstring>
 
 #include "nibe_codec.h"
 
@@ -45,6 +46,52 @@ int main() {
     CHECK(!f2025_word(f, 9, &w));              // past the 18 payload bytes
     CHECK(celsius_from_tenths(-70) == -7.0f);
     CHECK(celsius_from_tenths(372) == 37.2f);
+  }
+
+  // --- row-1 symbol strip: compressor running + fan speed A/B + hot water/pump/heating/defrost ---
+  {
+    const uint8_t strip[3] = {0xA0, 0xC0, 0x89};  // running + fan B, extra/hw A, pump+heat+defrost
+    uint32_t f = decode_symbol_bits(strip, sizeof(strip));
+    CHECK(f & symbol_mask(SYM_COMPRESSOR_RUNNING));
+    CHECK(f & symbol_mask(SYM_FAN_B));
+    CHECK(!(f & symbol_mask(SYM_FAN_A)));
+    CHECK(f & symbol_mask(SYM_HOT_WATER));
+    CHECK(f & symbol_mask(SYM_HOT_WATER_A));
+    CHECK(f & symbol_mask(SYM_PUMP));
+    CHECK(f & symbol_mask(SYM_HEATING));
+    CHECK(f & symbol_mask(SYM_DEFROST));
+    CHECK(!(f & symbol_mask(SYM_HOT_WATER_B)));
+
+    const uint8_t fan_a[1] = {0x40};
+    CHECK(decode_symbol_bits(fan_a, sizeof(fan_a)) == symbol_mask(SYM_FAN_A));
+    const uint8_t running_a[1] = {0xC0};
+    CHECK(decode_symbol_bits(running_a, sizeof(running_a)) ==
+          (symbol_mask(SYM_COMPRESSOR_RUNNING) | symbol_mask(SYM_FAN_A)));
+
+    const uint8_t unknown[3] = {0x10, 0x00, 0x00};  // b0.4 is unmapped: no flag
+    CHECK(decode_symbol_bits(unknown, sizeof(unknown)) == 0);
+    const uint8_t short_strip[1] = {0x20};
+    CHECK(decode_symbol_bits(short_strip, sizeof(short_strip)) & symbol_mask(SYM_FAN_B));
+    CHECK(!(decode_symbol_bits(short_strip, sizeof(short_strip)) & symbol_mask(SYM_PUMP)));
+    CHECK(decode_symbol_bits(nullptr, sizeof(strip)) == 0);
+
+    char state[32];
+    describe_symbol_state(0, state, sizeof(state));
+    CHECK(std::strcmp(state, "off") == 0);
+    describe_symbol_state(symbol_mask(SYM_COMPRESSOR_RUNNING) | symbol_mask(SYM_FAN_A), state,
+                          sizeof(state));
+    CHECK(std::strcmp(state, "running / fan A") == 0);
+    describe_symbol_state(symbol_mask(SYM_FAN_B), state, sizeof(state));
+    CHECK(std::strcmp(state, "off / fan B") == 0);
+    describe_symbol_state(symbol_mask(SYM_COMPRESSOR_RUNNING) | symbol_mask(SYM_FAN_A) |
+                              symbol_mask(SYM_FAN_B),
+                          state, sizeof(state));
+    CHECK(std::strcmp(state, "running / fan A+B") == 0);
+
+    for (size_t i = 0; i < SYMBOL_BIT_COUNT; i++) {
+      CHECK(SYMBOL_BITS[i].byte < 3);
+      CHECK(SYMBOL_BITS[i].bit < 8);
+    }
   }
 
   // --- generic F2025 register: signed/unsigned, scale, bounds ---

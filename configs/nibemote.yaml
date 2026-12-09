@@ -99,6 +99,12 @@ nibe:
     log_level: 1               # 0=summary, 1=line per exchange/frame, 2=+µs ledger
 
 text_sensor:
+  # decoded row-1 state: compressor running/off + fan speed A/B (nibe_codec::describe_symbol_state)
+  - platform: nibe
+    nibe_id: nibe_bus
+    compressor_state: true
+    name: "Compressor state"
+
   # F2025 raw hex — the leftovers that /10-°C rendering can't carry:
   #   word 5 = 0x4000 constant, word 7 = 0x8001 constant, word 6 = large
   #   non-thermal blob (bitfield/counter?); and the 0x71 status block
@@ -265,6 +271,40 @@ binary_sensor:
     nibe_id: nibe_bus
     polled: true
     name: "Display polled"
+  # decoded row-1 symbol strip (cmd 0x50) — see components/nibe/nibe_codec.cpp SYMBOL_BITS.
+  # Confirmed annunciators only; the unconfirmed bits stay visible on the :8080 bit table.
+  - platform: nibe
+    nibe_id: nibe_bus
+    symbol: compressor_running
+    name: "Compressor running"
+  - platform: nibe
+    nibe_id: nibe_bus
+    symbol: fan_speed_a
+    name: "Fan speed A"
+  - platform: nibe
+    nibe_id: nibe_bus
+    symbol: fan_speed_b
+    name: "Fan speed B"
+  - platform: nibe
+    nibe_id: nibe_bus
+    symbol: hot_water
+    name: "Hot water"
+  - platform: nibe
+    nibe_id: nibe_bus
+    symbol: hot_water_a
+    name: "Hot water A"
+  - platform: nibe
+    nibe_id: nibe_bus
+    symbol: pump
+    name: "Circulation pump"
+  - platform: nibe
+    nibe_id: nibe_bus
+    symbol: heating
+    name: "Heating system"
+  - platform: nibe
+    nibe_id: nibe_bus
+    symbol: defrost
+    name: "Defrost"
 
 # SAFETY STAGING: the emulator boots UNARMED — it answers nothing (behaves like
 # the passive sniffer). Only after the physical panel is unplugged do you flip

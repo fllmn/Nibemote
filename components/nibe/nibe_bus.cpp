@@ -581,7 +581,14 @@ void NibeBus::ex_flush_() {
   if (!this->ex_open_)
     return;
   this->ex_open_ = false;
-  if (this->log_level_ < 1 || this->ex_count_ == 0)
+  if (this->ex_count_ == 0) {
+    // window with only the poll: nobody answered. Other nodes (the 00FA boot scan, nodes not up
+    // yet) are the useful case and show at level 1; our own silent slot only at level 2.
+    if (this->log_level_ >= 2 || (this->log_level_ >= 1 && this->ex_addr_ != this->my_addr_))
+      ESP_LOGI(TAG, "ex %04X @%lu | poll, no reply", this->ex_addr_, (unsigned long) this->ex_start_us_);
+    return;
+  }
+  if (this->log_level_ < 1)
     return;
   for (uint8_t i = 1; i < this->ex_count_; i++) {
     ExEntry e = this->ex_[i];
@@ -790,7 +797,17 @@ void NibeBus::on_frame(uint32_t ts, uint8_t cmd, uint16_t sender, const uint8_t 
 #endif
     } else {  // row 1: the frame carries more than the 3-byte strip — publish the raw frame for decoding
       this->screen_.set_symbols(payload, n);
+#ifdef USE_BINARY_SENSOR
+      const uint32_t flags = this->screen_.symbol_flags();
+      for (const auto &sink : this->symbol_sinks_)
+        sink.sensor->publish_state((flags & sink.mask) != 0);
+#endif
 #ifdef USE_TEXT_SENSOR
+      if (this->compressor_state_sink_ != nullptr) {
+        char state[48];
+        describe_symbol_state(this->screen_.symbol_flags(), state, sizeof(state));
+        this->compressor_state_sink_->publish_state(state);
+      }
       for (const auto &sink : this->row_sinks_)
         if (sink.row == 1)
           sink.sensor->publish_state(hexbuf);

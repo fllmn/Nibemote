@@ -117,11 +117,15 @@ November heat load), while all other block cells held constant across weeks.
 
 ## 6. cmd 0x50 row-1 symbol strip bits
 
-Row 1 is a 3-byte bitmap of front-panel symbols. The virtual display renders
-it with a heuristic bit table (see `nibe_web.cpp`, derived by correlating
-captures with what the panel shows) — six symbols annotated, none of it
-machine-confirmed. A menu-driven capture session flipping each statescreen
-(heating, hot water, alarm...) would fix the table.
+Row 1 is a 3-byte bitmap of front-panel symbols. The virtual display and the
+`nibe` binary_sensor platform share one table (`nibe_codec.cpp` `SYMBOL_BITS`,
+derived by correlating captures with what the panel shows) — nine bit
+mappings (eight owner/panel-confirmed, one heuristic), the remaining bits
+still `?`. The owner reports `0.7` = compressor running and `0.6`/`0.5` =
+fan speed A/B; the speed-selection threshold is pump-model-specific and is not
+encoded here. The table's `confirmed` flag records panel/owner observation, not
+a machine-confirmed mapping. A menu-driven capture session flipping each
+statescreen (heating, hot water, alarm...) would settle the remaining bits.
 
 Observed (2026-11-24, web page during a defrost cycle): **`b2.0` is the defrost
 state**. The earlier guesses on `b2.2` ("defrost?") and `b2.0` ("addition

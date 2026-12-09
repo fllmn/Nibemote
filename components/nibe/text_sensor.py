@@ -12,13 +12,15 @@ CONF_DISPLAY_ROW = "display_row"
 CONF_LAST_KEY = "last_key"
 CONF_F2025_WORD_HEX = "f2025_word_hex"
 CONF_F2025_FRAME_HEX = "f2025_frame_hex"
+CONF_COMPRESSOR_STATE = "compressor_state"
 
 def _validate(config):
     picked = [k for k in (CONF_DISPLAY_ROW, CONF_LAST_KEY,
-                         CONF_F2025_WORD_HEX, CONF_F2025_FRAME_HEX) if k in config]
+                         CONF_F2025_WORD_HEX, CONF_F2025_FRAME_HEX,
+                         CONF_COMPRESSOR_STATE) if k in config]
     if len(picked) != 1:
         raise cv.Invalid(f"specify exactly one of display_row, last_key, "
-                         f"f2025_word_hex, f2025_frame_hex (got {picked})")
+                         f"f2025_word_hex, f2025_frame_hex, compressor_state (got {picked})")
     return config
 
 CONFIG_SCHEMA = cv.All(
@@ -34,6 +36,8 @@ CONFIG_SCHEMA = cv.All(
             cv.Optional(CONF_F2025_WORD_HEX): cv.int_range(min=0, max=8),
             # the F2025's answer to this command as hex — e.g. 0x71, the 16-byte status block
             cv.Optional(CONF_F2025_FRAME_HEX): cv.int_range(min=0, max=0xFF),
+            # decoded row-1 state: "running / fan A", "off", ... (nibe_codec::describe_symbol_state)
+            cv.Optional(CONF_COMPRESSOR_STATE): cv.boolean,
         }
     ),
     _validate,
@@ -49,5 +53,7 @@ async def to_code(config):
         cg.add(hub.attach_f2025_word_hex(config[CONF_F2025_WORD_HEX], var))
     elif CONF_F2025_FRAME_HEX in config:
         cg.add(hub.attach_f2025_frame_hex(config[CONF_F2025_FRAME_HEX], var))
+    elif CONF_COMPRESSOR_STATE in config:
+        cg.add(hub.attach_compressor_state(var))
     elif CONF_LAST_KEY in config:
         cg.add(hub.attach_key_name(var))

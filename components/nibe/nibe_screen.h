@@ -35,6 +35,8 @@ class ScreenState {
   const char *row(uint8_t row) const;
   uint8_t symbols_len() const { return this->sym_len_; }
   uint8_t symbol(uint8_t i) const { return i < this->sym_len_ ? this->sym_[i] : 0; }
+  /// Decoded row-1 annunciators (SymbolFlag bitmask), updated with `set_symbols`.
+  uint32_t symbol_flags() const { return this->symbol_flags_; }
 
   void set_knob(uint8_t placement) { this->knob_ = placement; }
   uint8_t knob() const { return this->knob_; }
@@ -46,6 +48,7 @@ class ScreenState {
   char rows_[ROWS][ROW_CAP]{};
   uint8_t sym_[SYM_CAP]{};
   uint8_t sym_len_{0};
+  uint32_t symbol_flags_{0};
   uint8_t knob_{127};  // mid placement (vertical)
 };
 

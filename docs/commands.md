@@ -25,7 +25,7 @@ value.
 | 0xFF | master -> panel | empty | idle-slot keepalive (~40% of idle slots) |
 | 0x40 (data0=0x40) | panel -> master | `40 <relay> 00 00` | content request (repeat phase) |
 | 0x40 (data0=key id) | panel -> master | `[key, <relay>, 00, 00]` | key / knob event |
-| 0x50 | master -> panel | 3-byte bitmap | row 1 symbol strip (bits unmapped) |
+| 0x50 | master -> panel | 3-byte bitmap | row 1 symbol strip (decoded; see below) |
 | 0x51 / 0x52 / 0x53 | master -> panel | latin-1 text | rows 2 / 3 / 4 |
 | 0x62 | master -> panel | empty | menu session opener |
 | 0x62 | panel -> master | `0F` | menu session reply |
@@ -34,6 +34,27 @@ value.
 | 0x32 | panel -> master | `00` | the panel sent it; the master receipts it and does not answer (hypotheses.md 12) |
 | 0x72 / 0x76 | both | `05 <reg>` / `05 <reg> <val>` | register read / write |
 | 0xD4 | master -> panel | empty | clock query (7-byte BCD answer) |
+
+## Row 1 symbol strip (cmd 0x50)
+
+Three bytes, bit 7 = leftmost. `nibe_codec.cpp` `SYMBOL_BITS` is the decode table; the confirmed bits
+are also exposed as diagnostic binary sensors by the `nibe` binary_sensor platform.
+
+| byte.bit | annunciator | confidence |
+|---|---|---|
+| 0.7 | compressor running | owner/panel-observed |
+| 0.6 | fan speed A | owner/panel-observed |
+| 0.5 | fan speed B | owner/panel-observed |
+| 1.7 | extra hot water | panel-confirmed |
+| 1.6 | hot water A (3 h) | panel-confirmed |
+| 2.7 | circulation pump | panel-confirmed |
+| 2.3 | heating system | panel-confirmed |
+| 2.0 | defrost | panel-confirmed |
+
+The remaining bits: `1.5` (hot water B) is heuristic, `2.1` (addition heater?) is unknown, and the
+rest are `?`. The :8080 page's raw bit table keeps every bit visible for experiments
+(hypotheses.md 6). The decode records the selected fan speed only; the speed-selection threshold is
+pump-model-specific and is not part of the wire format.
 
 ## Relay board 0x00F5
 

@@ -1,11 +1,70 @@
 #include "nibe_codec.h"
 
+#include <stdio.h>
+
 namespace esphome::nibe {
 
 namespace {
 uint16_t le16_(const uint8_t *p) { return (uint16_t) p[0] | ((uint16_t) p[1] << 8); }
 uint8_t bcd_encode_(uint8_t v) { return (uint8_t) (((v / 10) << 4) | (v % 10)); }
 }  // namespace
+
+// Row-1 symbol strip: the panel's annunciators (docs/commands.md). The `confirmed` flag records
+// panel-observed confidence; the unmapped bits stay visible for the web experiment table.
+const SymbolBit SYMBOL_BITS[] = {
+    {0, 7, SYM_COMPRESSOR_RUNNING, "compressor running", "compressor_running", true},
+    {0, 6, SYM_FAN_A, "fan speed A", "fan_speed_a", true},
+    {0, 5, SYM_FAN_B, "fan speed B", "fan_speed_b", true},
+    {0, 4, SYM_NONE, "?", "", false},
+    {0, 3, SYM_NONE, "?", "", false},
+    {0, 2, SYM_NONE, "?", "", false},
+    {0, 1, SYM_NONE, "?", "", false},
+    {0, 0, SYM_NONE, "?", "", false},
+    {1, 7, SYM_HOT_WATER, "extra hot water", "hot_water", true},
+    {1, 6, SYM_HOT_WATER_A, "hw A (3h)", "hot_water_a", true},
+    {1, 5, SYM_HOT_WATER_B, "hw B (periodic)", "hot_water_b", false},
+    {1, 4, SYM_NONE, "?", "", false},
+    {1, 3, SYM_NONE, "?", "", false},
+    {1, 2, SYM_NONE, "?", "", false},
+    {1, 1, SYM_NONE, "?", "", false},
+    {1, 0, SYM_NONE, "?", "", false},
+    {2, 7, SYM_PUMP, "pump", "pump", true},
+    {2, 6, SYM_NONE, "?", "", false},
+    {2, 5, SYM_NONE, "?", "", false},
+    {2, 4, SYM_NONE, "?", "", false},
+    {2, 3, SYM_HEATING, "heating system", "heating", true},
+    {2, 2, SYM_NONE, "?", "", false},
+    {2, 1, SYM_NONE, "? (addition heater?)", "", false},
+    {2, 0, SYM_DEFROST, "defrost", "defrost", true},
+};
+const size_t SYMBOL_BIT_COUNT = sizeof(SYMBOL_BITS) / sizeof(SYMBOL_BITS[0]);
+
+uint32_t decode_symbol_bits(const uint8_t *data, size_t len) {
+  uint32_t flags = 0;
+  if (data == nullptr)
+    return flags;
+  for (size_t i = 0; i < SYMBOL_BIT_COUNT; i++) {
+    const SymbolBit &b = SYMBOL_BITS[i];
+    if (b.flag == SYM_NONE || b.byte >= len)
+      continue;
+    if ((data[b.byte] >> b.bit) & 1u)
+      flags |= symbol_mask(b.flag);
+  }
+  return flags;
+}
+
+void describe_symbol_state(uint32_t flags, char *out, size_t len) {
+  if (out == nullptr || len == 0)
+    return;
+  const bool running = (flags & symbol_mask(SYM_COMPRESSOR_RUNNING)) != 0;
+  const bool fan_a = (flags & symbol_mask(SYM_FAN_A)) != 0;
+  const bool fan_b = (flags & symbol_mask(SYM_FAN_B)) != 0;
+  const char *fan = fan_a && fan_b ? "fan A+B" : (fan_a ? "fan A" : (fan_b ? "fan B" : nullptr));
+  if (fan != nullptr)
+    snprintf(out, len, "%s / %s", running ? "running" : "off", fan);
+  else
+    snprintf(out, len, "%s", running ? "running" : "off");
+}
 
 bool f2025_word(const FrameView &f, uint8_t index, int16_t *raw) {
   size_t off = (size_t) index * 2;
