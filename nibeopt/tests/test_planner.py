@@ -185,17 +185,22 @@ def test_a_plan_that_holds_the_band_beats_a_cheaper_one_that_does_not():
     assert plan.min_room >= comfort.floor - 1e-6
 
 
-def test_the_morning_ramp_gets_a_shallower_coast_than_the_evening_peak():
-    """A single threshold at p80 ignored the climb from ~1.9 to ~2.4 at 07:00; the
-    shallow tier is what answers it."""
+def test_the_mild_tier_no_longer_deflects_and_the_peak_still_coasts():
+    """A single threshold at p80 ignored the climb from ~1.9 to ~2.4 at 07:00, and the
+    shallow tier used to answer it by holding one step of offset for the whole ramp.
+
+    Six days of `act` to 2026-12-10 retired that claim: the compressor ran at the same
+    52% duty cycle on offset -1 as on offset 0, so 47.7 hours spent there bought
+    nothing. The tier now marks the ramp -- the band applies and the target is charged,
+    so the room cannot be left cool across it for free -- without deflecting into it.
+    The real coast still happens where the price actually spikes.
+    """
     prices = [1.9] * 24 + [2.45] * 24 + [3.0] * 24 + [1.9] * 24
     plan = core.make_plan(room_c=21.7, prices=prices, outdoor=[4.0] * 96, current_step=0,
                           comfort=core.Comfort(floor=19.5))
     depths = list(plan.offsets)
-    ramp = depths[24:48]
-    peak = depths[48:72]
-    assert min(ramp) < 0, "the moderate tier should answer the morning ramp"
-    assert min(peak) <= min(ramp), "never coast shallower when electricity is dearer"
+    assert min(depths[24:48]) == 0, "a one-step tilt the house cannot feel is not worth a write"
+    assert min(depths[48:72]) < 0, "the peak still gets a coast"
 
 
 def test_short_cheap_gaps_inside_an_expensive_block_do_not_flap_the_knob():
@@ -207,28 +212,30 @@ def test_short_cheap_gaps_inside_an_expensive_block_do_not_flap_the_knob():
     assert len(moves) <= 4, "held across a 30 minute cheap gap instead of toggling: " + str(moves)
 
 
-def test_a_larger_thermal_mass_buys_a_longer_coast_not_a_deeper_one():
+def test_a_coast_is_a_budget_in_kwh_so_a_bigger_mass_loses_fewer_kelvin():
     """ADR-0009 held that a bigger mass buys a *deeper* coast, and it did: the room
     never arrived at the offset's equilibrium inside the horizon, so the search spent
     whatever the offsets offered.
 
-    With the sag (ADR-0013) a coast is bounded by a budget in kWh, not by an
-    equilibrium, so the same budget in a bigger house is fewer kelvin and more hours.
-    On a three-block day: 19 intervals of -1 at 6 kWh/K, 57 of -1 at 10 kWh/K. Depth is
-    now the rate control -- how fast the budget is spent -- and duration is what the
-    mass buys.
+    With the sag (ADR-0013) a coast is bounded by a budget in kWh, so the same budget
+    in a bigger house is fewer kelvin. Measured here on a 4.5 SEK evening peak: 1.28 K
+    at 6 kWh/K, 0.84 at 10, 0.63 at 14, over the same nineteen intervals. The kelvin
+    are what the mass changes, not the hours, which is why depth has to be chosen by
+    the price and the comfort band rather than by the house.
     """
-    prices = [1.9] * 24 + [2.45] * 24 + [3.0] * 24 + [1.9] * 24
+    prices = [1.9] * 96
+    for interval in range(44, 64):
+        prices[interval] = 4.5
     outdoor = [4.0] * 96
-    small = core.make_plan(room_c=21.7, prices=prices, outdoor=outdoor, current_step=0,
-                           comfort=core.Comfort(floor=19.5),
-                           plant=core.Plant(room_capacity_kwh_per_k=6.0))
-    large = core.make_plan(room_c=21.7, prices=prices, outdoor=outdoor, current_step=0,
-                           comfort=core.Comfort(floor=19.5),
-                           plant=core.Plant(room_capacity_kwh_per_k=10.0))
-    assert min(large.offsets) >= min(small.offsets), "the bigger mass did not go deeper"
-    assert sum(1 for step in large.offsets if step < 0) > sum(1 for step in small.offsets if step < 0)
-    assert large.cost <= small.cost
+    drops = []
+    for capacity in (6.0, 10.0, 14.0):
+        plan = core.make_plan(room_c=21.7, prices=prices, outdoor=outdoor, current_step=0,
+                              comfort=core.Comfort(floor=19.5),
+                              plant=core.Plant(room_capacity_kwh_per_k=capacity))
+        assert min(plan.offsets) <= -2, f"capacity {capacity} did not coast at 4.5 SEK"
+        drops.append(round(21.7 - plan.min_room, 3))
+    assert drops == sorted(drops, reverse=True), "a bigger mass lost more kelvin: " + str(drops)
+    assert drops[0] - drops[-1] > 0.5, "the budget is not being shared by the capacity: " + str(drops)
 
 
 def test_a_permanent_setback_cannot_win_through_a_big_thermal_mass():
@@ -250,16 +257,18 @@ def test_the_band_is_judged_on_where_the_plan_lives_not_on_the_transient():
     """With a time constant longer than the horizon a correct coast is still
     recovering when the horizon ends. Judging the band on that trace made every deep
     coast look like living below the band, so a flat one-step setback won instead."""
-    prices = [1.9] * 24 + [2.45] * 24 + [3.0] * 24 + [1.9] * 24
-    # The sag is widened on purpose: with the measured 7 kWh the coast never leaves the
-    # band, and this guard exists for the plans that do.
-    plan = core.make_plan(room_c=21.7, prices=prices, outdoor=[4.0] * 96, current_step=0,
+    prices = [1.9] * 24 + [2.45] * 24 + [4.5] * 24 + [1.9] * 24
+    # The sag is widened on purpose: at the measured 7 kWh the coast stops at -2 and
+    # never leaves the band, and this guard exists for the plans that do.
+    plan = core.make_plan(room_c=21.2, prices=prices, outdoor=[4.0] * 96, current_step=0,
                           comfort=core.Comfort(floor=19.5),
                           plant=core.Plant(room_capacity_kwh_per_k=10.0, coast_sag_kwh=40.0))
     comfort = core.Comfort(floor=19.5)
     assert plan.feasible
     assert 0 in set(plan.offsets), "the plan must return to the curve, not sit below it"
-    assert min(plan.offsets) <= -4, "the peak should get the deepest step"
+    # Three steps, not four: the ladder's shallowest rung is -2 now that -1 is measured
+    # to do nothing, so the graded shape that answers a 3.0 SEK peak starts deeper.
+    assert min(plan.offsets) <= -3, "the peak should get a deep step"
     assert plan.min_room < comfort.band_low, "a coast is allowed to dip while it lasts"
     assert plan.min_room >= comfort.floor
 
@@ -487,3 +496,22 @@ def test_a_cheap_hour_buys_the_coast_that_follows_it():
         "the peak should be coasted hard: " + str(sorted(set(peak)))
     )
     assert min(peak) <= -4, "and to the bottom of the ladder: " + str(sorted(set(peak)))
+
+
+def test_a_plan_that_stays_put_costs_exactly_what_holding_costs():
+    """``hold_cost`` is the price of leaving the knob where it is, so on a flat day it
+    has to be the plan's own cost to the last decimal -- otherwise the policy's
+    anti-flap gate is comparing two numbers from different accounting."""
+    plan = core.make_plan(room_c=21.6, prices=[2.1] * 96, outdoor=[4.0] * 96, current_step=0)
+    assert set(plan.offsets) == {0}
+    assert plan.hold_cost == plan.cost
+
+
+def test_a_coast_is_cheaper_than_holding_the_knob_by_more_than_a_write_costs():
+    """The gate's whole premise: when a real coast is available the plan beats holding
+    by something an order of magnitude above the 1 SEK floor, so the floor only ever
+    catches the writes that buy nothing."""
+    plan = core.make_plan(room_c=21.6, prices=evening_peak_prices(), outdoor=[4.0] * 96,
+                          current_step=0)
+    assert min(plan.offsets) < 0
+    assert plan.hold_cost - plan.cost > 5.0

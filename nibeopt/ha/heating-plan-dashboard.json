@@ -80,7 +80,7 @@
         },
         "yaxis": {
          "min": -10,
-         "max": 10,
+         "max": 5,
          "decimalsInFloat": 0,
          "forceNiceScale": false
         }
@@ -116,7 +116,7 @@
        },
        "header": {
         "show": true,
-        "title": "Rumstemperatur (plan, \u00b0C)",
+        "title": "Rumstemperatur (plan, °C)",
         "show_states": false,
         "colorize_states": true
        },
@@ -173,7 +173,7 @@
       },
       {
        "type": "markdown",
-       "content": "**Plan** offset {{ states('pyscript.nibeopt_plan') }} step, from origin {{ state_attr('pyscript.nibeopt_plan','origin_step') }} \u00b7 **cost** {{ states('pyscript.nibeopt_predicted_cost') }} SEK \u00b7 **coldest modelled room** {{ state_attr('pyscript.nibeopt_plan','min_room') }} \u00b0C \u00b7 **prices** {{ state_attr('pyscript.nibeopt_plan','price_coverage_h') }} h \u00b7 **forecast** {{ state_attr('pyscript.nibeopt_plan','weather_forecast') }}\n\n**Cheapest candidates** {{ state_attr('pyscript.nibeopt_plan','candidates') }}\n\n**Notes** {{ state_attr('pyscript.nibeopt_plan','notes') }}\n\n**Advisories** {{ state_attr('pyscript.nibeopt_advisories','messages') or 'none' }}"
+       "content": "**Plan** offset {{ states('pyscript.nibeopt_plan') }} step, from origin {{ state_attr('pyscript.nibeopt_plan','origin_step') }} · **cost** {{ states('pyscript.nibeopt_predicted_cost') }} SEK · **coldest modelled room** {{ state_attr('pyscript.nibeopt_plan','min_room') }} °C · **prices** {{ state_attr('pyscript.nibeopt_plan','price_coverage_h') }} h · **forecast** {{ state_attr('pyscript.nibeopt_plan','weather_forecast') }}\n\n**Cheapest candidates** {{ state_attr('pyscript.nibeopt_plan','candidates') }}\n\n**Notes** {{ state_attr('pyscript.nibeopt_plan','notes') }}\n\n**Advisories** {{ state_attr('pyscript.nibeopt_advisories','messages') or 'none' }}"
       },
       {
        "type": "grid",
@@ -274,10 +274,87 @@
         {
          "entity": "pyscript.nibeopt_advisories",
          "name": "Advisories"
+        },
+        {
+         "entity": "pyscript.nibeopt_arbitrage",
+         "name": "Arbitrage today"
+        },
+        {
+         "entity": "pyscript.nibeopt_runtime_h",
+         "name": "Compressor hours"
         }
        ]
       }
      ]
+    },
+    {
+     "cards": [
+      {
+       "type": "heading",
+       "heading": "Hot water",
+       "icon": "mdi:water-boiler"
+      },
+      {
+       "type": "entities",
+       "entities": [
+        {
+         "entity": "pyscript.nibeopt_tank_c",
+         "name": "Tank temperature"
+        },
+        {
+         "entity": "pyscript.nibeopt_dhw_eta",
+         "name": "Charge due"
+        },
+        {
+         "entity": "sensor.nibe_vvm300_display_row_3",
+         "name": "Panel is showing"
+        }
+       ],
+       "grid_options": {
+        "columns": 12,
+        "rows": "auto"
+       },
+       "title": "Tank"
+      },
+      {
+       "type": "entities",
+       "entities": [
+        {
+         "entity": "input_number.nibeopt_dhw_charge_start",
+         "name": "Charge starts at"
+        },
+        {
+         "entity": "binary_sensor.nibe_vvm300_hot_water",
+         "name": "Extra hot water (setting)"
+        }
+       ],
+       "grid_options": {
+        "columns": 12,
+        "rows": "auto"
+       },
+       "title": "Planning"
+      },
+      {
+       "type": "history-graph",
+       "entities": [
+        {
+         "entity": "pyscript.nibeopt_tank_c",
+         "name": "Tank"
+        }
+       ],
+       "grid_options": {
+        "columns": "full",
+        "rows": "auto"
+       },
+       "hours_to_show": 24,
+       "title": "Tank, last 24 h"
+      },
+      {
+       "type": "markdown",
+       "content": "**Tank** comes off the panel (menu 1.0) and is `unknown` whenever the panel is on another menu — it returns by itself about thirty minutes after the last key press, so a knob write blinds it briefly. **Charge due** is the observed decay extrapolated to the threshold set here, inside a six hour horizon, or `charging` while the pump is filling the tank: the house gets nothing then and the price is already being paid.\n\nThe threshold is the only thing on this card anything writes. Forcing an earlier charge is a panel setting — nibeopt reads the tank, it never touches hot water."
+      }
+     ],
+     "column_span": 2
     },
     {
      "cards": [
@@ -355,6 +432,41 @@
      "cards": [
       {
        "type": "heading",
+       "heading": "History"
+      },
+      {
+       "type": "history-graph",
+       "title": "Last 24 h",
+       "hours_to_show": 24,
+       "entities": [
+        {
+         "entity": "pyscript.nibeopt_curve_offset",
+         "name": "Written offset"
+        },
+        {
+         "entity": "pyscript.nibeopt_plan",
+         "name": "Plan offset"
+        },
+        {
+         "entity": "sensor.vardagsrum_temperature",
+         "name": "Indoor"
+        },
+        {
+         "entity": "sensor.nibe_vvm300_f2025_outdoor_temperature",
+         "name": "Outdoor"
+        },
+        {
+         "entity": "sensor.nibe_vvm300_f2025_water_return_temperature",
+         "name": "Water return"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "cards": [
+      {
+       "type": "heading",
        "heading": "Diagnostics"
       },
       {
@@ -394,41 +506,6 @@
      ]
     },
     {
-     "cards": [
-      {
-       "type": "heading",
-       "heading": "History"
-      },
-      {
-       "type": "history-graph",
-       "title": "Last 24 h",
-       "hours_to_show": 24,
-       "entities": [
-        {
-         "entity": "pyscript.nibeopt_curve_offset",
-         "name": "Written offset"
-        },
-        {
-         "entity": "pyscript.nibeopt_plan",
-         "name": "Plan offset"
-        },
-        {
-         "entity": "sensor.vardagsrum_temperature",
-         "name": "Indoor"
-        },
-        {
-         "entity": "sensor.nibe_vvm300_f2025_outdoor_temperature",
-         "name": "Outdoor"
-        },
-        {
-         "entity": "sensor.nibe_vvm300_f2025_water_return_temperature",
-         "name": "Water return"
-        }
-       ]
-      }
-     ]
-    },
-    {
      "column_span": 2,
      "cards": [
       {
@@ -437,7 +514,7 @@
       },
       {
        "type": "markdown",
-       "content": "**Controller:** `nibeopt` moves exactly one thing \u2014 the *F\u00f6rskjutning v\u00e4rmekurva* knob \u2014 through `script.vvm300_set_heat_curve_displace`. DHW, the curve slope and the flow limits stay the pump's own.\n\n**Actuator, measured on this pump:** the knob is an absolute encoder with 0\u2013255 readings, **12.75 readings per step**, **1.9 K of flow setpoint per step**, base **128** = offset 0, reachable **\u221210\u2026+10**.\n\n**Modes:** `shadow` plans and publishes but writes nothing, and is the default after every restart; `advise` also advertises the offset it would write; `act` writes the plan's first offset; `off` keeps planning for the record. Anything unknown reads as `shadow`.\n\n**Plan:** 24 candidate schedules over 96 quarter-hour intervals, cheapest one that holds the 20.0 \u00b0C floor wins, and the first offset never moves more than 2 steps from where the knob actually is.\n\n**If it holds:** the holding reason is on the tile and in the diagnostics block. Writes are refused unless display emulation is on and the panel sits on a main screen (N.0), never a setting screen.\n\n**Panel now:** {{ states('sensor.nibe_vvm300_display_row_4') }} \u00b7 **knob echo:** {{ states('number.nibe_vvm300_display_knob') }} \u00b7 **base:** {{ states('input_number.vvm300_knob_base') }}\n\nheatpump_optimizer was retired on 2026-12-01; its entities, its card and its dashboard resource are gone."
+       "content": "**Controller:** `nibeopt` moves exactly one thing — the *Förskjutning värmekurva* knob — through `script.vvm300_set_heat_curve_displace`. DHW, the curve slope and the flow limits stay the pump's own.\n\n**Actuator, measured on this pump:** the knob is an absolute encoder with 0–255 readings, **12.75 readings per step**, **1.9 K of flow setpoint per step**, base **128** = offset 0, reachable **−10…+10**.\n\n**Modes:** `shadow` plans and publishes but writes nothing, and is the default after every restart; `advise` also advertises the offset it would write; `act` writes the plan's first offset; `off` keeps planning for the record. Anything unknown reads as `shadow`.\n\n**Plan:** 24 candidate schedules over 96 quarter-hour intervals, cheapest one that holds the 20.0 °C floor wins, and the first offset never moves more than 2 steps from where the knob actually is.\n\n**If it holds:** the holding reason is on the tile and in the diagnostics block. Writes are refused unless display emulation is on and the panel sits on a main screen (N.0), never a setting screen.\n\n**Panel now:** {{ states('sensor.nibe_vvm300_display_row_4') }} · **knob echo:** {{ states('number.nibe_vvm300_display_knob') }} · **base:** {{ states('input_number.vvm300_knob_base') }}\n\nheatpump_optimizer was retired on 2026-12-01; its entities, its card and its dashboard resource are gone."
       }
      ]
     }

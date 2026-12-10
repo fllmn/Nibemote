@@ -55,6 +55,15 @@ CONFIG = {
     "tank_row_entity": "sensor.nibe_vvm300_display_row_2",
     "menu_row_entity": "sensor.nibe_vvm300_display_row_4",
     "tank_menu": core.PANEL_MENU_HOT_WATER,
+    # The compressor's own run signal. It is the only measurement of what the plan
+    # actually did: the knob is our output, and whether the pump then ran in the cheap
+    # hours instead of the dear ones is the whole question.
+    "compressor_entity": "binary_sensor.nibe_vvm300_compressor_running",
+    # A rough electrical draw while the compressor runs, used only to turn the achieved
+    # arbitrage into a SEK figure. The plant is not metered: this is an F2025-6 whose
+    # input sits around 1.8 kW at these outdoor temperatures, and the number is published
+    # as an assumption next to the result rather than as a measurement.
+    "electric_kw": 1.8,
     # Where the machine starts a charge. Measured 2026-12-04: the pump started at a
     # tank of 39.9 C, so the panel's "42" is an upper reference, not the trigger.
     "tank_start_c": 40.0,
@@ -81,6 +90,11 @@ CONFIG = {
     "horizon_h": 24.0,
     "max_room_age_s": 2400.0,
     "min_price_coverage_h": 12.0,
+    # Anti-flap: how long after a write the plan has to beat simply keeping the knob
+    # where it is, and by how much. Both are here rather than only in the core so the
+    # owner can loosen them from a config edit if a real forecast needs moving sooner.
+    "min_dwell_min": 60.0,
+    "min_move_gain_sek": 1.0,
     "forecast_cache_s": 1800.0,
     "price_trigger_throttle_s": 120.0,
     # actuator, until the calibration run replaces it
@@ -114,6 +128,8 @@ state.persist("pyscript.nibeopt_last_step", default_value="none")
 state.persist("pyscript.nibeopt_written_at", default_value="none")
 state.persist("pyscript.nibeopt_calibration", default_value="none")
 state.persist("pyscript.nibeopt_last_notice", default_value="none")
+state.persist("pyscript.nibeopt_arb_day", default_value="none")
+state.persist("pyscript.nibeopt_arb_acc", default_value="none")
 
 # pyscript.reload re-imports the app but leaves the previous module's time triggers
 # registered, so a reload can leave two instances both running ticks. The older one
@@ -144,6 +160,11 @@ _write_clock = {"at": None}
 # One sample is not evidence -- the panel takes a few seconds to apply a write --
 # so the override is only declared on the second tick in a row.
 _echo_strikes = {"count": 0}
+# The last compressor transition we saw, in memory: when it happened, at what price, and
+# whether the pump was running for the stretch that ended there. A reload starts empty
+# and so loses the stretch between the last transition and the load, which is bounded by
+# one reload and never re-counts time that has already been banked.
+_arb_clock = {"at": None, "price": None, "running": False}
 # Tank samples in memory, newest last: (epoch seconds, degrees). Only while the panel
 # is actually on the hot water menu, which is roughly half the time, so the window is
 # generous -- the tank cools slowly enough that a gap does not spoil a slope fit.
@@ -566,6 +587,10 @@ def _publish(plan, decision, coverage_h, outdoor_ok, commanded, origin, series):
                 "series": series,
                 "series_fields": "t,offset,room,price,outdoor",
                 "predicted_cost": plan.cost,
+                "hold_cost": plan.hold_cost,
+                "move_gain": (
+                    None if plan.hold_cost is None else round(plan.hold_cost - plan.cost, 2)
+                ),
                 "feasible": plan.feasible,
                 "min_room": plan.min_room,
                 "price_coverage_h": round(coverage_h, 2),
@@ -623,6 +648,91 @@ def _notify(reason, message):
         )
     except Exception as error:
         log.warning("nibeopt: could not notify (%s)", error)
+
+
+# --------------------------------------------------------------------------
+# arbitrage: what the compressor spent, and at which price
+# --------------------------------------------------------------------------
+
+
+def _arb_day():
+    return datetime.now().date().isoformat()
+
+
+def _arb_accumulator():
+    """The day's accumulator, reset the first time it is touched on a new day.
+
+    The day boundary is the local one, because that is the boundary the owner reads the
+    price day on. Both halves persist as two scalars rather than one dict: pyscript's
+    ``state.persist`` mirrors strings, and a packed string survives a restart without
+    pyscript having to be trusted with a structure.
+    """
+    day = _arb_day()
+    if str(_state("pyscript.nibeopt_arb_day") or "") != day:
+        return day, core.Arbitrage()
+    return day, core.unpack_arbitrage(_state("pyscript.nibeopt_arb_acc"))
+
+
+def _arb_save(day, acc):
+    try:
+        state.set("pyscript.nibeopt_arb_day", day)
+        state.set("pyscript.nibeopt_arb_acc", core.pack_arbitrage(acc))
+    except Exception as error:
+        log.warning("nibeopt: could not persist the arbitrage (%s)", error)
+
+
+def _arb_seed():
+    """Start the stopwatch from now, if it is not already running.
+
+    Called from the tick as well as from the startup hook, so any reload -- and there is
+    one per deploy -- resumes attribution on its first quarter hour instead of waiting
+    for the compressor to cycle through off and back on.
+    """
+    if _arb_clock["at"] is None:
+        _arb_clock["at"] = datetime.now(timezone.utc).timestamp()
+        _arb_clock["price"] = _float(CONFIG["price_entity"])
+        _arb_clock["running"] = _state(CONFIG["compressor_entity"]) == "on"
+
+
+def _publish_arbitrage():
+    """Publish the day's achieved arbitrage and the pump hours behind it."""
+    day, accumulator = _arb_accumulator()
+    report = core.summarise(accumulator, electric_kw=CONFIG["electric_kw"])
+    attributes = {
+        "friendly_name": "nibeopt arbitrage",
+        "icon": "mdi:scale-balance",
+        "day": day,
+        "mean_price": report["mean_price"],
+        "runtime_price": report["runtime_price"],
+        "run_h": report["run_h"],
+        "clock_h": report["clock_h"],
+        "saving_sek": report["saving_sek"],
+        "skipped_h": report["skipped_h"],
+        "electric_kw": CONFIG["electric_kw"],
+        "note": report["note"],
+    }
+    try:
+        if report["arbitrage"] is None:
+            state.set("pyscript.nibeopt_arbitrage", "unknown", attributes)
+        else:
+            priced = dict(attributes)
+            priced["unit_of_measurement"] = "SEK/kWh"
+            priced["state_class"] = "measurement"
+            state.set("pyscript.nibeopt_arbitrage", str(report["arbitrage"]), priced)
+        state.set(
+            "pyscript.nibeopt_runtime_h",
+            str(report["run_h"]),
+            {
+                "friendly_name": "nibeopt compressor hours today",
+                "unit_of_measurement": "h",
+                "state_class": "measurement",
+                "icon": "mdi:timer-outline",
+                "day": day,
+                "clock_h": report["clock_h"],
+            },
+        )
+    except Exception as error:
+        log.warning("nibeopt: could not publish the arbitrage (%s)", error)
 
 
 # --------------------------------------------------------------------------
@@ -747,6 +857,33 @@ def nibeopt_minute():
         )
 
 
+@state_trigger(CONFIG["compressor_entity"])
+def nibeopt_on_compressor(value=None, old_value=None, **kwargs):
+    """Bank the stretch that just ended, then re-publish the day's trade.
+
+    Exact durations come from the transitions rather than from sampling the binary
+    sensor on the tick: the tick runs every quarter hour and the compressor cycles
+    several times inside one, so a sampled duty cycle would be close to a coin flip.
+    The stretch is priced at the tariff in force when it *started*; one that straddles a
+    step is attributed to the earlier one, which is a few percent on a single interval
+    and not a trend.
+    """
+    _arb_seed()
+    now = datetime.now(timezone.utc).timestamp()
+    day, accumulator = _arb_accumulator()
+    accumulator = core.attribute(
+        accumulator,
+        price=_arb_clock["price"],
+        minutes=(now - _arb_clock["at"]) / 60.0,
+        running=_arb_clock["running"],
+    )
+    _arb_clock["at"] = now
+    _arb_clock["price"] = _float(CONFIG["price_entity"])
+    _arb_clock["running"] = str(value) == "on"
+    _arb_save(day, accumulator)
+    _publish_arbitrage()
+
+
 @state_trigger(CONFIG["price_entity"])
 def nibeopt_on_price(value=None, old_value=None, **kwargs):
     now = datetime.now(timezone.utc)
@@ -817,6 +954,10 @@ def nibeopt_tick(trigger=""):
     state.set("pyscript.nibeopt_stale", "off")
     now = datetime.now(timezone.utc)
     _tick_clock["at"] = now
+    # Before anything that can hold: the arbitrage is a measurement, and it has to keep
+    # being published on a tick that has no plan to make.
+    _arb_seed()
+    _publish_arbitrage()
     intervals = int(round(CONFIG["horizon_h"] / CONFIG["interval_h"]))
 
     room = _float(CONFIG["room_entity"])
@@ -896,6 +1037,8 @@ def nibeopt_tick(trigger=""):
         config=core.PolicyConfig(
             max_room_age_s=CONFIG["max_room_age_s"],
             min_price_coverage_h=CONFIG["min_price_coverage_h"],
+            min_dwell_s=CONFIG["min_dwell_min"] * 60.0,
+            min_move_gain_sek=CONFIG["min_move_gain_sek"],
         ),
     )
 

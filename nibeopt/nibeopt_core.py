@@ -33,7 +33,7 @@ from typing import List, Optional, Sequence, Tuple
 # Bumped when the planner's *behaviour* changes without a default changing, so the
 # published fingerprint can tell a reloaded context from a stale one. The defaults
 # alone were not enough: the cost model changed twice without any of them moving.
-CORE_REV = "2026-12-04b"
+CORE_REV = "2026-12-10a"
 
 STEP_K = 1.9
 READINGS_PER_STEP = 12.75
@@ -646,11 +646,12 @@ class PlanConfig:
     move_penalty: float = 0.25
     expensive_quantile: float = 80.0
     preheat_leads_h: Tuple[float, ...] = (4.0, 8.0)
-    # The mild end matters: coasting one or two steps holds the room inside the band
-    # while saving energy, whereas the deep end walks it toward the floor. Without
-    # -1..-3 the search had no candidate between "sit on the curve" and "coast hard",
-    # so it always chose the curve. -4 used to be in that rejected class; it is
-    # affordable now that the capacity refit below is in place.
+    # -2 is the shallowest rung, not -1. The mild end used to matter in the model --
+    # one step was supposed to hold the room inside the band while saving energy -- and
+    # it does not survive contact with the pump: measured over six days of `act`
+    # (2026-12-10), the compressor's duty cycle on offset -1 was 52%, *identical* to
+    # 52% on offset 0, while -2 gave 39% and -3 gave 34%. One step of deflection the
+    # house cannot feel is one step that buys nothing and costs a write.
     #
     # -4 was added 2026-12-01 at the owner's request for more deflection, once the
     # capacity refit made it affordable: at 10 kWh/K it costs 0.2 K of predicted room
@@ -658,7 +659,7 @@ class PlanConfig:
     # 37 C minus four steps is 29.5 C, near the bottom of the curve's own range; a
     # -5 would command 27.6 C here and 19.4 C at 20 C outdoor, which is below the
     # flow region the pump is set up for.
-    expensive_steps: Tuple[int, ...] = (-1, -2, -3, -4)
+    expensive_steps: Tuple[int, ...] = (-2, -3, -4)
     # +4 as well as +2, and a lead long enough to use it. At offset +2 the model
     # delivers about 5.6 kW against a 4.6 kW loss -- 0.1 K/h of refill -- so four hours
     # of +2 is half a kelvin. +4 is 7.4 kW, and eight hours of it is the kelvin and a
@@ -672,15 +673,22 @@ class PlanConfig:
     merge_gap_intervals: int = 4
     # A single cliff at the 80th percentile ignores the ramp: on a typical SE3 day the
     # price climbs from ~1.9 overnight to ~2.4 at 07:00 and only crosses p80 around
-    # 15:00, so the whole morning got no response. A shallow tier answers the ramp,
-    # and the measured effect is worth about 2.5 SEK a day on its own.
+    # 15:00, so the whole morning got no response, and a shallow tier answers it.
     #
     # Calibrated against a real Wednesday on the live series: p60 starts the shallow
     # coast at 09:00, p50 at 08:45, p40 at 07:00 -- the hour the price actually steps
     # up -- and p40 is also the cheapest plan (43.84 SEK vs 45.58), because it stops
     # toggling back to the curve across the cheap 11:00-12:45 dip.
+    #
+    # The tier used to deflect one step (-1), on the model's claim that the mild end
+    # saves energy while holding the band. Six days of `act` say otherwise: the pump
+    # ran at 52% duty on offset -1 against 52% on offset 0, and 47.7 of 138 hours were
+    # spent on that offset producing nothing while 24 of the 52 writes came within
+    # ninety minutes of the previous one. So the tier now marks the ramp without
+    # deflecting across it, and any deflection has to be at least two steps to pay for
+    # its own write (see PolicyConfig.min_move_gain_sek).
     moderate_quantile: float = 40.0
-    moderate_steps: Tuple[int, ...] = (-1,)
+    moderate_steps: Tuple[int, ...] = (0,)
     # Prices are thresholded after a moving average this many intervals wide. Without
     # it the mask toggles on every 15-minute wobble around the threshold and the knob
     # flaps between two offsets all morning.
@@ -705,6 +713,11 @@ class Plan:
     # The band tier requires this to be inside the band, so a plan cannot buy a
     # cheap horizon by leaving the knob somewhere the house cannot live.
     tail_equilibrium: float = 0.0
+    # What holding the current offset for the whole horizon would cost, priced with
+    # the same machinery as every candidate. ``hold_cost - cost`` is therefore the
+    # plan's own claim about what this write is worth, in SEK, which is what the
+    # policy's anti-flap gate compares against a floor.
+    hold_cost: Optional[float] = None
 
 
 def _percentile(values: Sequence[float], pct: float) -> float:
@@ -1044,6 +1057,17 @@ def make_plan(
             worst_normal = k
     schedules = _schedules(prices, expensive_mask, moderate_mask, actuator, config, current)
 
+    # What staying put costs, priced exactly like a candidate so the difference is a
+    # like-for-like number. This is the only honest answer to "is this write worth
+    # making?": a plan that beats the price curve by a hundredth of a krona per hour
+    # loses to its own move penalty, and the six-day measurement of the knob's history
+    # says those were most of the writes.
+    _, hold_cost, _, _ = _simulate(
+        [current] * length, room_c, prices, outdoor, upper_limits, lower_limits,
+        normal_mask, target_mask, actuator, flow_curve, plant, comfort, config, current,
+        sag_floors,
+    )
+
     # Two tiers, because the band and the floor mean different things. The band is
     # what the house is meant to live in; the floor is the point where a cheap plan
     # stops being acceptable at all. Pricing the band edge (weight_band) was not
@@ -1170,6 +1194,7 @@ def make_plan(
         candidates=candidates,
         min_room_normal=round(normal_min, 3),
         tail_equilibrium=round(tail_equilibrium, 3),
+        hold_cost=round(hold_cost, 3),
     )
 
 
@@ -1223,6 +1248,19 @@ class PolicyConfig:
     # single sample inside the panel's apply window cannot demote anything: the very
     # next tick sees the settled echo and the count resets.
     override_strikes: int = 2
+    # A write has to be worth something. Measured over six days of `act` to 2026-12-10:
+    # 52 writes, 24 of them within ninety minutes of the previous one, the knob sitting
+    # on 0 or -1 for 117 of 138 hours, and an achieved arbitrage of 0.00 SEK/kWh
+    # because the offset changed shape without changing which hours the pump ran in.
+    # So: inside the dwell window a write needs the plan to beat simply keeping the
+    # knob where it is by this much. One krona is roughly three quarters of an hour of
+    # compressor time at 2 kW and 2.7 SEK/kWh -- small enough that a real coast clears
+    # it, large enough that a price wobble does not.
+    min_move_gain_sek: float = 1.0
+    # ...and nothing at all for this long after a write. The storms were 12-07
+    # 00:15/00:30/00:45/01:00/01:15 alternating 128<->115: five round trips in an hour
+    # and a quarter, each one a fresh coast that the next tick decided to undo.
+    min_dwell_s: float = 3600.0
 
 
 @dataclass(frozen=True)
@@ -1274,6 +1312,15 @@ def echo_disagrees(
     if since_write_s < grace_s:
         return False
     return abs(float(observed_reading) - actuator.reading(last_step)) > 0.5
+
+
+def _sign(step) -> str:
+    """+3 / -3 / 0, for text that names an offset."""
+    try:
+        value = int(step)
+    except (TypeError, ValueError):
+        return "?"
+    return ("+" + str(value)) if value > 0 else str(value)
 
 
 def decide(
@@ -1334,6 +1381,44 @@ def decide(
     if health.last_step is not None and step == health.last_step:
         return Decision(write=False, step=step, reason="unchanged", advisories=tuple(advisories))
 
+    # One step away from the curve is not worth a write: measured over six days, the
+    # pump's duty cycle on offset -1 was the same as on offset 0. Coming back toward
+    # the curve is always allowed, because that is the correction, not a new bet.
+    if (
+        health.last_step is not None
+        and abs(int(step) - int(health.last_step)) == 1
+        and abs(int(step)) > abs(int(health.last_step))
+        and abs(int(step)) <= 1
+    ):
+        advisories.append(
+            "holding: one step off the curve (offset " + _sign(step) + ") is measured not to"
+            " change the compressor's duty cycle, so it is not worth a write"
+        )
+        return Decision(write=False, step=step, reason="one_step", advisories=tuple(advisories))
+
+    # Inside the dwell window, a write has to beat staying put by something. The plan
+    # carries its own answer: ``hold_cost`` is what the horizon costs with the knob left
+    # where it is, priced the same way as the plan itself.
+    #
+    # Releasing a setback is exempt: the plan has stopped wanting the coast, and holding
+    # the house cold because a timer says so is the failure mode that costs the owner
+    # more than any flapping does.
+    releasing = health.last_step is not None and abs(int(step)) < abs(int(health.last_step))
+    if (
+        health.last_step is not None
+        and plan.hold_cost is not None
+        and not releasing
+        and health.since_write_s < config.min_dwell_s
+    ):
+        gain = plan.hold_cost - plan.cost
+        if gain < config.min_move_gain_sek:
+            advisories.append(
+                "holding: the plan is worth " + str(round(gain, 2)) + " SEK over staying on "
+                + _sign(health.last_step) + ", under the " + str(config.min_move_gain_sek)
+                + " SEK a write has to buy inside " + str(int(config.min_dwell_s / 60.0)) + " min"
+            )
+            return Decision(write=False, step=step, reason="immaterial", advisories=tuple(advisories))
+
     return Decision(write=True, step=step, reason="write", advisories=tuple(advisories))
 
 
@@ -1355,6 +1440,7 @@ def fingerprint() -> str:
         "env" + str(plant.envelope_kw_per_k),
         "deep" + str(len(config.expensive_steps)) + "to" + str(config.expensive_steps[-1]),
         "mildq" + str(config.moderate_quantile),
+        "mild" + str(config.moderate_steps[-1] if config.moderate_steps else "none"),
         "const" + str(len(config.constant_steps)),
         # The sag changes what a coast can reach, so a context that lacks it is not the
         # same controller even with identical prices in front of it.
@@ -1404,3 +1490,140 @@ def write_age_s(now_s: float, remembered, persisted) -> float:
         return max(0.0, float(now_s) - float(persisted))
     except (TypeError, ValueError):
         return 1.0e9
+
+
+# --------------------------------------------------------------------------
+# arbitrage: did the plan actually buy cheap electricity
+# --------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Arbitrage:
+    """Compressor time, attributed to the price of the interval it was spent in.
+
+    Two accumulators, both in minutes: the compressor's own runtime and the clock.
+    The first prices what the pump did; the second is the plain average over the same
+    stretch, which is what the day would have cost at a flat duty cycle. The
+    difference between the two prices is the arbitrage, and it is the only number that
+    tells a controller that shifts heating into cheap hours from one that merely moves
+    a knob around: measured over six days of `act` to 2026-12-10, the knob was written
+    52 times and the arbitrage was 0.00 SEK/kWh -- 139 hours of runtime, priced at
+    2.72 against a plain mean of 2.72.
+
+    Kept in minutes rather than hours because the compressor cycles several times an
+    hour and the arithmetic has to survive being summed from transitions.
+
+    ``skipped_min`` is time that could not be priced at all. It is dropped from both
+    ratios rather than counted as free electricity, and it is kept so that a gap shows
+    up as a gap instead of as a suspiciously good day.
+    """
+
+    run_min: float = 0.0
+    run_price_min: float = 0.0
+    clock_min: float = 0.0
+    clock_price_min: float = 0.0
+    skipped_min: float = 0.0
+
+
+def attribute(acc: Arbitrage, *, price, minutes, running) -> Arbitrage:
+    """Add one stretch of elapsed time at one price; return a new accumulator.
+
+    ``running`` is whether the compressor was on for the stretch, which is what makes
+    the runtime-weighted price different from the clock's. A stretch with no usable
+    price is dropped from both sides and counted in ``skipped_min``: counting it as
+    zero would pull both means toward zero and manufacture an arbitrage out of a broken
+    price sensor, and counting it in the clock alone would pull one of them.
+    """
+    try:
+        elapsed = max(0.0, float(minutes))
+    except (TypeError, ValueError):
+        return acc
+    if elapsed <= 0.0:
+        return acc
+    try:
+        cost = float(price)
+    except (TypeError, ValueError):
+        return Arbitrage(
+            acc.run_min, acc.run_price_min, acc.clock_min, acc.clock_price_min,
+            acc.skipped_min + elapsed,
+        )
+    on = bool(running)
+    return Arbitrage(
+        run_min=acc.run_min + (elapsed if on else 0.0),
+        run_price_min=acc.run_price_min + (elapsed * cost if on else 0.0),
+        clock_min=acc.clock_min + elapsed,
+        clock_price_min=acc.clock_price_min + elapsed * cost,
+        skipped_min=acc.skipped_min,
+    )
+
+
+def summarise(acc: Arbitrage, *, electric_kw: float = 2.0, min_runtime_min: float = 30.0) -> dict:
+    """The day's arbitrage report.
+
+    ``arbitrage`` is in SEK/kWh and signed: positive means the compressor ran in hours
+    cheaper than the day's own average, which is the thing the plan is trying to do.
+    ``saving_sek`` multiplies it by the runtime and an assumed electrical draw, so it
+    is a rough figure -- the draw is not measured -- and it is labelled as one.
+
+    Below ``min_runtime_min`` of runtime the ratio is reported as None rather than as a
+    number: a quarter of an hour that happened to fall in a cheap interval is not
+    evidence of anything, and a dashboard that shows 4.00 SEK/kWh on the first tick of
+    a morning teaches the owner to ignore it.
+    """
+    run_h = acc.run_min / 60.0
+    clock_h = acc.clock_min / 60.0
+    report = {
+        "run_h": round(run_h, 2),
+        "clock_h": round(clock_h, 2),
+        "mean_price": None,
+        "runtime_price": None,
+        "arbitrage": None,
+        "saving_sek": None,
+        "skipped_h": round(acc.skipped_min / 60.0, 2),
+        "note": "",
+    }
+    if clock_h <= 0.0:
+        report["note"] = "no time recorded yet"
+        return report
+    report["mean_price"] = round(acc.clock_price_min / acc.clock_min, 3)
+    if acc.run_min < float(min_runtime_min):
+        report["note"] = (
+            "only " + str(int(round(acc.run_min))) + " min of compressor runtime so far; "
+            "the weighted price needs " + str(int(min_runtime_min)) + " min to mean anything"
+        )
+        return report
+    runtime_price = acc.run_price_min / acc.run_min
+    report["runtime_price"] = round(runtime_price, 3)
+    report["arbitrage"] = round(report["mean_price"] - runtime_price, 3)
+    report["saving_sek"] = round(
+        (report["mean_price"] - runtime_price) * run_h * float(electric_kw), 2
+    )
+    return report
+
+
+def pack_arbitrage(acc: Arbitrage) -> str:
+    """One line, for a persisted scalar: run|runsek|clock|clocksum|skipped."""
+    return "|".join(
+        [
+            str(round(acc.run_min, 3)),
+            str(round(acc.run_price_min, 3)),
+            str(round(acc.clock_min, 3)),
+            str(round(acc.clock_price_min, 3)),
+            str(round(acc.skipped_min, 3)),
+        ]
+    )
+
+
+def unpack_arbitrage(text) -> Arbitrage:
+    """Inverse of ``pack_arbitrage``; a fresh accumulator on anything unreadable."""
+    try:
+        parts = str(text).split("|")
+        if len(parts) != 5:
+            return Arbitrage()
+        values = [float(part) for part in parts]
+    except (TypeError, ValueError):
+        return Arbitrage()
+    return Arbitrage(
+        run_min=values[0], run_price_min=values[1], clock_min=values[2],
+        clock_price_min=values[3], skipped_min=values[4],
+    )

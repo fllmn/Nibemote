@@ -63,6 +63,29 @@ Measured on the live series, totals including the target charge and the move pen
 | one step colder all day | 46.12 | 20.65 | 21.05 |
 | **graded: −1 from 07:00, −3 from 16:00, −1 from 20:45** | **43.84** | 20.09 | 21.70 |
 
+## Amendment, 2026-12-10: the mild tier stops deflecting
+
+The mild tier above was calibrated on the model, which said one step holds the band
+while saving energy. Six days of `act` (2026-12-05 to 2026-12-10, 139 compressor hours)
+measured the pump instead:
+
+| offset | hours held | compressor duty cycle |
+| --- | --- | --- |
+| 0 | 69.7 | 52 % |
+| −1 | 47.7 | **52 %** |
+| −2 | 8.0 | 39 % |
+| −3 | 7.5 | 34 % |
+| −4 | 4.8 | 42 % |
+
+One step is not a coast the house can feel: it held 47.7 hours and moved the duty cycle
+by nothing at all. The other 117 of 138 hours were spent on 0 or −1, i.e. the standing
+tilt was most of what the controller ever did, and it was the part that did nothing.
+
+So `moderate_steps` is `(0,)`: the mild tier still exists as a *mask* — the band applies
+and the target is charged across the ramp, so a plan cannot leave the room cool there
+for free — but nothing is deflected into it. `expensive_steps` starts at −2 for the same
+reason. The graded candidate class and its shape are unchanged.
+
 ## Consequences
 
 - The plan now has a shape on the chart: 0 tonight, −1 through the day, −3 across the
@@ -74,11 +97,10 @@ Measured on the live series, totals including the target charge and the move pen
 - Depth is now an expression of price level, not a single knob. `expensive_steps` and
   `moderate_steps` are what to change when the house turns out to want more or less
   deflection, and the plan's headline number tells you what it is worth.
-- The mild tier is where a ratchet would hide if the target were ever removed: it costs
-  only 0.9 SEK more than a permanent setback and stays in the band, so on a day with no
-  real peak the search will pick it. That is the intended behaviour — a flat-price day
-  should still coast one step — but it means `min_room_normal` is the number to watch,
-  not the plan's total.
+- ~~The mild tier is where a ratchet would hide if the target were ever removed: it
+  costs only 0.9 SEK more than a permanent setback and stays in the band, so on a day
+  with no real peak the search will pick it.~~ Superseded by the amendment above: with
+  the tier at 0, a flat-price day holds the curve, and the ratchet concern goes with it.
 - Runtime is unchanged in order of magnitude: 25 candidates over 96 intervals, 5.4 ms
   in CPython and **3.5 s end to end through `pyscript.nibeopt_run`** on the machine.
 - The tail of the plan may sit below the target: the horizon ends at −1 with the room at

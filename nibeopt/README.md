@@ -112,9 +112,16 @@ prices (see `docs/adr/0008-graded-coast.md`):
 
 | tier | threshold | offsets | what it answers |
 | --- | --- | --- | --- |
-| deep | p80 of the smoothed series | −1 to −4 | the evening peak |
-| mild | p40 of the smoothed series | −1 | the morning ramp |
+| deep | p80 of the smoothed series | −2 to −4 | the evening peak |
+| mild | p40 of the smoothed series | 0 | the morning ramp: the band applies and the target is charged, but nothing is deflected |
 | preheat | 4 h and 8 h before a deep stretch, while it is cheap | 0, +2, +4 | buying the coast first |
+
+The mild tier used to deflect one step and no longer does. It was calibrated on the
+model, which had one step holding the band while saving energy; six days of `act` to
+2026-12-10 measured the pump instead, and the compressor's duty cycle on offset `−1`
+was **52%**, the same as `0`, where `−2` gave 39% and `−3` 34%. One step of deflection
+is a step the house cannot feel (`docs/adr/0008-graded-coast.md`), so the shallowest
+rung is `−2`.
 
 The preheat steps have to be this strong: at +2 the plant refills at about 0.1 K/h, so
 four hours of it is half a kelvin, while eight hours of +4 is the kelvin and a half a
@@ -124,12 +131,12 @@ for eight hours and then holds −4 across the whole peak, for 83.01 SEK against
 for the four-hour version.
 
 The graded candidate runs deep where the deep mask holds, mild where the mild mask
-holds, and holds the curve otherwise. On a live Wednesday that is `0` overnight, `−1`
-from 07:00, `−4` from 16:00, `−1` after 20:45, for 43.69 SEK against 53.04 for holding
-the curve and 48.31 for a permanent one-step setback — and the setback leaves the house
-colder (20.9) than the plan that costs less (20.4). Smoothing is what keeps the mask
-describing a trend: without it the mask follows every ±0.03 SEK wobble and the knob
-flaps all morning.
+holds, and holds the curve otherwise. On a live day (2026-12-10, prices 2.21–3.30 SEK
+and −0.4 °C outdoor) that is `0` right through the afternoon and night and `−4` from
+06:00 to 10:45, for 89.18 SEK against 93.68 for holding the curve: 4.49 SEK, and the
+room gives up 1.3 K while it coasts. Smoothing is what keeps the mask describing a
+trend: without it the mask follows every ±0.03 SEK wobble and the knob flaps all
+morning.
 
 **Coasting is bounded by a budget, measured below the machine's own hold.** Measured
 on 2026-12-04: the knob sat on −4 from 14:00 to 18:45 and the room gave 0.7 K and then
@@ -141,7 +148,7 @@ whatever that hour costs (`docs/adr/0013-the-sag-and-the-hold.md`).
 Anchoring that floor on the *hold* rather than on where a plan happens to start is
 what makes the trade two-sided: a kelvin of preheat is a kelvin more coast, so the
 plan will heat hard in a cheap hour to empty a dear one. Depth becomes a *rate*
-control — −4 covers a two-hour peak, −1 a long ramp — and the budget decides which
+control — −4 covers a two-hour peak, −2 a long ramp — and the budget decides which
 hours a coast can reach.
 
 Two details make that comparison honest, and both are in `docs/adr/0009-mass-and-depth.md`:
@@ -157,6 +164,30 @@ Two details make that comparison honest, and both are in `docs/adr/0009-mass-and
   point of its simulated room trace. With a 43 h time constant the room is still
   recovering when the horizon ends, and the trace test made every deep coast look like
   living below the band.
+
+**A write has to be worth making.** Six days of `act` to 2026-12-10 were 52 writes,
+24 of them within ninety minutes of the previous one, five of those inside a single
+hour and a quarter alternating between two offsets; the knob spent 117 of 138 hours on
+`0` or `−1` and the compressor's duty cycle was the same on both. So the policy now
+asks the plan what the move is worth: `hold_cost` is the horizon priced with the knob
+left where it is, by the same machinery as every candidate, and inside a one-hour dwell
+after a write a change has to beat it by a krona. Two exemptions, both deliberate: a
+return toward the curve is always allowed, because leaving the house cold on a timer is
+worse than any flapping, and a single step away from it is never written at all
+(`docs/adr/0015-writing-less.md`).
+
+## What it measures
+
+The knob is an output; whether the pump then ran in the cheap hours is the question, so
+the app weighs it. Every compressor transition banks the stretch that just ended at the
+tariff it began under, into two accumulators — the pump's own minutes and the clock's —
+and `pyscript.nibeopt_arbitrage` is the plain mean of the day minus the mean the pump
+actually paid. Transitions rather than sampling, because the tick runs every quarter
+hour and the compressor cycles several times inside one. It is reported as `unknown`
+below half an hour of runtime: a quarter of an hour that happened to fall in a cheap
+interval would print 4 SEK/kWh and teach the owner to ignore the number. The six days
+that motivated all of the above measured **0.00 SEK/kWh** — 139 hours of runtime at
+2.72 against a plain mean of 2.72.
 
 ## Seeing the plan
 
@@ -192,7 +223,9 @@ Reads: `sensor.nordpool_kwh_se3_sek_3_095_025` (`raw_today`/`raw_tomorrow`),
 `weather.ekvagen` via `weather.get_forecasts`, `sensor.vardagsrum_temperature`,
 `sensor.nibe_vvm300_f2025_outdoor_temperature`, `binary_sensor.nibe_vvm300_display_polled`,
 `switch.nibe_vvm300_enable_display_emulation`, `sensor.nibe_vvm300_display_row_4`,
-`sensor.nibe_vvm300_display_row_2`, `number.nibe_vvm300_display_knob`.
+`sensor.nibe_vvm300_display_row_2`, `number.nibe_vvm300_display_knob`,
+`binary_sensor.nibe_vvm300_compressor_running` (the only measurement of what the plan
+did, counted on its transitions) and `input_number.nibeopt_dhw_charge_start`.
 
 Writes: `script.vvm300_set_heat_curve_displace` with `curve_step`, and its own
 published entities. It never touches DHW, the curve slope, flow limits or the knob number directly.
@@ -210,6 +243,8 @@ Publishes (as `pyscript.*` entities, so no template helpers are needed):
 | `pyscript.nibeopt_stale` | `on` when this context is running code older than the files on disk, and refused to act |
 | `pyscript.nibeopt_tank_c` | hot water temperature off the panel (menu `1.0`), or `unknown` with the menu it saw instead — that is the only place the tank exists |
 | `pyscript.nibeopt_dhw_eta` | `charging` while the pump fills the tank, a clock time when the decay reaches the charge point inside six hours, `unknown` otherwise |
+| `pyscript.nibeopt_arbitrage` | the day's achieved arbitrage in SEK/kWh: the price the compressor actually ran at, subtracted from the plain mean of the day. Positive means the plan is buying cheap hours, and `0` means the knob is moving without the pump following. Attributes carry both prices, the runtime and clock hours behind them, the SEK estimate, and any coverage it had to skip |
+| `pyscript.nibeopt_runtime_h` | compressor hours so far today, which is what the arbitrage is weighted over |
 
 The charge point the forecast measures against is `input_number.nibeopt_dhw_charge_start`
 (30–55 °C, default 40 from the measured start at 39.9), so it can be moved from the
@@ -222,8 +257,8 @@ Services are called through `service.call(domain, service, ...)`, never as
 at compile time, but a bare name lookup for `script` fails at runtime with
 `name 'script' is not defined`, which is how the first `act` write was lost.
 
-Hold reasons: `mode_off`, `mode_shadow`, `mode_advise`, `unchanged`,
-`stale_room`, `prices_incomplete`, `emulation_off`, `display_not_polled`,
+Hold reasons: `mode_off`, `mode_shadow`, `mode_advise`, `unchanged`, `one_step`,
+`immaterial`, `stale_room`, `prices_incomplete`, `emulation_off`, `display_not_polled`,
 `setting_screen`, `manual_override`, `no_room_data`, `no_prices`,
 `write_rejected`. Holding is normal; only `manual_override` also demotes the mode
 to `shadow`, and that needs the knob echo to disagree on **two consecutive ticks**, past
@@ -266,7 +301,7 @@ wrote: `pyscript.nibeopt_plan` carries `core_fingerprint`, built from the module
 defaults and a revision:
 
 ```
-rev2026-12-03b/cap10.0/env0.23/deep4to-4/mildq40.0/const10/smooth12/horizon24.0
+rev2026-12-10a/cap10.0/env0.23/deep3to-4/mildq40.0/mild0/const10/sag7.0/smooth12/horizon24.0
 ```
 
 A fingerprint that does not match, or a `notes` count of candidates the current code
@@ -274,7 +309,7 @@ cannot generate, means a previous context is still answering (see
 `docs/adr/0010-stale-context.md`). `pyscript.reload` is not equivalent: it only reloads
 files whose mtime changed, and it leaves the previous load's triggers running.
 
-`make test` runs the 82 core tests. `make deploy-notes` prints the table above.
+`make test` runs the 97 core tests. `make deploy-notes` prints the table above.
 
 ## Commissioning
 
@@ -421,7 +456,7 @@ nibeopt/
 │   ├── nibeopt.py       the app: reads entities, plans, decides, writes
 │   └── vvm300-calibrate.py  one-off measurement, never imported by the app
 ├── ha/                  the script replacement and the mode helper
-├── tests/               82 tests: quantiser, plant, planner, policy, subset guard
-├── docs/adr/            twelve decisions worth not re-litigating
+├── tests/               97 tests: quantiser, plant, planner, policy, panel, arbitrage
+├── docs/adr/            fifteen decisions worth not re-litigating
 └── GLOSSARY.md          the vocabulary: curve offset, step, reading, base, hold
 ```

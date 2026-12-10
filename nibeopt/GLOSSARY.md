@@ -106,8 +106,9 @@ _Avoid_: minimum, limit
 
 **Price tier**:
 Two thresholds off a 3 h moving average of the prices. The *deep* tier is the
-80th percentile and allows -1 to -3 steps; the *mild* tier is the 40th percentile
-and allows -1. Together they make the coast graded: shallow through a ramp, deep
+80th percentile and allows -2 to -4 steps; the *mild* tier is the 40th percentile
+and allows no deflection at all, only the comfort and target rules that apply
+across a ramp. Together they make the coast graded: held across a ramp, deep
 through a peak.
 _Avoid_: bucket, band, category
 
@@ -118,8 +119,31 @@ _Avoid_: overshoot, boost
 
 **Hold**:
 A decision not to write this interval, always with a reason. Holding is normal
-and expected; it is not an error state.
+and expected; it is not an error state. Two of the reasons are about whether the
+move is worth making at all: `one_step` (the deflection would be one the house
+cannot feel) and `immaterial` (the plan does not beat staying put by a krona).
 _Avoid_: skip, no-op, pause
+
+**Hold cost**:
+What the horizon costs with the knob left where it is, priced by the same
+machinery as every candidate plan. ``hold_cost - cost`` is the plan's own claim
+about what the write is worth, in SEK, and it is what the dwell gate compares
+against.
+_Avoid_: baseline, reference cost
+
+**Dwell**:
+The hour after a write in which a further write has to clear the hold cost by a
+krona. It exists because the measured six days had 24 of 52 writes within ninety
+minutes of the previous one and five in one 75-minute stretch alternating between
+two offsets. Releasing a setback is exempt.
+_Avoid_: cooldown, throttle, debounce
+
+**Arbitrage**:
+The achieved price advantage, in SEK/kWh: the day's plain mean price minus the
+mean price the compressor actually ran at, weighted by its runtime. The one
+number that distinguishes a controller buying cheap hours from one moving a knob
+around; the six days to 2026-12-10 measured 0.00.
+_Avoid_: saving, gain, profit
 
 **Shadow**:
 A mode in which the plan is computed and published but nothing is written. The

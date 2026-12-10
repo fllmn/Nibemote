@@ -179,3 +179,65 @@ def test_the_grace_window_still_shields_our_own_write():
     assert core.echo_disagrees(actuator, 0, float(actuator.reading(1)), grace + 1.0, grace) is True
     assert core.echo_disagrees(actuator, 0, float(actuator.reading(0)), grace + 1.0, grace) is False
     assert core.echo_disagrees(actuator, None, 144.0, grace + 1.0, grace) is False
+
+
+def test_a_single_step_off_the_curve_is_not_written():
+    """Measured over six days of `act` to 2026-12-10: the compressor ran at the same
+    52% duty cycle on offset -1 as on offset 0, so one step of deflection bought
+    nothing and every write spent on it was a write for nothing."""
+    for target in (-1, 1):
+        decision = core.decide(
+            plan=plan_stub(first_step=target),
+            health=core.Health(mode=core.MODE_ACT, last_step=0),
+        )
+        assert decision.write is False
+        assert decision.reason == "one_step"
+        assert decision.step == target
+
+
+def test_a_return_toward_the_curve_is_never_blocked():
+    """Releasing a setback is the safe direction: the plan has stopped wanting it, and
+    a dwell timer must not leave the house cold because a write was made recently."""
+    decision = core.decide(
+        plan=plan_stub(first_step=0, hold_cost=1.2),
+        health=core.Health(mode=core.MODE_ACT, last_step=-2, since_write_s=60.0),
+    )
+    assert decision.write is True
+
+
+def test_a_new_coast_inside_the_dwell_needs_a_material_gain():
+    """Twelve of the fifty-two writes in the six-day window came within a quarter hour
+    of the previous one. Inside the dwell the plan has to beat staying put."""
+    thin = core.decide(
+        plan=plan_stub(first_step=-4, hold_cost=1.2),
+        health=core.Health(mode=core.MODE_ACT, last_step=0, since_write_s=600.0),
+    )
+    assert thin.write is False
+    assert thin.reason == "immaterial"
+    assert "0.2 SEK" in thin.advisories[0]
+
+    worth_it = core.decide(
+        plan=plan_stub(first_step=-4, hold_cost=4.5),
+        health=core.Health(mode=core.MODE_ACT, last_step=0, since_write_s=600.0),
+    )
+    assert worth_it.write is True
+
+
+def test_outside_the_dwell_a_thin_gain_is_still_written():
+    """The gate is about flapping, not about being timid: once the dwell has passed a
+    change is allowed to be barely worth it."""
+    decision = core.decide(
+        plan=plan_stub(first_step=-4, hold_cost=1.2),
+        health=core.Health(mode=core.MODE_ACT, last_step=0, since_write_s=7200.0),
+    )
+    assert decision.write is True
+
+
+def test_an_unpriced_plan_is_not_gated_on_gain():
+    """A Plan built without ``hold_cost`` (a caller that only wants the policy for its
+    mode checks) must not have every write suppressed."""
+    decision = core.decide(
+        plan=plan_stub(first_step=-4),
+        health=core.Health(mode=core.MODE_ACT, last_step=0, since_write_s=600.0),
+    )
+    assert decision.write is True
