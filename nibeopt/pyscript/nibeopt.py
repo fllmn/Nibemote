@@ -106,17 +106,40 @@ CONFIG = {
     # How much stored heat a coast may spend before the VVM300's own controller stops
     # it and holds the room (ADR-0013). Measured 2026-12-04: 0.7 K of glide over two
     # and a half hours, which is this many kWh at the capacity above.
-    "coast_sag_kwh": 7.0,
+    # The coast budget, in kelvin below the hold (ADR-0017). The old 7 kWh "sag" was one
+    # 2026-12-04 measurement doing two jobs, and anchored on the curve it claimed a
+    # deeper offset heats the house more. 2.0 K is what the probe service exists to move.
+    "coast_max_drop_k": 2.0,
+    # The slow estimator that corrects the model's own error, in steps per kelvin-hour
+    # and clamped to a few steps. It is the "measured" half of the baseline: the model
+    # gives the feedforward, this integrates what the plan predicted against what the
+    # room did.
+    "hold_bias_gain": 0.04,
+    "hold_bias_limit": 3.0,
+    "hold_bias_deadband_c": 0.15,
     "envelope_kw_per_k": 0.23,
     "radiator_kw_per_k": 0.109,
     "radiator_exponent": 1.3,
     "cop_carnot_fraction": 0.42,
     "curve_points": core.Curve().points,
-    "band_low": 20.5,
-    "band_high": 22.5,
-    "floor": 19.5,
-    "preheat_allowance": 1.0,
+    # The three numbers the owner has an opinion about, as helpers, so they can be
+    # moved from the heating page without a code edit: the temperature to hold, the
+    # coldest the house may get while the pump coasts, and the warmest it may get
+    # before the preheat allowance is added on top. The band's lower edge, which
+    # governs normal operation, is derived between the floor and the target
+    # (core.comfort_from_limits), so these defaults are exactly the geometry that
+    # used to be hard-coded here: 19.5 / 21.5 / 22.5 gives a 20.5 band bottom.
+    #
+    # They exist because the room sensor was moved to an outside wall and further
+    # from the fireplace, which reads a kelvin or so cold: every comfort decision is
+    # made in the sensor's units, so the numbers have to be settable in those units.
+    "target_entity": "input_number.nibeopt_target_c",
+    "temp_min_entity": "input_number.nibeopt_temp_min",
+    "temp_max_entity": "input_number.nibeopt_temp_max",
     "target_c": 21.5,
+    "temp_min_c": 19.5,
+    "temp_max_c": 22.5,
+    "preheat_allowance": 1.0,
     "weight_target": 1.0,
     "max_move_steps": 2,
     "move_penalty": 0.25,
@@ -128,6 +151,9 @@ state.persist("pyscript.nibeopt_last_step", default_value="none")
 state.persist("pyscript.nibeopt_written_at", default_value="none")
 state.persist("pyscript.nibeopt_calibration", default_value="none")
 state.persist("pyscript.nibeopt_last_notice", default_value="none")
+# The slow correction to the hold: an integral of the model's own error, in steps.
+# Persisted so a reload does not throw away a week of accumulated correction.
+state.persist("pyscript.nibeopt_hold_bias", default_value="0")
 state.persist("pyscript.nibeopt_arb_day", default_value="none")
 state.persist("pyscript.nibeopt_arb_acc", default_value="none")
 
@@ -168,6 +194,15 @@ _arb_clock = {"at": None, "price": None, "running": False}
 # Tank samples in memory, newest last: (epoch seconds, degrees). Only while the panel
 # is actually on the hot water menu, which is roughly half the time, so the window is
 # generous -- the tank cools slowly enough that a gap does not spoil a slope fit.
+# The room the last plan said we would be at in fifteen minutes, and when it said it.
+# The estimator compares it with what the sensor reports, so a coast, a preheat or a
+# price peak is never mistaken for model error.
+_predict = {"at": None, "room": None}
+# A deliberate held offset, from pyscript.nibeopt_probe, and when it expires.
+_probe = {"until": None, "step": None}
+# The offset currently held and the room it started at, so any held offset -- planned,
+# probed or turned by hand -- leaves the measurement behind that ADR-0017 asks for.
+_stretch = {"offset": None, "at": None, "room": None}
 _tank_samples = {"points": []}
 _TANK_WINDOW_S = 4 * 3600.0
 _TANK_MAX_POINTS = 400
@@ -512,31 +547,148 @@ def _last_step():
 # --------------------------------------------------------------------------
 
 
+def _limits():
+    """The owner's three temperatures: to hold, coldest allowed, warmest allowed.
+
+    Read from the helpers every tick, so moving a slider applies to the next quarter
+    hour without a reload. A missing or unreadable helper falls back to the configured
+    default, and core.comfort_from_limits() is what holds the three in an order the
+    planner can use -- a slider pair that crosses cannot take the tick down.
+    """
+    target = _float(CONFIG["target_entity"], CONFIG["target_c"])
+    lowest = _float(CONFIG["temp_min_entity"], CONFIG["temp_min_c"])
+    highest = _float(CONFIG["temp_max_entity"], CONFIG["temp_max_c"])
+    if target is None:
+        target = CONFIG["target_c"]
+    if lowest is None:
+        lowest = CONFIG["temp_min_c"]
+    if highest is None:
+        highest = CONFIG["temp_max_c"]
+    return target, lowest, highest
+
+
+def _comfort():
+    """The comfort geometry as a core object, from the helpers."""
+    target, lowest, highest = _limits()
+    return core.comfort_from_limits(
+        target,
+        lowest,
+        highest,
+        base=core.Comfort(
+            preheat_allowance=CONFIG["preheat_allowance"],
+            weight_target=CONFIG["weight_target"],
+        ),
+    )
+
+
+def _hold_bias():
+    """The slow correction to the hold, in steps, as the last tick left it."""
+    value = _float("pyscript.nibeopt_hold_bias", 0.0)
+    return 0.0 if value is None else value
+
+
+def _learn(now, room):
+    """Feed the plan's own prediction error into the hold bias, slowly.
+
+    This is the measured half of the baseline: the model says where the knob has to sit
+    for the target, and this integrates what it got wrong. Comparing the room the last
+    plan predicted with the room the sensor reports means a coast, a preheat or a peak
+    is never read as estimator error; requiring a fresh prediction (five minutes to half
+    an hour old) keeps weather, occupancy and a sleeping sensor out of it. It only learns
+    in `act`, because in the other modes the knob was not doing what the plan wanted.
+    """
+    bias = _hold_bias()
+    at = _predict["at"]
+    predicted = _predict["room"]
+    if at is None or predicted is None or room is None:
+        return bias
+    if _mode() != core.MODE_ACT:
+        return bias
+    age = (now - at).total_seconds()
+    if age < 300.0 or age > 1800.0:
+        return bias
+    bias = core.hold_bias_update(
+        bias,
+        room - predicted,
+        age / 3600.0,
+        gain_steps_per_k_h=CONFIG["hold_bias_gain"],
+        deadband_c=CONFIG["hold_bias_deadband_c"],
+        limit_steps=CONFIG["hold_bias_limit"],
+    )
+    state.set("pyscript.nibeopt_hold_bias", str(round(bias, 3)))
+    return bias
+
+
+def _stretch_update(now, offset, room, outdoor_c):
+    """Record how the house actually answers a held offset.
+
+    The descent budget is a claim about what the machine lets a coast spend, and the
+    only way to settle it is to watch one. Every held offset is recorded -- probed,
+    planned or turned by hand -- so the evidence accumulates without a separate
+    experiment. ``budget_k`` is the claim; ``drop_k`` is what happened.
+    """
+    if offset is None:
+        return
+    if _stretch["offset"] != offset:
+        _stretch["offset"] = offset
+        _stretch["at"] = now
+        _stretch["room"] = room
+    at = _stretch["at"]
+    start = _stretch["room"]
+    hours = 0.0
+    if at is not None:
+        hours = (now - at).total_seconds() / 3600.0
+    drop = 0.0
+    if start is not None and room is not None:
+        drop = start - room
+    state.set(
+        "pyscript.nibeopt_stretch",
+        str(round(hours, 2)),
+        {
+            "friendly_name": "nibeopt held stretch",
+            "unit_of_measurement": "h",
+            "icon": "mdi:timer-sand",
+            "offset": offset,
+            "room_start": None if start is None else round(start, 2),
+            "room_now": None if room is None else round(room, 2),
+            "drop_k": round(drop, 2),
+            "budget_k": CONFIG["coast_max_drop_k"],
+            "outdoor_c": None if outdoor_c is None else round(outdoor_c, 1),
+        },
+    )
+
+
+def _probe_step(now):
+    """The offset a running probe has asked for, or None when none is running."""
+    until = _probe["until"]
+    if until is None:
+        return None
+    if now.timestamp() > until:
+        log.warning("nibeopt: probe finished, handing the knob back to the plan")
+        _probe["until"] = None
+        _probe["step"] = None
+        return None
+    return _probe["step"]
+
+
 def _model():
     """The plant, curve and comfort settings as core objects (cheap to build)."""
     return dict(
         curve=core.Curve(points=CONFIG["curve_points"]),
         plant=core.Plant(
             room_capacity_kwh_per_k=CONFIG["room_capacity_kwh_per_k"],
-            coast_sag_kwh=CONFIG["coast_sag_kwh"],
             envelope_kw_per_k=CONFIG["envelope_kw_per_k"],
             radiator_kw_per_k=CONFIG["radiator_kw_per_k"],
             radiator_exponent=CONFIG["radiator_exponent"],
             cop_carnot_fraction=CONFIG["cop_carnot_fraction"],
         ),
-        comfort=core.Comfort(
-            band_low=CONFIG["band_low"],
-            band_high=CONFIG["band_high"],
-            floor=CONFIG["floor"],
-            preheat_allowance=CONFIG["preheat_allowance"],
-            target_c=CONFIG["target_c"],
-            weight_target=CONFIG["weight_target"],
-        ),
+        comfort=_comfort(),
         config=core.PlanConfig(
             interval_h=CONFIG["interval_h"],
             horizon_h=CONFIG["horizon_h"],
             max_move_steps=CONFIG["max_move_steps"],
             move_penalty=CONFIG["move_penalty"],
+            coast_max_drop_k=CONFIG["coast_max_drop_k"],
         ),
     )
 
@@ -566,6 +718,9 @@ def _plan_series(now, prices, outdoor, plan):
 def _publish(plan, decision, coverage_h, outdoor_ok, commanded, origin, series):
     """Publish the decision. ``commanded`` is the offset we last wrote, which is
     the durable record: the plan is a wish, the commanded offset is history."""
+    # What the plan was actually priced with, after the helpers were ordered and
+    # clamped: the sliders are the owner's wish, these four are the geometry that ran.
+    comfort = _comfort()
     try:
         if commanded is not None:
             state.set(
@@ -593,6 +748,14 @@ def _publish(plan, decision, coverage_h, outdoor_ok, commanded, origin, series):
                 ),
                 "feasible": plan.feasible,
                 "min_room": plan.min_room,
+                "hold_step": plan.hold_step,
+                "hold_equilibrium": plan.hold_equilibrium,
+                "coast_depth": plan.coast_depth,
+                "hold_bias": round(_hold_bias(), 3),
+                "target_c": round(comfort.target_c, 2),
+                "band_low": round(comfort.band_low, 2),
+                "band_high": round(comfort.band_high, 2),
+                "floor": round(comfort.floor, 2),
                 "price_coverage_h": round(coverage_h, 2),
                 "weather_forecast": outdoor_ok,
                 "notes": "; ".join(plan.notes),
@@ -893,10 +1056,91 @@ def nibeopt_on_price(value=None, old_value=None, **kwargs):
     nibeopt_tick("price")
 
 
+@state_trigger(CONFIG["mode_entity"])
+def nibeopt_on_mode(value=None, old_value=None, **kwargs):
+    """A mode change applies at once, not at the next quarter hour.
+
+    Deliberately not throttled. `off` and `shadow` exist to stop writes, and making the
+    owner wait up to fifteen minutes for the tick that reads the switch is the wrong
+    trade against one extra planner run; flipping a dropdown is not a drag, so nothing
+    here needs the throttle the price and temperature triggers carry.
+    """
+    nibeopt_tick("mode")
+
+
+@state_trigger(
+    CONFIG["target_entity"] + " or " + CONFIG["temp_min_entity"] + " or "
+    + CONFIG["temp_max_entity"]
+)
+def nibeopt_on_temperatures(value=None, old_value=None, **kwargs):
+    """A slider applies at the next tick, or now if one is not already running.
+
+    Dragging a slider emits a state change per step and the planner runs inline on the
+    event loop, so this reuses the price trigger's throttle: at most one replan per two
+    minutes, and the quarter-hour cron still means the plan is never older than that
+    whatever the throttle skips.
+    """
+    now = datetime.now(timezone.utc)
+    last = _tick_clock["at"]
+    if last is not None and (now - last).total_seconds() < CONFIG["price_trigger_throttle_s"]:
+        return
+    nibeopt_tick("temperatures")
+
+
 @service
 def nibeopt_run():
     """Manual trigger: Developer Tools -> Actions -> pyscript.nibeopt_run."""
     return nibeopt_tick("manual")
+
+
+@service
+def nibeopt_probe(depth=4, hours=3.0):
+    """Hold ``depth`` steps below the hold for a few hours, to measure a coast.
+
+    The one question ADR-0013 answered with a single four-hour stretch, and that
+    ADR-0017 turned back into a parameter: how far does the room actually fall, and
+    does the machine stop it? This writes through the same guarded script the plan
+    uses, refuses unless the controller is in `act` with a fresh room reading, holds
+    for at most six hours, and expires on its own. The stretch it produces is recorded
+    on `pyscript.nibeopt_stretch`.
+    """
+    now = datetime.now(timezone.utc)
+    mode = _mode()
+    if mode != core.MODE_ACT:
+        return {"ok": False, "reason": "mode_" + mode}
+    try:
+        hours = float(hours)
+    except (TypeError, ValueError):
+        hours = 3.0
+    if hours < 0.25:
+        hours = 0.25
+    if hours > 6.0:
+        hours = 6.0
+    try:
+        depth = int(depth)
+    except (TypeError, ValueError):
+        depth = 4
+    if depth < 1:
+        depth = 1
+    if depth > 7:
+        depth = 7
+    actuator = _actuator()
+    model = _model()
+    outdoor = _float(CONFIG["outdoor_entity"])
+    if outdoor is None:
+        outdoor = 5.0
+    target = _comfort().target_c
+    hold = core.hold_step_estimate(
+        target, outdoor, _hold_bias(), actuator, model["curve"], model["plant"]
+    )
+    step = actuator.clamp(hold - depth)
+    _probe["step"] = step
+    _probe["until"] = now.timestamp() + hours * 3600.0
+    log.warning(
+        "nibeopt: probe holding offset %+d for %.2f h (hold %+d, target %.1f C)",
+        step, hours, hold, target,
+    )
+    return {"ok": True, "step": step, "hold": hold, "depth": depth, "hours": hours}
 
 
 def _superseded():
@@ -988,6 +1232,9 @@ def nibeopt_tick(trigger=""):
     # function, so the wrapped planner is refused. The price is about 3 s of the
     # event loop once per quarter hour, measured; every call inside the interval
     # loop has to be cheap by construction, see docs/adr/0004.
+    # The measured half of the baseline, learned before the plan is made: the plan is
+    # what the bias corrects, so the bias it is correcting has to be this tick's.
+    bias = _learn(now, room)
     origin = core.origin_step(actuator, last_step, _state(CONFIG["knob_entity"]))
     plan = core.make_plan(
         room_c=room,
@@ -995,6 +1242,7 @@ def nibeopt_tick(trigger=""):
         outdoor=outdoor,
         current_step=origin,
         actuator=actuator,
+        hold_bias_steps=bias,
         **_model(),
     )
 
@@ -1042,9 +1290,28 @@ def nibeopt_tick(trigger=""):
         ),
     )
 
+    # What this plan says the room will be in fifteen minutes: the estimator's next
+    # comparison, and the only honest way to tell model error from a coast.
+    _predict["at"] = now
+    _predict["room"] = plan.room[1] if len(plan.room) > 1 else None
+
     advisories = list(decision.advisories)
     if not outdoor_ok:
         advisories.append("no weather forecast: using the current outdoor temperature")
+
+    # A running probe outranks the plan: it exists to hold one offset long enough to
+    # measure what the house does with it.
+    probe_step = _probe_step(now)
+    if probe_step is not None:
+        advisories.append(
+            "probe: holding offset " + _signed(probe_step) + " for the measurement"
+        )
+        decision = core.Decision(
+            write=probe_step != last_step,
+            step=probe_step,
+            reason="probe",
+            advisories=tuple(advisories),
+        )
 
     wrote = None
     if decision.write:
@@ -1082,6 +1349,7 @@ def nibeopt_tick(trigger=""):
             )
 
     commanded = wrote if wrote is not None else last_step
+    _stretch_update(now, commanded, room, _float(CONFIG["outdoor_entity"]))
     _publish(
         plan, decision, coverage_h, outdoor_ok, commanded, origin,
         _plan_series(now, prices, outdoor, plan),

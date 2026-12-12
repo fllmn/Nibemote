@@ -72,10 +72,10 @@ def test_plan_beats_riding_the_curve():
     plan = core.make_plan(
         room_c=21.0, prices=prices, outdoor=outdoor, current_step=0, plant=plant, curve=curve, actuator=actuator
     )
-    only_curve = core.PlanConfig(constant_steps=(0,), expensive_steps=(), moderate_steps=(), cheap_steps=())
+    only_hold = core.PlanConfig(ladder_steps=(0,), coast_depths=(), preheat_steps=())
     baseline = core.make_plan(
         room_c=21.0, prices=prices, outdoor=outdoor, current_step=0,
-        plant=plant, curve=curve, actuator=actuator, config=only_curve,
+        plant=plant, curve=curve, actuator=actuator, config=only_hold,
     )
     assert plan.cost <= baseline.cost + 1e-6 or plan.min_room_normal > baseline.min_room_normal
 
@@ -212,30 +212,36 @@ def test_short_cheap_gaps_inside_an_expensive_block_do_not_flap_the_knob():
     assert len(moves) <= 4, "held across a 30 minute cheap gap instead of toggling: " + str(moves)
 
 
-def test_a_coast_is_a_budget_in_kwh_so_a_bigger_mass_loses_fewer_kelvin():
-    """ADR-0009 held that a bigger mass buys a *deeper* coast, and it did: the room
-    never arrived at the offset's equilibrium inside the horizon, so the search spent
-    whatever the offsets offered.
+def test_the_descent_budget_is_kelvin_so_no_mass_can_spend_more_than_it():
+    """ADR-0013 spent a coast out of a 7 kWh sag, so the same budget in a bigger house
+    was fewer kelvin: 1.28 K at 6 kWh/K, 0.84 at 10, 0.63 at 14. Measured here on the
+    same 4.5 SEK evening peak.
 
-    With the sag (ADR-0013) a coast is bounded by a budget in kWh, so the same budget
-    in a bigger house is fewer kelvin. Measured here on a 4.5 SEK evening peak: 1.28 K
-    at 6 kWh/K, 0.84 at 10, 0.63 at 14, over the same nineteen intervals. The kelvin
-    are what the mass changes, not the hours, which is why depth has to be chosen by
-    the price and the comfort band rather than by the house.
+    ADR-0017 spends it in kelvin below the hold instead. Nothing can go deeper than the
+    budget now -- the mass only decides how fast the budget is used up -- which is what
+    lets a depth be chosen by the price and the comfort band rather than by the house.
     """
     prices = [1.9] * 96
     for interval in range(44, 64):
         prices[interval] = 4.5
     outdoor = [4.0] * 96
+    comfort = core.Comfort(floor=19.5)
+    config = core.PlanConfig()
     drops = []
     for capacity in (6.0, 10.0, 14.0):
         plan = core.make_plan(room_c=21.7, prices=prices, outdoor=outdoor, current_step=0,
-                              comfort=core.Comfort(floor=19.5),
+                              comfort=comfort, config=config,
                               plant=core.Plant(room_capacity_kwh_per_k=capacity))
-        assert min(plan.offsets) <= -2, f"capacity {capacity} did not coast at 4.5 SEK"
-        drops.append(round(21.7 - plan.min_room, 3))
-    assert drops == sorted(drops, reverse=True), "a bigger mass lost more kelvin: " + str(drops)
-    assert drops[0] - drops[-1] > 0.5, "the budget is not being shared by the capacity: " + str(drops)
+        assert plan.feasible, "capacity " + str(capacity) + " found no feasible plan"
+        assert min(plan.offsets) < 0, "capacity " + str(capacity) + " did not coast at 4.5 SEK"
+        drop = plan.hold_equilibrium - plan.min_room
+        assert drop <= config.coast_max_drop_k + 0.05, (
+            "capacity " + str(capacity) + " spent more than the budget: " + str(round(drop, 2))
+        )
+        drops.append(round(drop, 3))
+    assert drops == sorted(drops, reverse=True), (
+        "a bigger mass should spend the budget no faster: " + str(drops)
+    )
 
 
 def test_a_permanent_setback_cannot_win_through_a_big_thermal_mass():
@@ -258,11 +264,12 @@ def test_the_band_is_judged_on_where_the_plan_lives_not_on_the_transient():
     recovering when the horizon ends. Judging the band on that trace made every deep
     coast look like living below the band, so a flat one-step setback won instead."""
     prices = [1.9] * 24 + [2.45] * 24 + [4.5] * 24 + [1.9] * 24
-    # The sag is widened on purpose: at the measured 7 kWh the coast stops at -2 and
-    # never leaves the band, and this guard exists for the plans that do.
+    # The descent budget is widened on purpose: at the default 2 K the coast leaves the
+    # band and comes back, and this guard exists for the plans that leave it further.
     plan = core.make_plan(room_c=21.2, prices=prices, outdoor=[4.0] * 96, current_step=0,
                           comfort=core.Comfort(floor=19.5),
-                          plant=core.Plant(room_capacity_kwh_per_k=10.0, coast_sag_kwh=40.0))
+                          plant=core.Plant(room_capacity_kwh_per_k=10.0),
+                          config=core.PlanConfig(coast_max_drop_k=6.0))
     comfort = core.Comfort(floor=19.5)
     assert plan.feasible
     assert 0 in set(plan.offsets), "the plan must return to the curve, not sit below it"
@@ -280,9 +287,11 @@ def test_the_fingerprint_describes_the_planners_real_defaults():
     config = core.PlanConfig()
     plant = core.Plant()
     assert "cap" + str(plant.room_capacity_kwh_per_k) in text
-    assert "deep" + str(len(config.expensive_steps)) in text
+    assert "drop" + str(config.coast_max_drop_k) in text
+    assert "depth" + str(len(config.coast_depths)) in text
+    assert "pre" + str(len(config.preheat_steps)) in text
     assert "mildq" + str(config.moderate_quantile) in text
-    assert "const" + str(len(config.constant_steps)) in text
+    assert "ladder" + str(len(config.ladder_steps)) in text
 
 
 def test_a_context_older_than_its_files_is_stale():
@@ -404,26 +413,38 @@ def _replay_day_1418():
 def test_a_coast_stalls_instead_of_reaching_the_offsets_equilibrium():
     """On 2026-12-04 the plan predicted the room at 21.16 C by 20:45 and the house
     stopped at 21.83 C. Without the stall the model spends a glide the machine will not
-    give it, and then prices the coast as free right through a peak it is paying for."""
+    give it, and then prices the coast as free right through a peak it is paying for.
+
+    The fixture is fifteen hours rather than the original six, because the budget is
+    spent at about a quarter of a kelvin an hour: in six hours the room is still on its
+    way down, which measures the glide and not the floor.
+    """
     plant, curve, actuator = core.Plant(), core.Curve(), core.Actuator()
     comfort, config = core.Comfort(), core.PlanConfig()
-    length, prices, outdoor = _replay_day_1418()
+    length = 60
+    outdoor = [1.5] * length
+    prices = [6.4] * length
     flow_curve = [curve.flow(value) for value in outdoor]
     upper = [comfort.upper_limit(False)] * length
     lower = [comfort.floor] * length
     normal = [0] * length
     target = [0] * length
+    hold = core.hold_step_model(comfort.target_c, 1.5, actuator, curve, plant)
+    coast_floor = (
+        plant.equilibrium_room(curve.flow(1.5) + actuator.flow_shift(hold), 1.5)
+        - config.coast_max_drop_k
+    )
     rooms, cost, min_room, _normal_min = core._simulate(
         [-4] * length, 22.4, prices, outdoor, upper, lower, normal, target,
         actuator, flow_curve, plant, comfort, config, -4,
+        [coast_floor] * length,
     )
-    sag_floor = (plant.equilibrium_room(curve.flow(1.5), 1.5)
-                 - plant.coast_sag_kwh / plant.room_capacity_kwh_per_k)
-    assert min_room == pytest.approx(sag_floor, abs=0.25), (
-        "a flat -4 should stall at the machine's hold less the sag, got " + str(round(min_room, 2))
+    assert min_room == pytest.approx(coast_floor, abs=0.25), (
+        "a flat -4 should stall at the hold less the descent budget, got "
+        + str(round(min_room, 2))
     )
-    assert min_room > plant.equilibrium_room(curve.flow(1.5) + actuator.flow_shift(-4), 1.5) + 3.0, (
-        "and far above the offset's own equilibrium, which is where the old model went"
+    assert min_room > plant.equilibrium_room(curve.flow(1.5) + actuator.flow_shift(-4), 1.5) + 2.0, (
+        "and well above the offset's own equilibrium, which is where the radiator law goes"
     )
 
 

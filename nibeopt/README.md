@@ -82,13 +82,14 @@ anchored on the 37.7 °C reading at 4.1 °C outdoor.
 |---|---|
 | `Actuator` | reachable offsets, reading ↔ offset arithmetic, `fit_calibration` |
 | `Curve` | outdoor temperature → flow setpoint, as a lookup with linear segments |
-| `Plant` | 1R1C house (10 kWh/K refitted against recorder history, 0.23 kW/K from the machine), radiator law with an exponent, Carnot-style COP, `equilibrium_room` — the steady-state question the band is judged on — and `held_kw`, the sag a coast may spend before the pump holds the room (`docs/adr/0013`) |
-| `Comfort` | band 20.5–22.5 °C (filter tier outside expensive hours), target 21.5 °C at 1.0 SEK/K/h, floor 19.5 °C reachable while coasting, +1.0 K preheat allowance |
-| `make_plan` | enumerates 30 candidate schedules (a constant-offset ladder plus preheat/coast shapes), simulates each, and prefers the cheapest that leaves the house able to hold the band over any that only holds the floor |
+| `Plant` | 1R1C house (10 kWh/K refitted against recorder history, 0.23 kW/K from the machine), radiator law with an exponent, Carnot-style COP, `equilibrium_room` — the steady-state question the band is judged on — and `held_kw`, the heat the pump delivers when it is defending a coast floor (`docs/adr/0013`, `0017`) |
+| `hold_step_model` / `hold_bias_update` | the baseline: the offset whose equilibrium holds the target, plus a slow integral of the plan's own prediction error, in steps (`docs/adr/0017`) |
+| `Comfort` | the owner's three numbers, `comfort_from_limits`: target 21.5 °C at 1.0 SEK/K/h, floor 19.5 °C reachable while coasting, ceiling 22.5 °C, +1.0 K preheat allowance on top of it, band bottom 20.5 °C derived as the midpoint of floor and target (filter tier outside expensive hours) |
+| `make_plan` | enumerates candidate schedules drawn around the hold (a constant-offset ladder plus preheat/coast shapes, deduplicated to the distinct ones — 31 on a mild day), simulates each, and prefers the cheapest that leaves the house able to hold the band over any that only holds the floor |
 | `decide` | mode, data health, manual override → write / hold with a reason |
 
-A 24-hour plan at 15-minute resolution is 30 candidates over 96 intervals, 2,880
-simulated intervals: 13 ms in CPython and **5.2 s end to end** through
+A 24-hour plan at 15-minute resolution is about 31 distinct candidates over 96
+intervals, 2,976 simulated intervals: 13 ms in CPython and **5.2 s end to end** through
 `pyscript.nibeopt_run` on the machine. That size is not an accident: it has to stay
 affordable under pyscript's interpreter, which is where it runs. See
 `docs/adr/0004-candidate-search-instead-of-dp.md` — and note that this replaced a
@@ -138,12 +139,31 @@ room gives up 1.3 K while it coasts. Smoothing is what keeps the mask describing
 trend: without it the mask follows every ±0.03 SEK wobble and the knob flaps all
 morning.
 
-**Coasting is bounded by a budget, measured below the machine's own hold.** Measured
-on 2026-12-04: the knob sat on −4 from 14:00 to 18:45 and the room gave 0.7 K and then
-stopped, while the model had it gliding to the offset's own equilibrium 0.7 K lower
-still. A coast now spends `coast_sag_kwh` (7 kWh, that measured 0.7 K at 10 kWh/K)
-below the hold the curve would give, and past that the pump holds the room and pays
-whatever that hour costs (`docs/adr/0013-the-sag-and-the-hold.md`).
+**Everything is drawn around the hold, and a coast is bounded by a budget in kelvin.**
+`hold_step_model` bisects the reachable offsets for the one whose equilibrium holds the
+target at the horizon's outdoor temperature, and that is the centre every candidate is
+drawn around — the baseline, the preheat above it, the coast below it. Before ADR-0017
+the centre was offset 0, the pump's own curve: on any day the curve did not hold the
+house, every shaped candidate's quiet hours were out of band, so it lost to a constant
+setback and the plan came out flat.
+
+A coast may spend `coast_max_drop_k` (2.0 K) below the hold's own equilibrium before the
+machine is assumed to stop it, and past that the pump holds the room and pays whatever
+that hour costs (`docs/adr/0013`, `docs/adr/0017`). The old budget was 7 kWh of "sag",
+one 2026-12-04 measurement doing two jobs: in energy it moved whenever the capacity was
+refitted, and anchored on the curve it sat above the room in cold weather, where the
+model then claimed that a deeper offset heats the house *more*.
+
+Depth is a menu — `hold − 1` to `hold − 7` — truncated to `coast_depth_cold` (2) below
+`coast_min_outdoor_c` (−8 °C), because a cold snap is not a coast. Seven steps is 13.3 K
+of flow: 28.5 °C at −2.6 °C outdoor, and a −7 settles 5.5 K below the hold, so a deep rung
+is a dip for a peak rather than a place to live.
+
+The baseline also learns, slowly: `pyscript.nibeopt_hold_bias` integrates the plan's own
+prediction error (the room it said, against the room the sensor reports) in steps, with a
+0.15 K deadband and a 3-step limit, only in `act`. That is what corrects the model's
+0.7–0.9 K bias and the moved sensor without a refit, and it is why the sensor's new
+position is a tuning question rather than a code change.
 
 Anchoring that floor on the *hold* rather than on where a plan happens to start is
 what makes the trade two-sided: a kelvin of preheat is a kelvin more coast, so the
@@ -225,7 +245,9 @@ Reads: `sensor.nordpool_kwh_se3_sek_3_095_025` (`raw_today`/`raw_tomorrow`),
 `switch.nibe_vvm300_enable_display_emulation`, `sensor.nibe_vvm300_display_row_4`,
 `sensor.nibe_vvm300_display_row_2`, `number.nibe_vvm300_display_knob`,
 `binary_sensor.nibe_vvm300_compressor_running` (the only measurement of what the plan
-did, counted on its transitions) and `input_number.nibeopt_dhw_charge_start`.
+did, counted on its transitions), `input_number.nibeopt_dhw_charge_start` and the three
+temperature helpers `input_number.nibeopt_target_c`, `nibeopt_temp_min` and
+`nibeopt_temp_max`.
 
 Writes: `script.vvm300_set_heat_curve_displace` with `curve_step`, and its own
 published entities. It never touches DHW, the curve slope, flow limits or the knob number directly.
@@ -235,7 +257,7 @@ Publishes (as `pyscript.*` entities, so no template helpers are needed):
 | entity | contents |
 |---|---|
 | `pyscript.nibeopt_curve_offset` | the offset actually commanded, `state_class: measurement` — the durable record that outlives the recorder's retention; it appears after the first write, because before that there is nothing truthful to publish |
-| `pyscript.nibeopt_plan` | the offset the plan wants now; attributes carry `series`, a JSON array of `{t, offset, room, price, outdoor}` for every interval — that is what the dashboard chart plots — plus `origin_step`, cost, feasibility, the cheapest candidates, notes, the decision reason, `core_fingerprint` and the `instance` load time |
+| `pyscript.nibeopt_plan` | the offset the plan wants now; attributes carry `series`, a JSON array of `{t, offset, room, price, outdoor}` for every interval — that is what the dashboard chart plots — plus `origin_step`, cost, feasibility, the cheapest candidates, notes, the decision reason, `target_c` / `band_low` / `band_high` / `floor` as the geometry that actually ran, `core_fingerprint` and the `instance` load time |
 | `pyscript.nibeopt_predicted_cost` | plan cost in SEK over the horizon |
 | `pyscript.nibeopt_holding` | `on` when the controller is deliberately not writing, with the reason as an attribute |
 | `pyscript.nibeopt_advisories` | count with the messages in an attribute |
@@ -245,12 +267,44 @@ Publishes (as `pyscript.*` entities, so no template helpers are needed):
 | `pyscript.nibeopt_dhw_eta` | `charging` while the pump fills the tank, a clock time when the decay reaches the charge point inside six hours, `unknown` otherwise |
 | `pyscript.nibeopt_arbitrage` | the day's achieved arbitrage in SEK/kWh: the price the compressor actually ran at, subtracted from the plain mean of the day. Positive means the plan is buying cheap hours, and `0` means the knob is moving without the pump following. Attributes carry both prices, the runtime and clock hours behind them, the SEK estimate, and any coverage it had to skip |
 | `pyscript.nibeopt_runtime_h` | compressor hours so far today, which is what the arbitrage is weighted over |
+| `pyscript.nibeopt_hold_bias` | the slow correction to the hold, in steps, persisted across reloads |
+| `pyscript.nibeopt_stretch` | the offset currently held and what the room has done with it: `offset`, `room_start`, `room_now`, `drop_k`, `budget_k`, `outdoor_c`, and the hours as its state — the evidence the descent budget is argued from |
 
 The charge point the forecast measures against is `input_number.nibeopt_dhw_charge_start`
 (30–55 °C, default 40 from the measured start at 39.9), so it can be moved from the
 heating page without a code edit. It is a threshold for the forecast, not a setting on
 the pump: nothing here writes to hot water, and forcing an earlier charge is a panel
 setting only the owner can change.
+
+## The temperatures are the owner's
+
+Three helpers decide the comfort geometry, and all three are sliders:
+`input_number.nibeopt_target_c` (hold this), `nibeopt_temp_min` (the coldest a coast may
+reach, and a hard bound) and `nibeopt_temp_max` (the warmest, before the 1.0 K preheat
+allowance). `core.comfort_from_limits` turns them into a `Comfort` every tick, deriving
+the band's lower edge as the midpoint of the floor and the target, so the defaults
+19.5 / 21.5 / 22.5 are exactly the geometry the code used to hard-code — 20.5 band
+bottom, 22.5 ceiling, 23.5 with preheat — and moving the target moves the whole shape.
+
+They are read on every tick, and each one also carries a `@state_trigger`: a moved
+slider replans within the price trigger's two-minute throttle, and a flipped mode
+dropdown ticks at once, unthrottled, because `off` and `shadow` exist to stop writes and
+should not wait for the quarter hour.
+
+They exist because every comfort decision is made in the **room sensor's units**, and
+that sensor is not in the room: it sits on an outside wall, away from the fireplace,
+where it reads colder than the house. A sensor biased a kelvin cold makes the model's
+predicted room biased the same way, so the plan chases a target the room already has and
+the knob walks up to its warm end. There is no separate bias term to fit; the three
+numbers are the correction, expressed where the owner can move them.
+
+Nothing about it is unsafe. The sliders only decide which offset the planner prefers —
+the actuator is still one integer from −10 to +10, the write path is still the script,
+and `act` is still a mode the owner has to select. What they cannot do is break the
+tick: a missing helper falls back to the configured default, and a crossed pair (a
+minimum above the target, a target under the floor) is put back in order inside
+14.0–26.0 °C with 0.5 K of margin either side of the target, so the planner never sees
+an inverted band. See `docs/adr/0016-the-temperatures-are-the-owners.md`.
 
 Services are called through `service.call(domain, service, ...)`, never as
 `getattr(script, name)(...)`: pyscript resolves a literal `domain.service(...)` call
@@ -260,7 +314,8 @@ at compile time, but a bare name lookup for `script` fails at runtime with
 Hold reasons: `mode_off`, `mode_shadow`, `mode_advise`, `unchanged`, `one_step`,
 `immaterial`, `stale_room`, `prices_incomplete`, `emulation_off`, `display_not_polled`,
 `setting_screen`, `manual_override`, `no_room_data`, `no_prices`,
-`write_rejected`. Holding is normal; only `manual_override` also demotes the mode
+`write_rejected`. A running `probe` is not a hold: it overrides the plan and writes its
+own offset, and says so as `reason: probe` with an advisory. Holding is normal; only `manual_override` also demotes the mode
 to `shadow`, and that needs the knob echo to disagree on **two consecutive ticks**, past
 a 90 s grace window measured against a clock the app keeps in memory. One reading is not
 evidence: the panel takes a few seconds to apply a placement, and a sibling context
@@ -283,7 +338,8 @@ pyscript:
 | `pyscript/nibeopt.py` | `config/pyscript/nibeopt.py` |
 | `pyscript/vvm300-calibrate.py` | `config/pyscript/vvm300-calibrate.py` |
 | `ha/vvm300_set_heat_curve_displace.yaml` | over the existing script, Edit in YAML |
-| `ha/input_select.nibeopt_mode.yaml` | the helper, created by hand |
+| `ha/input_select.nibeopt_mode.yaml` | the mode helper, created by hand |
+| `ha/input_number.nibeopt_temp.yaml` | the three temperature helpers, created by hand |
 | `ha/heating-plan-dashboard.json` | the `heating-plan` dashboard, applied through the HA MCP; kept here as the record of what is deployed |
 
 Then reload the pyscript **config entry**, not the service:
@@ -301,7 +357,7 @@ wrote: `pyscript.nibeopt_plan` carries `core_fingerprint`, built from the module
 defaults and a revision:
 
 ```
-rev2026-12-10a/cap10.0/env0.23/deep3to-4/mildq40.0/mild0/const10/sag7.0/smooth12/horizon24.0
+rev2026-12-12a/cap10.0/env0.23/drop2.0/depth7to7/pre2/ladder10/mildq40.0/cold-8.0/smooth12/horizon24.0
 ```
 
 A fingerprint that does not match, or a `notes` count of candidates the current code
@@ -342,9 +398,12 @@ not under CPython. Three consequences, each learned by loading it on the machine
 1. **The language is a subset, and part of it fails silently.** No generator
    expressions, no `key=lambda`, no f-strings with format specs; no `@property`
    (the attribute reads back as the getter object), no `@classmethod`, no
-   `super()`, and `__post_init__` never runs. `tests/test_pyscript_subset.py`
-   enforces all of that, because the failures only appear on the machine —
-   `@property` is what broke the first live run. See
+   `super()`, and `__post_init__` never runs. A name read but never bound is the
+   same kind of failure — a live `hold_bias_steps=bias` with no `bias` in scope
+   raised `NameError` inside the quarter-hour tick and published nothing — so
+   `tests/test_pyscript_subset.py` resolves every global with `symtable` and
+   allows only what pyscript injects. It enforces all of that, because the
+   failures only appear on the machine: `@property` is what broke the first live run. See
    `docs/adr/0005-module-shape-driven-by-pyscript.md`.
 2. **`task.executor` is unusable.** It rejects everything pyscript has wrapped,
    which is every function in the app *and* every function imported from a
@@ -386,11 +445,13 @@ not under CPython. Three consequences, each learned by loading it on the machine
   It is still one mild evening, not a fit: the recorder keeps 10 days and the room
   sensor only exists since 2026-11-25. Raise `purge_keep_days` and let `pyscript.nibeopt_curve_offset` accumulate
   statistics; refit later.
-- **One step is coarse, and the reachable depth is much shallower than the step
-  size suggests.** About 1.1 K of steady-state room per step in principle, but the
-  machine holds the room after about 0.7 K of sag whatever offset is commanded
-  (measured 2026-12-04), so the offset's authority over a coast is a budget in kWh,
-  not a target temperature. Depth sets how fast the budget goes, not how far.
+- **One step is coarse, and the descent budget is a claim, not a measurement.** The
+  budget is 2.0 K below the hold (ADR-0017), inferred from a single 2026-12-04 stretch
+  where a −4 gave the room 0.7 K and stopped. The radiator law says a −7 would give
+  5.5 K; the machine's own controller says it will push back. Which of those is true for
+  a deep offset is exactly what `pyscript.nibeopt_probe` and `pyscript.nibeopt_stretch`
+  exist to answer, and until an hour of held −6 or −7 is on the record, the budget is
+  deliberately the conservative number.
 - **The model's own equilibrium is 0.7–0.9 K cold at 1–3 °C outdoor.** Measured
   2026-12-04: offset 0 held 22.3 °C where the model predicts 21.39 °C, so the hold a
   coast lands on is that much too low: the plan glides to ~20.7 °C where the house
@@ -438,6 +499,12 @@ not under CPython. Three consequences, each learned by loading it on the machine
 - What the curve looks like away from 4.1 °C outdoor, which needs a cold snap and
   a repeat of the menu-2.0 reading.
 - Fit the plant from accumulated statistics; the hand-set numbers are placeholders.
+  Half of this is now done live: `pyscript.nibeopt_hold_bias` integrates the model's own
+  error instead of waiting for a refit (ADR-0017). The capacity and the envelope still
+  are not fitted.
+- Run a probe: `pyscript.nibeopt_probe(depth=6, hours=4)` in `act`, then read
+  `pyscript.nibeopt_stretch`. That single stretch decides whether the 2.0 K descent
+  budget is right, and whether a depth of −7 is a coast or a fantasy.
 - Decide whether the DHW priority windows are worth modelling once `act` data exists.
 - Refit the base curve or the envelope against 2026-12-04, where offset 0 held
   22.3 °C at 1.5 °C outdoor and the model predicts 21.39 °C. Until then every plan
@@ -455,8 +522,9 @@ nibeopt/
 ├── pyscript/
 │   ├── nibeopt.py       the app: reads entities, plans, decides, writes
 │   └── vvm300-calibrate.py  one-off measurement, never imported by the app
-├── ha/                  the script replacement and the mode helper
-├── tests/               97 tests: quantiser, plant, planner, policy, panel, arbitrage
-├── docs/adr/            fifteen decisions worth not re-litigating
+├── ha/                  the script replacement, the mode helper and the temperature helpers
+├── tests/               118 tests: quantiser, plant, planner, policy, panel, arbitrage,
+│                        comfort limits, hold and descent budget
+├── docs/adr/            seventeen decisions worth not re-litigating
 └── GLOSSARY.md          the vocabulary: curve offset, step, reading, base, hold
 ```

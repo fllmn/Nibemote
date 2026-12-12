@@ -2,68 +2,52 @@
  "title": "Heating",
  "views": [
   {
-   "title": "Heat plan",
-   "path": "plan",
-   "type": "sections",
-   "max_columns": 2,
    "badges": [
     {
-     "type": "entity",
      "entity": "pyscript.nibeopt_plan",
      "name": "Plan offset",
      "show_name": true,
-     "show_state": true
+     "show_state": true,
+     "type": "entity"
     },
     {
-     "type": "entity",
      "entity": "input_select.nibeopt_mode",
      "name": "Mode",
      "show_name": true,
-     "show_state": true
+     "show_state": true,
+     "type": "entity"
     },
     {
-     "type": "entity",
      "entity": "pyscript.nibeopt_predicted_cost",
      "name": "Plan cost",
      "show_name": true,
-     "show_state": true
+     "show_state": true,
+     "type": "entity"
     },
     {
-     "type": "entity",
      "entity": "sensor.vardagsrum_temperature",
      "name": "Indoor",
      "show_name": true,
-     "show_state": true
+     "show_state": true,
+     "type": "entity"
     }
    ],
+   "max_columns": 2,
+   "path": "plan",
    "sections": [
     {
-     "column_span": 2,
      "cards": [
       {
-       "type": "heading",
-       "heading": "Plan ahead"
+       "heading": "Plan ahead",
+       "type": "heading"
       },
       {
-       "type": "custom:apexcharts-card",
-       "graph_span": "25h",
-       "span": {
-        "start": "hour",
-        "offset": "+0h"
-       },
-       "now": {
-        "show": true,
-        "label": "nu"
-       },
-       "header": {
-        "show": true,
-        "title": "Kurvoffset (plan, steg)",
-        "show_states": false,
-        "colorize_states": true
-       },
        "apex_config": {
         "chart": {
          "height": "220px"
+        },
+        "grid": {
+         "strokeDashArray": 4
         },
         "legend": {
          "show": false
@@ -75,54 +59,54 @@
           }
          }
         },
-        "grid": {
-         "strokeDashArray": 4
-        },
         "yaxis": {
-         "min": -10,
-         "max": 5,
          "decimalsInFloat": 0,
-         "forceNiceScale": false
+         "forceNiceScale": false,
+         "max": 5,
+         "min": -10
         }
+       },
+       "graph_span": "25h",
+       "header": {
+        "colorize_states": true,
+        "show": true,
+        "show_states": false,
+        "title": "Kurvoffset (plan, steg)"
+       },
+       "now": {
+        "label": "nu",
+        "show": true
        },
        "series": [
         {
+         "color": "#2196f3",
+         "curve": "stepline",
+         "data_generator": "const st = (hass && hass.states && hass.states['pyscript.nibeopt_plan']) || entity; const raw = st && st.attributes ? st.attributes.series : null; const rows = JSON.parse(raw || '[]'); return rows.map(function (r) { return [r.t, r.offset]; });",
          "entity": "pyscript.nibeopt_plan",
          "name": "Kurvoffset",
-         "type": "area",
-         "curve": "stepline",
-         "color": "#2196f3",
          "opacity": 0.35,
-         "stroke_width": 2,
          "show": {
-          "in_header": false,
           "in_chart": true,
+          "in_header": false,
           "legend_value": false
          },
-         "data_generator": "const st = (hass && hass.states && hass.states['pyscript.nibeopt_plan']) || entity; const raw = st && st.attributes ? st.attributes.series : null; const rows = JSON.parse(raw || '[]'); return rows.map(function (r) { return [r.t, r.offset]; });"
+         "stroke_width": 2,
+         "type": "area"
         }
-       ]
+       ],
+       "span": {
+        "offset": "+0h",
+        "start": "hour"
+       },
+       "type": "custom:apexcharts-card"
       },
       {
-       "type": "custom:apexcharts-card",
-       "graph_span": "25h",
-       "span": {
-        "start": "hour",
-        "offset": "+0h"
-       },
-       "now": {
-        "show": true,
-        "label": "nu"
-       },
-       "header": {
-        "show": true,
-        "title": "Rumstemperatur (plan, °C)",
-        "show_states": false,
-        "colorize_states": true
-       },
        "apex_config": {
         "chart": {
          "height": "220px"
+        },
+        "grid": {
+         "strokeDashArray": 4
         },
         "legend": {
          "show": false
@@ -134,108 +118,158 @@
           }
          }
         },
-        "grid": {
-         "strokeDashArray": 4
-        },
         "yaxis": {
-         "min": 19,
-         "max": 23,
          "decimalsInFloat": 1,
          "forceNiceScale": false
         }
        },
+       "graph_span": "25h",
+       "header": {
+        "colorize_states": true,
+        "show": true,
+        "show_states": false,
+        "title": "Rumstemperatur (plan, °C)"
+       },
+       "now": {
+        "label": "nu",
+        "show": true
+       },
        "series": [
         {
+         "color": "#ff9800",
+         "curve": "smooth",
+         "data_generator": "const st = (hass && hass.states && hass.states['pyscript.nibeopt_plan']) || entity; const raw = st && st.attributes ? st.attributes.series : null; const rows = JSON.parse(raw || '[]'); return rows.map(function (r) { return [r.t, r.room]; });",
          "entity": "pyscript.nibeopt_plan",
          "name": "Rum",
-         "type": "area",
-         "curve": "smooth",
-         "color": "#ff9800",
          "opacity": 0.35,
-         "stroke_width": 2,
          "show": {
-          "in_header": false,
           "in_chart": true,
+          "in_header": false,
           "legend_value": false
          },
-         "data_generator": "const st = (hass && hass.states && hass.states['pyscript.nibeopt_plan']) || entity; const raw = st && st.attributes ? st.attributes.series : null; const rows = JSON.parse(raw || '[]'); return rows.map(function (r) { return [r.t, r.room]; });"
+         "stroke_width": 2,
+         "type": "area"
         }
-       ]
+       ],
+       "span": {
+        "offset": "+0h",
+        "start": "hour"
+       },
+       "type": "custom:apexcharts-card"
       }
-     ]
+     ],
+     "column_span": 2
     },
     {
-     "column_span": 2,
      "cards": [
       {
-       "type": "heading",
-       "heading": "nibeopt"
+       "heading": "nibeopt",
+       "type": "heading"
       },
       {
-       "type": "markdown",
-       "content": "**Plan** offset {{ states('pyscript.nibeopt_plan') }} step, from origin {{ state_attr('pyscript.nibeopt_plan','origin_step') }} · **cost** {{ states('pyscript.nibeopt_predicted_cost') }} SEK · **coldest modelled room** {{ state_attr('pyscript.nibeopt_plan','min_room') }} °C · **prices** {{ state_attr('pyscript.nibeopt_plan','price_coverage_h') }} h · **forecast** {{ state_attr('pyscript.nibeopt_plan','weather_forecast') }}\n\n**Cheapest candidates** {{ state_attr('pyscript.nibeopt_plan','candidates') }}\n\n**Notes** {{ state_attr('pyscript.nibeopt_plan','notes') }}\n\n**Advisories** {{ state_attr('pyscript.nibeopt_advisories','messages') or 'none' }}"
+       "content": "**Plan** offset {{ states('pyscript.nibeopt_plan') }} step (hold {{ state_attr('pyscript.nibeopt_plan','hold_step') }} settling {{ state_attr('pyscript.nibeopt_plan','hold_equilibrium') }} °C, coast depth {{ state_attr('pyscript.nibeopt_plan','coast_depth') }}, bias {{ state_attr('pyscript.nibeopt_plan','hold_bias') }}), from origin {{ state_attr('pyscript.nibeopt_plan','origin_step') }} · **cost** {{ states('pyscript.nibeopt_predicted_cost') }} SEK · **coldest modelled room** {{ state_attr('pyscript.nibeopt_plan','min_room') }} °C · **prices** {{ state_attr('pyscript.nibeopt_plan','price_coverage_h') }} h · **forecast** {{ state_attr('pyscript.nibeopt_plan','weather_forecast') }}\n\n**Cheapest candidates** {{ state_attr('pyscript.nibeopt_plan','candidates') }}\n\n**Notes** {{ state_attr('pyscript.nibeopt_plan','notes') }}\n\n**Advisories** {{ state_attr('pyscript.nibeopt_advisories','messages') or 'none' }}",
+       "type": "markdown"
       },
       {
-       "type": "grid",
-       "columns": 2,
-       "square": false,
        "cards": [
         {
-         "type": "tile",
          "entity": "pyscript.nibeopt_plan",
+         "icon": "mdi:tune-variant",
          "name": "Plan offset",
-         "icon": "mdi:tune-variant"
+         "type": "tile"
         },
         {
-         "type": "tile",
          "entity": "pyscript.nibeopt_predicted_cost",
+         "icon": "mdi:cash-clock",
          "name": "Plan cost",
-         "icon": "mdi:cash-clock"
+         "type": "tile"
         },
         {
-         "type": "tile",
          "entity": "sensor.vardagsrum_temperature",
+         "icon": "mdi:home-thermometer",
          "name": "Indoor",
-         "icon": "mdi:home-thermometer"
+         "type": "tile"
         },
         {
-         "type": "tile",
          "entity": "sensor.nibe_vvm300_f2025_outdoor_temperature",
+         "icon": "mdi:thermometer",
          "name": "Outdoor",
-         "icon": "mdi:thermometer"
+         "type": "tile"
         },
         {
-         "type": "tile",
          "entity": "sensor.nordpool_kwh_se3_sek_3_095_025",
+         "icon": "mdi:currency-sign",
          "name": "Price now",
-         "icon": "mdi:currency-sign"
+         "type": "tile"
         },
         {
-         "type": "tile",
          "entity": "number.nibe_vvm300_display_knob",
+         "icon": "mdi:rotate-right",
          "name": "Knob placement",
-         "icon": "mdi:rotate-right"
+         "type": "tile"
         }
-       ]
+       ],
+       "columns": 2,
+       "square": false,
+       "type": "grid"
       }
-     ]
+     ],
+     "column_span": 2
     },
     {
      "cards": [
       {
-       "type": "heading",
-       "heading": "Controls"
+       "heading": "Controls",
+       "type": "heading"
       },
       {
-       "type": "entities",
-       "title": "Mode",
        "entities": [
         "input_select.nibeopt_mode"
-       ]
+       ],
+       "title": "Mode",
+       "type": "entities"
       },
       {
-       "type": "entities",
-       "title": "Knob geometry",
+       "entities": [
+        {
+         "entity": "input_number.nibeopt_target_c",
+         "name": "Target"
+        },
+        {
+         "entity": "input_number.nibeopt_temp_min",
+         "name": "Coldest allowed (coast floor)"
+        },
+        {
+         "entity": "input_number.nibeopt_temp_max",
+         "name": "Warmest allowed"
+        },
+        {
+         "entity": "sensor.vardagsrum_temperature",
+         "name": "Room sensor"
+        }
+       ],
+       "title": "Temperatures",
+       "type": "entities"
+      },
+      {
+       "entities": [
+        {
+         "entity": "pyscript.nibeopt_stretch",
+         "name": "Held stretch"
+        },
+        {
+         "entity": "pyscript.nibeopt_hold_bias",
+         "name": "Hold bias"
+        },
+        {
+         "entity": "pyscript.nibeopt_curve_offset",
+         "name": "Written offset"
+        }
+       ],
+       "title": "Baseline",
+       "type": "entities"
+      },
+      {
        "entities": [
         {
          "entity": "input_number.vvm300_knob_base",
@@ -253,11 +287,11 @@
          "entity": "pyscript.nibeopt_calibration",
          "name": "Calibration (base,readings/step)"
         }
-       ]
+       ],
+       "title": "Knob geometry",
+       "type": "entities"
       },
       {
-       "type": "entities",
-       "title": "Controller",
        "entities": [
         {
          "entity": "pyscript.nibeopt_plan",
@@ -283,19 +317,21 @@
          "entity": "pyscript.nibeopt_runtime_h",
          "name": "Compressor hours"
         }
-       ]
+       ],
+       "title": "Controller",
+       "type": "entities"
       }
-     ]
+     ],
+     "column_span": 2
     },
     {
      "cards": [
       {
-       "type": "heading",
        "heading": "Hot water",
-       "icon": "mdi:water-boiler"
+       "icon": "mdi:water-boiler",
+       "type": "heading"
       },
       {
-       "type": "entities",
        "entities": [
         {
          "entity": "pyscript.nibeopt_tank_c",
@@ -314,10 +350,10 @@
         "columns": 12,
         "rows": "auto"
        },
-       "title": "Tank"
+       "title": "Tank",
+       "type": "entities"
       },
       {
-       "type": "entities",
        "entities": [
         {
          "entity": "input_number.nibeopt_dhw_charge_start",
@@ -332,10 +368,10 @@
         "columns": 12,
         "rows": "auto"
        },
-       "title": "Planning"
+       "title": "Planning",
+       "type": "entities"
       },
       {
-       "type": "history-graph",
        "entities": [
         {
          "entity": "pyscript.nibeopt_tank_c",
@@ -347,11 +383,12 @@
         "rows": "auto"
        },
        "hours_to_show": 24,
-       "title": "Tank, last 24 h"
+       "title": "Tank, last 24 h",
+       "type": "history-graph"
       },
       {
-       "type": "markdown",
-       "content": "**Tank** comes off the panel (menu 1.0) and is `unknown` whenever the panel is on another menu — it returns by itself about thirty minutes after the last key press, so a knob write blinds it briefly. **Charge due** is the observed decay extrapolated to the threshold set here, inside a six hour horizon, or `charging` while the pump is filling the tank: the house gets nothing then and the price is already being paid.\n\nThe threshold is the only thing on this card anything writes. Forcing an earlier charge is a panel setting — nibeopt reads the tank, it never touches hot water."
+       "content": "**Tank** comes off the panel (menu 1.0) and is `unknown` whenever the panel is on another menu — it returns by itself about thirty minutes after the last key press, so a knob write blinds it briefly. **Charge due** is the observed decay extrapolated to the threshold set here, inside a six hour horizon, or `charging` while the pump is filling the tank: the house gets nothing then and the price is already being paid.\n\nThe threshold is the only thing on this card anything writes. Forcing an earlier charge is a panel setting — nibeopt reads the tank, it never touches hot water.",
+       "type": "markdown"
       }
      ],
      "column_span": 2
@@ -359,12 +396,10 @@
     {
      "cards": [
       {
-       "type": "heading",
-       "heading": "VVM300 live"
+       "heading": "VVM300 live",
+       "type": "heading"
       },
       {
-       "type": "entities",
-       "title": "Display",
        "entities": [
         "sensor.nibe_vvm300_display_row_2",
         "sensor.nibe_vvm300_display_row_3",
@@ -374,11 +409,11 @@
          "entity": "switch.nibe_vvm300_enable_display_emulation",
          "name": "Display emulation (kill switch)"
         }
-       ]
+       ],
+       "title": "Display",
+       "type": "entities"
       },
       {
-       "type": "entities",
-       "title": "Keys",
        "entities": [
         {
          "entity": "button.nibe_vvm300_display_plus",
@@ -396,11 +431,11 @@
          "entity": "button.nibe_vvm300_re_announce_display",
          "name": "Re-announce"
         }
-       ]
+       ],
+       "title": "Keys",
+       "type": "entities"
       },
       {
-       "type": "entities",
-       "title": "F2025",
        "entities": [
         "sensor.nibe_vvm300_f2025_outdoor_temperature",
         "sensor.nibe_vvm300_f2025_water_return_temperature",
@@ -410,11 +445,11 @@
         "sensor.nibe_vvm300_f2025_liquid_line_temperature",
         "sensor.nibe_vvm300_f2025_0x71_compressor_operating_hours",
         "sensor.nibe_vvm300_f2025_0x71_compressor_starts_candidate"
-       ]
+       ],
+       "title": "F2025",
+       "type": "entities"
       },
       {
-       "type": "entities",
-       "title": "Row-1 annunciators",
        "entities": [
         "binary_sensor.nibe_vvm300_compressor_running",
         "binary_sensor.nibe_vvm300_fan_speed_a",
@@ -424,20 +459,20 @@
         "binary_sensor.nibe_vvm300_circulation_pump",
         "binary_sensor.nibe_vvm300_heating_system",
         "binary_sensor.nibe_vvm300_defrost"
-       ]
+       ],
+       "title": "Row-1 annunciators",
+       "type": "entities"
       }
-     ]
+     ],
+     "column_span": 2
     },
     {
      "cards": [
       {
-       "type": "heading",
-       "heading": "History"
+       "heading": "History",
+       "type": "heading"
       },
       {
-       "type": "history-graph",
-       "title": "Last 24 h",
-       "hours_to_show": 24,
        "entities": [
         {
          "entity": "pyscript.nibeopt_curve_offset",
@@ -459,19 +494,21 @@
          "entity": "sensor.nibe_vvm300_f2025_water_return_temperature",
          "name": "Water return"
         }
-       ]
+       ],
+       "hours_to_show": 24,
+       "title": "Last 24 h",
+       "type": "history-graph"
       }
-     ]
+     ],
+     "column_span": 2
     },
     {
      "cards": [
       {
-       "type": "heading",
-       "heading": "Diagnostics"
+       "heading": "Diagnostics",
+       "type": "heading"
       },
       {
-       "type": "entities",
-       "title": "Health",
        "entities": [
         {
          "entity": "pyscript.nibeopt_holding",
@@ -497,28 +534,32 @@
          "entity": "sensor.vardagsrum_temperature",
          "name": "Room sensor"
         }
-       ]
+       ],
+       "title": "Health",
+       "type": "entities"
       },
       {
-       "type": "markdown",
-       "content": "**Holding reason:** {{ state_attr('pyscript.nibeopt_holding','reason') }}\n\n**Decision:** {{ state_attr('pyscript.nibeopt_plan','reason') }}"
+       "content": "**Holding reason:** {{ state_attr('pyscript.nibeopt_holding','reason') }}\n\n**Decision:** {{ state_attr('pyscript.nibeopt_plan','reason') }}\n\n**Held stretch:** offset {{ state_attr('pyscript.nibeopt_stretch','offset') }} for {{ states('pyscript.nibeopt_stretch') }} h, room {{ state_attr('pyscript.nibeopt_stretch','room_start') }} → {{ state_attr('pyscript.nibeopt_stretch','room_now') }} °C (drop {{ state_attr('pyscript.nibeopt_stretch','drop_k') }} K against a {{ state_attr('pyscript.nibeopt_stretch','budget_k') }} K budget) at {{ state_attr('pyscript.nibeopt_stretch','outdoor_c') }} °C outdoor",
+       "type": "markdown"
       }
      ]
     },
     {
-     "column_span": 2,
      "cards": [
       {
-       "type": "heading",
-       "heading": "Notes"
+       "heading": "Notes",
+       "type": "heading"
       },
       {
-       "type": "markdown",
-       "content": "**Controller:** `nibeopt` moves exactly one thing — the *Förskjutning värmekurva* knob — through `script.vvm300_set_heat_curve_displace`. DHW, the curve slope and the flow limits stay the pump's own.\n\n**Actuator, measured on this pump:** the knob is an absolute encoder with 0–255 readings, **12.75 readings per step**, **1.9 K of flow setpoint per step**, base **128** = offset 0, reachable **−10…+10**.\n\n**Modes:** `shadow` plans and publishes but writes nothing, and is the default after every restart; `advise` also advertises the offset it would write; `act` writes the plan's first offset; `off` keeps planning for the record. Anything unknown reads as `shadow`.\n\n**Plan:** 24 candidate schedules over 96 quarter-hour intervals, cheapest one that holds the 20.0 °C floor wins, and the first offset never moves more than 2 steps from where the knob actually is.\n\n**If it holds:** the holding reason is on the tile and in the diagnostics block. Writes are refused unless display emulation is on and the panel sits on a main screen (N.0), never a setting screen.\n\n**Panel now:** {{ states('sensor.nibe_vvm300_display_row_4') }} · **knob echo:** {{ states('number.nibe_vvm300_display_knob') }} · **base:** {{ states('input_number.vvm300_knob_base') }}\n\nheatpump_optimizer was retired on 2026-12-01; its entities, its card and its dashboard resource are gone."
+       "content": "**Controller:** `nibeopt` moves exactly one thing — the *Förskjutning värmekurva* knob — through `script.vvm300_set_heat_curve_displace`. DHW, the curve slope and the flow limits stay the pump's own.\n\n**Actuator, measured on this pump:** the knob is an absolute encoder with 0–255 readings, **12.75 readings per step**, **1.9 K of flow setpoint per step**, base **128** = offset 0, reachable **−10…+10**.\n\n**Modes:** `shadow` plans and publishes but writes nothing, and is the default after every restart; `advise` also advertises the offset it would write; `act` writes the plan's first offset; `off` keeps planning for the record. Anything unknown reads as `shadow`.\n\n**Plan:** 45 candidate schedules over 96 quarter-hour intervals, all drawn around the *hold* — the offset that settles the house on your target at the forecast outdoor temperature — and the cheapest one that holds the band you set wins. The first offset never moves more than 2 steps from where the knob actually is.\n\n**Coast:** the peak is answered `hold − 1` to `hold − 7` steps, bounded by the descent budget (2.0 K below the hold) and by your floor, and capped at two steps below −8 °C outdoor. `pyscript.nibeopt_stretch` records what each held offset actually did, and `pyscript.nibeopt_probe` (depth, hours) holds one on purpose.\n\n**Temperatures:** `input_number.nibeopt_target_c`, `nibeopt_temp_min` and `nibeopt_temp_max` are yours to move in Controls. The floor is `temp_min` (a coast may reach it, never below), the ceiling is `temp_max` plus the 1.0 K preheat allowance, and the band's lower edge is the midpoint between the floor and the target — so 19.5 / 21.5 still means the 20.5 the code used to hard-code. They are read every tick; `pyscript.nibeopt_plan` carries `target_c`, `band_low`, `band_high` and `floor` as the values that actually ran.\n\n**If it holds:** the holding reason is on the tile and in the diagnostics block. Writes are refused unless display emulation is on and the panel sits on a main screen (N.0), never a setting screen.\n\n**Panel now:** {{ states('sensor.nibe_vvm300_display_row_4') }} · **knob echo:** {{ states('number.nibe_vvm300_display_knob') }} · **base:** {{ states('input_number.vvm300_knob_base') }}\n\nheatpump_optimizer was retired on 2026-12-01; its entities, its card and its dashboard resource are gone.",
+       "type": "markdown"
       }
-     ]
+     ],
+     "column_span": 2
     }
-   ]
+   ],
+   "title": "Heat plan",
+   "type": "sections"
   }
  ]
 }

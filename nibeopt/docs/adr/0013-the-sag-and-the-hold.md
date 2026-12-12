@@ -1,5 +1,15 @@
 # 0013 — A coast spends a sag, and the pump holds the room afterwards
 
+> **Superseded in part by [0017](0017-the-hold-is-the-anchor.md).** The measurement this
+> ADR records stands -- a -4 held for 4 h 45 gave the room 0.7 K and then held it -- and
+> anchoring a coast on the machine's hold rather than on the plan's start room stands
+> too. What does not stand is expressing it as `coast_sag_kwh` below the *curve's*
+> equilibrium: measured in energy it moved with every capacity refit, and anchored on the
+> curve it sat above the room in cold weather, where the model then claimed that a deeper
+> offset heats the house more. It is now `PlanConfig.coast_max_drop_k`, kelvin below the
+> hold, and the probe service replaces the single measurement with a repeatable one.
+
+
 Status: accepted (2026-12-04). Amends [0009](0009-mass-and-depth.md) and
 [0006](0006-band-is-a-filter-not-a-price.md).
 

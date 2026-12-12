@@ -81,28 +81,72 @@ finished recovering yet is still a plan that returns to the curve.
 _Avoid_: steady state, target, settling point
 
 **Comfort band**:
-The soft interval the predicted room temperature should stay inside, 20.5-22.5 C,
-extended upward by the preheat allowance when expensive hours are due. Judged on
-the intervals that are *not* coasting, so a coast may dip below it.
+The soft interval the predicted room temperature should stay inside, 20.5-22.5 C
+with the shipped numbers, extended upward by the preheat allowance when expensive
+hours are due. Its top is the owner's ceiling; its bottom is derived as the midpoint
+between the floor and the target, so it follows both. Judged on the intervals that
+are *not* coasting, so a coast may dip below it.
 _Avoid_: setpoint range, tolerance
 
 **Target temperature**:
-21.5 C, what the house is supposed to hold. Being below it outside a coast costs
-1.0 SEK per kelvin per hour, which is what stops the cheapest plan from being
-"always as cold as allowed".
+What the house is supposed to hold: 21.5 C by default, moved by
+`input_number.nibeopt_target_c`. Being below it outside a coast costs 1.0 SEK per
+kelvin per hour, which is what stops the cheapest plan from being "always as cold as
+allowed". It is one of the three *temperature limits*.
 _Avoid_: setpoint, reference, ideal
 
+**Hold**:
+The offset that holds the house on the target at the current outdoor temperature: the
+model's bisection (`hold_step_model`) plus the slow measured correction, in steps. Every
+candidate shape is drawn around it, so a plan reads as "hold here, then deviate for the
+peak". It is not the same thing as _holding_ (not writing this interval).
+_Avoid_: baseline, centre, mean offset, bias
+
+**Bias**:
+The slow integral of the plan's own prediction error, in steps, clamped to three and
+persisted. The measured half of the hold: it corrects the model without a refit and
+without fighting the pump's own controller.
+_Avoid_: offset, correction factor, calibration
+
+**Descent budget**:
+How far below the hold's own equilibrium a coast may take the predicted room before the
+machine is assumed to stop it: 2.0 K. It replaces the 7 kWh _sag_ (ADR-0017), is a policy
+constant rather than a property of the house, and is what a _probe_ is run to measure.
+_Avoid_: sag, storage, budget in kWh
+
+**Probe**:
+A deliberate held offset, `hold - depth` for up to six hours, written through the same
+guarded script as a plan, to measure what the house does with it. It expires on its own
+and every held offset -- probed or not -- is recorded as a _stretch_.
+_Avoid_: test mode, experiment, manual override
+
+**Stretch**:
+One held offset and what came of it: how long it was held, the room it started at, how far
+the room fell, at what outdoor temperature. The evidence the descent budget is argued from.
+_Avoid_: episode, run, segment
+
 **Coast**:
-Running the curve below the offset that would hold the house, spending stored
-heat instead of electricity. Allowed for as long as an expensive stretch lasts
-and down to the comfort floor, because that is what a coast is for.
+Running the knob below the hold, spending stored heat instead of electricity. Allowed for
+as long as an expensive stretch lasts and down to the comfort floor, because that is what a
+coast is for. Its depth is a menu (`hold - 1` to `hold - 7`), bounded by the descent budget
+and the floor.
 _Avoid_: setback, discharge, setback period
 
 **Comfort floor**:
-19.5 C, the hard bound a coast may reach. Outside a coast the band governs. A
-plan that predicts going below the floor is not executed; the controller falls
-back to the cheapest plan that does not, and says so.
+The hard bound a coast may reach: 19.5 C by default, moved by
+`input_number.nibeopt_temp_min`. Outside a coast the band governs. A plan that
+predicts going below the floor is not executed; the controller falls back to the
+cheapest plan that does not, and says so.
 _Avoid_: minimum, limit
+
+**Temperature limits**:
+The three numbers the owner sets from the heating page -- target, coldest allowed
+(the floor), warmest allowed (the ceiling, which preheat may exceed by the allowance)
+-- and the geometry derived from them by `comfort_from_limits`. They exist because
+every comfort decision is made in the room sensor's units, and a sensor that reads a
+kelvin cold would otherwise move the knob to its warm end chasing a target the room
+already has.
+_Avoid_: thresholds, settings, setpoints
 
 **Price tier**:
 Two thresholds off a 3 h moving average of the prices. The *deep* tier is the
@@ -113,7 +157,7 @@ through a peak.
 _Avoid_: bucket, band, category
 
 **Preheat allowance**:
-The extra 1.0 K above the comfort band that the planner may use when a price peak
+The extra 1.0 K above the owner's ceiling that the planner may use when a price peak
 is within its lookahead, buying thermal storage while electricity is cheap.
 _Avoid_: overshoot, boost
 

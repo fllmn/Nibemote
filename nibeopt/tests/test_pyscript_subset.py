@@ -24,8 +24,10 @@ failure at load time, in this order:
 calls from a method to a module-level function all work and are relied on.
 """
 
+import builtins
 import pathlib
 import re
+import symtable
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 SOURCES = ("nibeopt_core.py", "pyscript/nibeopt.py", "pyscript/vvm300-calibrate.py")
@@ -95,3 +97,69 @@ def test_services_are_called_through_the_service_object():
             if re.search(r"getattr\s*\(\s*(script|service|input_select|number|state)\b", line):
                 offenders.append(name + ":" + str(number))
     assert offenders == [], "use service.call(domain, service, ...) instead: " + str(offenders)
+
+
+def test_the_owners_controls_are_wired_to_a_tick():
+    """A helper nothing listens to is a control that only works every quarter hour.
+
+    The mode dropdown and the three temperatures each carry a state trigger, so a
+    flipped switch or a moved slider replans on its own instead of waiting for the
+    cron. This is a text check because the app is never executed by the tests; what
+    it protects is the wiring, which is the part that silently goes missing when a
+    CONFIG key is renamed.
+    """
+    source = (ROOT / "pyscript" / "nibeopt.py").read_text(encoding="utf-8")
+    triggers = " ".join(re.findall(r"@state_trigger\(\s*(.*?)\)\s*\ndef ", source, re.S))
+    for key in ("mode_entity", "target_entity", "temp_min_entity", "temp_max_entity"):
+        name = 'CONFIG["' + key + '"]'
+        assert name in source, "the app no longer reads " + name
+        assert name in triggers, "nothing triggers a tick on " + name
+
+
+# Names pyscript injects into the module scope of an app. The app is compiled by
+# pyscript's own evaluator, so these never appear in the source; listing them here is
+# what lets the check below tell a typo from the framework.
+PYSCRIPT_GLOBALS = frozenset((
+    "log", "state", "service", "task", "pyscript", "hass", "event", "sun",
+    "state_trigger", "time_trigger", "event_trigger", "time_active", "state_active",
+    "pyscript_compile", "pyscript_executor", "input_select", "input_number",
+    "input_boolean", "input_text", "input_datetime", "number", "select", "switch",
+    "notify", "mqtt", "ping", "shell", "handler", "async_trigger",
+    "persistent_notification", "button",
+))
+
+
+def undefined_globals(name):
+    """Names the file reads but nothing in it ever binds.
+
+    pyscript resolves a bare name at call time, so a name that is never assigned and
+    never imported fails only on the machine, only on the tick that reaches it -- a
+    live `hold_bias_steps=bias` with no `bias` in scope raised NameError inside the
+    quarter-hour tick and published nothing. `symtable` sees exactly what the compiler
+    sees, so the whole class of typo is caught here instead.
+    """
+    path = ROOT / name
+    source = path.read_text(encoding="utf-8")
+    table = symtable.symtable(source, str(path), "exec")
+    bound = set(table.get_identifiers()) | set(dir(builtins)) | PYSCRIPT_GLOBALS
+    offenders = []
+
+    def walk(tbl, trail):
+        for symbol in tbl.get_symbols():
+            if not symbol.is_global():
+                continue
+            if symbol.is_assigned() or symbol.is_imported() or symbol.is_parameter():
+                continue
+            if symbol.get_name() in bound:
+                continue
+            offenders.append(name + ":" + trail + tbl.get_name() + "/" + symbol.get_name())
+        for child in tbl.get_children():
+            walk(child, trail)
+
+    walk(table, "")
+    return offenders
+
+
+def test_nothing_reads_a_name_the_file_never_binds():
+    offenders = [problem for name in SOURCES for problem in undefined_globals(name)]
+    assert offenders == [], "undefined names would fail at runtime: " + str(offenders)

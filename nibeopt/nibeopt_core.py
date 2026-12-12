@@ -33,7 +33,7 @@ from typing import List, Optional, Sequence, Tuple
 # Bumped when the planner's *behaviour* changes without a default changing, so the
 # published fingerprint can tell a reloaded context from a stale one. The defaults
 # alone were not enough: the cost model changed twice without any of them moving.
-CORE_REV = "2026-12-10a"
+CORE_REV = "2026-12-12a"
 
 STEP_K = 1.9
 READINGS_PER_STEP = 12.75
@@ -265,26 +265,18 @@ class Plant:
     # preferred region without being its extreme, and tau now sits above the 24 h
     # horizon, which is the state the owner described from the house.
     room_capacity_kwh_per_k: float = 10.0
-    # How much stored heat the room will let a commanded setback spend before the
-    # machine's own controller stops it. Measured 2026-12-04, a 1-3 C day: the knob sat
-    # on -4 from 14:00 to 18:45 while the living room held 22.3 C on offset 0, and the
-    # room stopped at 21.79 C and stayed there for two hours with the pump cycling about
-    # a third of the time. The radiator law alone has that offset settling at 16.9 C and
-    # the plan duly expected 21.16 C by the evening; what the house gave was half a
-    # kelvin, about 7 kWh of it.
+    # The sag is gone. It was never a property of the house: it was the VVM300's own
+    # controller showing up as a clamp, measured once (2026-12-04, a -4 held for 4 h 45
+    # while the room gave 0.7 K and stopped) and then written down as 7 kWh of storage.
+    # Two things were wrong with that. Measured as energy it silently moved whenever the
+    # thermal capacity was refitted; and anchored on the curve's equilibrium it sat
+    # *above* the room in cold weather, where held_kw() handed every offset from -3 down
+    # the curve's own output -- so the model claimed a deeper coast heats the house more
+    # (see docs/adr/0017-the-hold-is-the-anchor.md).
     #
-    # This is the sag: a budget, not extra capacity -- the room trace already carries
-    # the capacity. It caps how long a coast lasts, and therefore which hours a coast
-    # can reach, and it is spent in kWh rather than kelvin so that a refit of the
-    # capacity does not silently move it.
-    #
-    # It is measured *below the machine's own hold*, not below wherever a particular
-    # plan happens to start. That distinction is the whole incentive: anchored on the
-    # start room, preheating buys nothing, because the room can only ever fall the sag
-    # below itself -- and a controller that cannot profit from making the house warmer
-    # in a cheap hour before a dear one has lost the only trade it has. Anchored on the
-    # hold, one kelvin of preheat is one kelvin of extra coast.
-    coast_sag_kwh: float = 7.0
+    # What replaces it is a policy, not a plant property: PlanConfig.coast_max_drop_k,
+    # kelvin below the hold's own equilibrium that a coast may spend. The plant keeps
+    # only the physics.
     # Refitted 2026-12-01 from the machine: with the knob on offset 0 and 4.6-5.5 C
     # outdoor the living room sat at 21.6-21.9 C, where 0.25 predicts 21.0. At 0.23
     # the model gives 21.59, which matches. One step is worth about 1.1 K of
@@ -342,19 +334,26 @@ class Plant:
         room_c: float,
         outdoor_c: float,
         curve_flow_c: float,
-        sag_floor_c: float,
+        coast_floor_c: float,
         interval_h: float = 0.25,
     ) -> float:
-        """Heat actually delivered this interval, allowing for the machine's own hold.
+        """Heat delivered this interval, with the machine defending ``coast_floor_c``.
 
-        A commanded setback is a request, not a delivery. While the room is falling the
-        VVM300's controller runs the compressor to stop it, so a coast spends the sag
-        down to ``sag_floor_c`` and no further: past that floor the interval is held at
-        the envelope loss, and paid for at that interval's price. That is what makes the
-        hour a coast lands on a decision instead of a detail.
+        A commanded setback is a request, not a delivery: the VVM300 runs its own curve
+        and its own gradminuter, and while the room is falling it ramps the compressor to
+        stop it. So a coast spends the room down to ``coast_floor_c`` and no further;
+        past that floor the interval is held at the envelope loss and paid for at that
+        interval's price. That is what makes the hour a coast lands on a decision rather
+        than a detail.
+
+        The floor is the planner's descent budget below the hold (``PlanConfig``), not a
+        property of the plant, and it is the only place the machine's push-back is
+        modelled. Where compensation is *not* established -- a deep offset, a cold
+        outdoor temperature -- the honest model is the radiator law alone, and the
+        probe service is how that gets settled rather than assumed.
 
         The machine can only hold what the curve could deliver. On a cold enough day
-        that is less than the loss, the room keeps falling and no floor invents the
+        that is less than the loss, so the room keeps falling and no floor invents the
         difference -- a cold snap is not a coast.
         """
         heat = self.heat_kw(flow_c, room_c)
@@ -368,7 +367,7 @@ class Plant:
         # approaches the floor, it does not step through it. Delivering the whole loss
         # on the interval the floor is crossed overshot by an interval's worth of glide
         # and made the floor itself depend on the interval width.
-        floor_kw = loss - (room_c - sag_floor_c) * self.room_capacity_kwh_per_k / interval_h
+        floor_kw = loss - (room_c - coast_floor_c) * self.room_capacity_kwh_per_k / interval_h
         if floor_kw > available:
             floor_kw = available
         return floor_kw if floor_kw > heat else heat
@@ -622,18 +621,185 @@ class Comfort:
         return 0.0
 
 
+# The three numbers below arrive from sliders, so they can disagree: a minimum above
+# the target, a target under the floor, a maximum under the minimum. None of those is
+# a house the planner can hold, and a config crash during a heating season is a worse
+# outcome than a clamped target. The absolute bounds are what a typo cannot escape; the
+# margin is the narrowest band left between the target and either edge.
+LIMIT_MIN_C = 14.0
+LIMIT_MAX_C = 26.0
+LIMIT_MARGIN_C = 0.5
+
+
+def comfort_from_limits(
+    target_c: float,
+    min_c: float,
+    max_c: float,
+    base: Optional[Comfort] = None,
+) -> Comfort:
+    """The comfort geometry that three numbers off a slider imply.
+
+    ``min_c`` is the coldest the house may get -- the floor a coast may reach --
+    and ``max_c`` the warmest it may get before the preheat allowance is added on
+    top. ``target_c`` is the temperature to hold in between.
+
+    The band's lower edge, the one that governs normal operation, is derived as the
+    midpoint between the floor and the target rather than asked for separately: on
+    this house 19.5 / 21.5 / 22.5 is exactly the 20.5 the code used to hard-code, so
+    the shape stays the measured one and moving the target moves all of it.
+
+    Ordering and bounds are enforced rather than assumed. The floor and ceiling are
+    clamped into ``LIMIT_MIN_C``..``LIMIT_MAX_C``, the ceiling is pushed up if the
+    two cross, and the target is kept at least ``LIMIT_MARGIN_C`` inside both edges.
+    What comes back is always a geometry the planner can work with; what it is not
+    is a report that the sliders disagreed.
+    """
+    limits = base or Comfort()
+    low = float(min_c)
+    high = float(max_c)
+    target = float(target_c)
+    if low < LIMIT_MIN_C:
+        low = LIMIT_MIN_C
+    if low > LIMIT_MAX_C - 2.0 * LIMIT_MARGIN_C:
+        low = LIMIT_MAX_C - 2.0 * LIMIT_MARGIN_C
+    if high > LIMIT_MAX_C:
+        high = LIMIT_MAX_C
+    if high < LIMIT_MIN_C + 2.0 * LIMIT_MARGIN_C:
+        high = LIMIT_MIN_C + 2.0 * LIMIT_MARGIN_C
+    if high < low + 2.0 * LIMIT_MARGIN_C:
+        high = low + 2.0 * LIMIT_MARGIN_C
+    if target < low + LIMIT_MARGIN_C:
+        target = low + LIMIT_MARGIN_C
+    if target > high - LIMIT_MARGIN_C:
+        target = high - LIMIT_MARGIN_C
+    return Comfort(
+        band_low=(low + target) / 2.0,
+        band_high=high,
+        floor=low,
+        preheat_allowance=limits.preheat_allowance,
+        preheat_lookahead_h=limits.preheat_lookahead_h,
+        preheat_price_percentile=limits.preheat_price_percentile,
+        weight_floor=limits.weight_floor,
+        weight_band=limits.weight_band,
+        target_c=target,
+        weight_target=limits.weight_target,
+    )
+
+
 # --------------------------------------------------------------------------
 # planner
 # --------------------------------------------------------------------------
 
 
+# --------------------------------------------------------------------------
+# hold: the offset that holds the house, and the slow correction to it
+# --------------------------------------------------------------------------
+
+
+def hold_step_model(
+    target_c: float,
+    outdoor_c: float,
+    actuator: Optional[Actuator] = None,
+    curve: Optional[Curve] = None,
+    plant: Optional[Plant] = None,
+) -> int:
+    """The reachable offset whose equilibrium holds ``target_c`` at ``outdoor_c``.
+
+    The feedforward half of the baseline: where the knob has to sit for the house to
+    sit where the owner asked, given this curve and this plant. It is the centre the
+    search draws its shapes around -- before ADR-0017 every shape was drawn around
+    offset 0, which is the pump's own curve and has nothing to do with where the house
+    ends up, so on any day the curve did not hold the house the shapes described the
+    wrong house and a flat setback won by default.
+
+    ``equilibrium_room`` is monotone in flow, so this bisects over the reachable
+    offsets. Ties go to the warmer step: a house half a step too warm is a smaller
+    problem than one half a step too cold.
+    """
+    actuator = actuator or Actuator()
+    curve = curve or Curve()
+    plant = plant or Plant()
+    steps = actuator.steps()
+    flow = curve.flow(outdoor_c)
+    low = 0
+    high = len(steps) - 1
+    while low < high:
+        middle = (low + high + 1) // 2
+        settled = plant.equilibrium_room(flow + actuator.flow_shift(steps[middle]), outdoor_c)
+        if settled <= target_c:
+            low = middle
+        else:
+            high = middle - 1
+    best = steps[low]
+    if low + 1 < len(steps):
+        warmer = steps[low + 1]
+        error = abs(plant.equilibrium_room(flow + actuator.flow_shift(warmer), outdoor_c) - target_c)
+        best_error = abs(plant.equilibrium_room(flow + actuator.flow_shift(best), outdoor_c) - target_c)
+        if error < best_error:
+            best = warmer
+    return best
+
+
+def hold_bias_update(
+    bias_steps: float,
+    error_c: Optional[float],
+    hours: float,
+    gain_steps_per_k_h: float = 0.04,
+    deadband_c: float = 0.15,
+    limit_steps: float = 3.0,
+) -> float:
+    """Integrate the model's own error into a slow correction to the hold.
+
+    This is the measured half of the baseline. The model's equilibrium ran 0.7-0.9 K
+    cold at 1-3 C outdoor (2026-12-04) and then the room sensor moved position, which
+    made the band's units and the model's units disagree; a slow integral of what the
+    plan predicted against what the room did corrects both without a refit and without
+    fighting the pump, because it moves in steps over days, not in kelvin over a tick.
+
+    ``error_c`` is actual minus predicted room for an interval the plan had already
+    priced, so a coast, a preheat or a peak does not look like estimator error. The
+    deadband is the room sensor's own resolution; the limit keeps a stuck sensor or a
+    week of open windows from walking the knob away.
+    """
+    value = float(bias_steps)
+    if error_c is None:
+        return value
+    error = float(error_c)
+    if error > deadband_c:
+        error = error - deadband_c
+    elif error < -deadband_c:
+        error = error + deadband_c
+    else:
+        return value
+    value = value + float(gain_steps_per_k_h) * error * float(hours)
+    if value > limit_steps:
+        value = limit_steps
+    if value < -limit_steps:
+        value = -limit_steps
+    return value
+
+
+def hold_step_estimate(
+    target_c: float,
+    outdoor_c: float,
+    bias_steps: float = 0.0,
+    actuator: Optional[Actuator] = None,
+    curve: Optional[Curve] = None,
+    plant: Optional[Plant] = None,
+) -> int:
+    """The model's hold plus the slow measured correction, clamped to reachable."""
+    actuator = actuator or Actuator()
+    step = hold_step_model(target_c, outdoor_c, actuator, curve, plant)
+    return int(actuator.clamp(step + int(round(float(bias_steps)))))
+
+
 @dataclass(frozen=True)
 class PlanConfig:
-    """Bounds for the candidate search.
+    """Bounds for the candidate search, all of them relative to the hold.
 
-    The search is deliberately small: pyscript evaluates this module through its
-    own AST interpreter, so every loop iteration costs orders of magnitude more
-    than under CPython. The candidate count times the horizon is the whole budget.
+    The search is deliberately small: pyscript evaluates this module through its own
+    AST interpreter, so every loop iteration costs orders of magnitude more than under
+    CPython. The candidate count times the horizon is the whole budget.
     """
 
     interval_h: float = 0.25
@@ -644,55 +810,49 @@ class PlanConfig:
     # movement: one step is about 0.35 SEK/h of electricity, so 0.5 SEK per change
     # made every coasting shape lose to sitting still.
     move_penalty: float = 0.25
-    expensive_quantile: float = 80.0
-    preheat_leads_h: Tuple[float, ...] = (4.0, 8.0)
-    # -2 is the shallowest rung, not -1. The mild end used to matter in the model --
-    # one step was supposed to hold the room inside the band while saving energy -- and
-    # it does not survive contact with the pump: measured over six days of `act`
-    # (2026-12-10), the compressor's duty cycle on offset -1 was 52%, *identical* to
-    # 52% on offset 0, while -2 gave 39% and -3 gave 34%. One step of deflection the
-    # house cannot feel is one step that buys nothing and costs a write.
+    # How far below the hold's own equilibrium a coast may take the predicted room
+    # before the machine is assumed to win the argument and hold it. This replaced a
+    # 7 kWh "sag" that was one measurement (a -4 held for 4 h 45) wearing two hats --
+    # storage and the pump's push-back -- and that, anchored on the curve, claimed a
+    # deeper coast heats the house more (ADR-0017).
     #
-    # -4 was added 2026-12-01 at the owner's request for more deflection, once the
-    # capacity refit made it affordable: at 10 kWh/K it costs 0.2 K of predicted room
-    # over five hours and 1.3 SEK. It stops at -4 on purpose. The flow setpoint at
-    # 37 C minus four steps is 29.5 C, near the bottom of the curve's own range; a
-    # -5 would command 27.6 C here and 19.4 C at 20 C outdoor, which is below the
-    # flow region the pump is set up for.
-    expensive_steps: Tuple[int, ...] = (-2, -3, -4)
-    # +4 as well as +2, and a lead long enough to use it. At offset +2 the model
-    # delivers about 5.6 kW against a 4.6 kW loss -- 0.1 K/h of refill -- so four hours
-    # of +2 is half a kelvin. +4 is 7.4 kW, and eight hours of it is the kelvin and a
-    # half that pays for a peak. Measured on a 1.0/8.0/1.2 SEK day: +2 over four hours
-    # costs 89.92, +4 over eight costs 83.01, and the peak is emptied either way.
-    cheap_steps: Tuple[int, ...] = (0, 2, 4)
-    constant_steps: Tuple[int, ...] = (-10, -8, -6, -4, -2, -1, 0, 1, 2, 4)
+    # 2.0 K is deliberately modest: it is the budget at which the 2026-12-04 stretch
+    # is still explained (0.7 K of give, plus the 2-3 h it took to give it), and it is
+    # the number the probe service exists to move.
+    coast_max_drop_k: float = 2.0
+    # The depths the search may try, in steps below the hold. Seven steps is 13.3 K of
+    # flow: at 0 C outdoor that is 26.7 C, near the bottom of the curve the pump is set
+    # up for, and at 10 C outdoor below it. The menu is not the limit -- the descent
+    # budget and the floor are -- and a deep rung costs one simulation per lead.
+    coast_depths: Tuple[int, ...] = (1, 2, 3, 4, 5, 6, 7)
+    # A cold snap is not a coast: below this outdoor temperature no candidate is
+    # allowed deeper than ``coast_depth_cold``, because the first thing a deep setback
+    # does on a cold night is take the house somewhere one horizon cannot bring it back
+    # from.
+    coast_min_outdoor_c: float = -8.0
+    coast_depth_cold: int = 2
+    # How far ahead a preheat is aimed. The allowance in ``Comfort`` has to match the
+    # longest lead, or it expires half way through the preheat it generated.
+    preheat_leads_h: Tuple[float, ...] = (4.0, 8.0)
+    # Steps above the hold to preheat with. 0 is in the menu because "answer this peak
+    # by not coasting into it" is a real answer and, on a mild day, the right one.
+    preheat_steps: Tuple[int, ...] = (0, 2)
+    # Constant schedules, as offsets from the hold: what a shaped plan has to beat.
+    # The two ends are in the list so the fallback still has somewhere to go when the
+    # plan is infeasible and the policy asks for the warmest reachable offset.
+    ladder_steps: Tuple[int, ...] = (-10, -6, -4, -2, -1, 0, 1, 2, 4, 10)
     # Cheap gaps this short inside an expensive stretch are treated as expensive, so
     # the schedule does not toggle across them; each toggle costs the move penalty
     # and saves less than that over a single interval.
     merge_gap_intervals: int = 4
-    # A single cliff at the 80th percentile ignores the ramp: on a typical SE3 day the
-    # price climbs from ~1.9 overnight to ~2.4 at 07:00 and only crosses p80 around
-    # 15:00, so the whole morning got no response, and a shallow tier answers it.
-    #
-    # Calibrated against a real Wednesday on the live series: p60 starts the shallow
-    # coast at 09:00, p50 at 08:45, p40 at 07:00 -- the hour the price actually steps
-    # up -- and p40 is also the cheapest plan (43.84 SEK vs 45.58), because it stops
-    # toggling back to the curve across the cheap 11:00-12:45 dip.
-    #
-    # The tier used to deflect one step (-1), on the model's claim that the mild end
-    # saves energy while holding the band. Six days of `act` say otherwise: the pump
-    # ran at 52% duty on offset -1 against 52% on offset 0, and 47.7 of 138 hours were
-    # spent on that offset producing nothing while 24 of the 52 writes came within
-    # ninety minutes of the previous one. So the tier now marks the ramp without
-    # deflecting across it, and any deflection has to be at least two steps to pay for
-    # its own write (see PolicyConfig.min_move_gain_sek).
-    moderate_quantile: float = 40.0
-    moderate_steps: Tuple[int, ...] = (0,)
     # Prices are thresholded after a moving average this many intervals wide. Without
     # it the mask toggles on every 15-minute wobble around the threshold and the knob
     # flaps between two offsets all morning.
     smooth_intervals: int = 12
+    # The shallow tier marks the morning ramp. Since ADR-0015 it deflects nothing --
+    # six days of `act` measured 52% compressor duty on -1 against the same 52% on 0 --
+    # so it only relaxes the band and keeps the target charge.
+    moderate_quantile: float = 40.0
 
 
 @dataclass(frozen=True)
@@ -718,6 +878,15 @@ class Plan:
     # plan's own claim about what this write is worth, in SEK, which is what the
     # policy's anti-flap gate compares against a floor.
     hold_cost: Optional[float] = None
+    # The baseline the shapes were drawn around: the offset that holds the target at
+    # the horizon's mean outdoor temperature, model plus the slow measured correction.
+    # Published so the plan can be read as "hold here, then deviate for the peak".
+    hold_step: int = 0
+    # Where that baseline settles the room, at that mean outdoor temperature.
+    hold_equilibrium: float = 0.0
+    # Deepest coast the search was allowed to try on this horizon, in steps below the
+    # hold: zero when the outdoor interlock capped it.
+    coast_depth: int = 0
 
 
 def _percentile(values: Sequence[float], pct: float) -> float:
@@ -781,13 +950,25 @@ def _expensive_mask(prices, threshold, config):
     return mask
 
 
-def _schedules(prices, expensive_mask, moderate_mask, actuator, config, current_step):
-    """Candidate offset schedules: constants, plus preheat/coast shapes.
+def _schedules(prices, expensive_mask, moderate_mask, actuator, config, current_step, hold, max_depth):
+    """Candidate offset schedules, all of them drawn around the hold.
 
-    A shape is: coast while the price is above the threshold, preheat for the
-    lead time before such a stretch, sit on the curve otherwise. Enumerating a
-    few of each keeps the search bounded and still lets the planner trade a
-    kelvin of preheat against a price ratio.
+    Three families:
+
+    * constants around the hold -- what a shaped plan has to beat;
+    * a preheat/coast pair per (lead, depth, preheat): coast ``depth`` steps below the
+      hold while the price is deep, preheat ``pre`` steps above it for the lead before
+      such a stretch, hold otherwise;
+    * the graded shape: coast ``depth`` below the hold where the price is deep, hold
+      the baseline where it is merely moderate or cheap.
+
+    The centre is the whole point. Before ADR-0017 every shape was drawn around offset
+    0 -- the pump's own curve -- so on any day the curve did not hold the house, the
+    non-peak intervals of every shaped candidate were themselves out of band and the
+    flat setback won by default.
+
+    ``max_depth`` is what the outdoor interlock and the descent budget allow on this
+    horizon; the depth menu in ``PlanConfig`` is the ceiling, not the answer.
     """
     length = len(prices)
     window = int(config.max_move_steps)
@@ -798,35 +979,43 @@ def _schedules(prices, expensive_mask, moderate_mask, actuator, config, current_
     # sorts its table every call. Both are schedule-independent, and under
     # pyscript's interpreter calling them per interval cost ~30 s per run, so the
     # distinct offsets are resolved once and the flow series priced once.
-    wanted = []
-    for group in (config.constant_steps, config.expensive_steps, config.cheap_steps, config.moderate_steps):
-        for step in group:
-            wanted.append(step)
-    wanted.append(0)
-    wanted.append(current_step)
+    depths = []
+    for depth in config.coast_depths:
+        if depth <= max_depth:
+            depths.append(depth)
+    wanted = [hold, current_step]
+    for offset in config.ladder_steps:
+        wanted.append(hold + offset)
+    for depth in depths:
+        wanted.append(hold - depth)
+    for preheat in config.preheat_steps:
+        wanted.append(hold + preheat)
     clamped = {}
     for step in wanted:
         clamped[step] = actuator.clamp(step)
     coldest = actuator.min_step()
     warmest = actuator.max_step()
+    base = clamped[hold]
 
     def first_step(step):
         return max(coldest, min(warmest, max(low, min(high, step))))
 
     schedules = []
-    for step in config.constant_steps:
-        schedule = [clamped[step]] * length
+    for offset in config.ladder_steps:
+        schedule = [clamped[hold + offset]] * length
         schedule[0] = first_step(schedule[0])
         schedules.append(schedule)
 
     for lead_h in config.preheat_leads_h:
         lead = max(1, int(round(lead_h / config.interval_h)))
-        for expensive in config.expensive_steps:
-            for cheap in config.cheap_steps:
+        for depth in depths:
+            coast = clamped[hold - depth]
+            for preheat in config.preheat_steps:
+                warm = clamped[hold + preheat]
                 schedule = []
                 for k in range(length):
                     if expensive_mask[k]:
-                        schedule.append(clamped[expensive])
+                        schedule.append(coast)
                     else:
                         hot_ahead = False
                         for j in range(k, min(length, k + lead)):
@@ -834,25 +1023,36 @@ def _schedules(prices, expensive_mask, moderate_mask, actuator, config, current_
                                 hot_ahead = True
                                 break
                         if hot_ahead:
-                            schedule.append(clamped[cheap])
+                            schedule.append(warm)
                         else:
-                            schedule.append(clamped[0])
+                            schedule.append(base)
                 schedule[0] = first_step(schedule[0])
                 schedules.append(schedule)
 
-    for deep in config.expensive_steps:
-        for mild in config.moderate_steps:
-            schedule = []
-            for k in range(length):
-                if expensive_mask[k]:
-                    schedule.append(clamped[deep])
-                elif moderate_mask[k]:
-                    schedule.append(clamped[mild])
-                else:
-                    schedule.append(clamped[0])
-            schedule[0] = first_step(schedule[0])
-            schedules.append(schedule)
-    return schedules
+    for depth in depths:
+        coast = clamped[hold - depth]
+        schedule = []
+        for k in range(length):
+            if expensive_mask[k]:
+                schedule.append(coast)
+            else:
+                schedule.append(base)
+        schedule[0] = first_step(schedule[0])
+        schedules.append(schedule)
+
+    # The families overlap: a preheat pair with nothing to preheat *is* the graded
+    # shape, and clamping to the reachable range turns offsets the knob cannot reach
+    # into the same schedule. The count is published ("chosen from N candidates"), so
+    # it has to be the distinct menu, not the loops that built it.
+    distinct = []
+    seen = set()
+    for schedule in schedules:
+        key = tuple(schedule)
+        if key in seen:
+            continue
+        seen.add(key)
+        distinct.append(schedule)
+    return distinct
 
 
 def _band_equilibrium(
@@ -900,7 +1100,7 @@ def _band_equilibrium(
 def _simulate(
     schedule, room_c, prices, outdoor, upper_limits, lower_limits, normal_mask,
     target_mask, actuator, flow_curve, plant, comfort, config, current_step,
-    sag_floors=None,
+    coast_floors=None,
 ):
     """Run one schedule through the plant; return the room trace, cost, minimums.
 
@@ -919,6 +1119,12 @@ def _simulate(
     wobble worth a hundredth of a krona flipped the first offset and the pump was
     written twice an hour -- while every move *inside* the schedule was charged.
     It also gives the schedule the hysteresis it needs to sit still.
+
+    ``coast_floors`` is the room each interval is not allowed to fall below before the
+    machine is assumed to stop the coast: the hold's equilibrium less the descent
+    budget, per interval because the hold follows the outdoor temperature. Passing None
+    prices a plan against the radiator law alone, with no compensation at all, which is
+    what the probe service is measuring.
     """
     interval = config.interval_h
     room = float(room_c)
@@ -927,25 +1133,20 @@ def _simulate(
     min_room = room
     min_room_normal = room
     previous = current_step
-    # Where the machine stops letting the offset push the room down: its own hold,
-    # less the sag. Passed in from the planner, which has already priced the curve's
-    # equilibrium for every interval; deriving it here would add one bisection per
-    # interval per candidate, which under pyscript is the whole tick's budget.
-    if sag_floors is None:
-        sag_drop = plant.coast_sag_kwh / plant.room_capacity_kwh_per_k
-        sag_floors = [
-            plant.equilibrium_room(flow_curve[k], outdoor[k]) - sag_drop
-            for k in range(len(schedule))
-        ]
     for k in range(len(schedule)):
         step = schedule[k]
         flow = flow_curve[k] + actuator.flow_shift(step)
-        heat = plant.held_kw(flow, room, outdoor[k], flow_curve[k], sag_floors[k], interval)
-        # A held interval is the pump running the curve, not the offset, so it pays the
-        # curve's COP. Charging the offset's COP instead made the hold look cheaper
-        # than it is, which is the wrong direction for a mechanism whose whole purpose
-        # is to make an overspent coast expensive.
-        running_flow = flow if heat == plant.heat_kw(flow, room) else flow_curve[k]
+        if coast_floors is None:
+            # No compensation assumed: the radiator law alone.
+            heat = plant.heat_kw(flow, room)
+            running_flow = flow
+        else:
+            heat = plant.held_kw(flow, room, outdoor[k], flow_curve[k], coast_floors[k], interval)
+            # A held interval is the pump running the curve, not the offset, so it pays
+            # the curve's COP. Charging the offset's COP instead made the hold look
+            # cheaper than it is, which is the wrong direction for a mechanism whose
+            # whole purpose is to make an overspent coast expensive.
+            running_flow = flow if heat == plant.heat_kw(flow, room) else flow_curve[k]
         total += prices[k] * heat * interval / plant.cop(running_flow, outdoor[k])
         if previous is not None:
             total += config.move_penalty * abs(step - previous)
@@ -975,6 +1176,7 @@ def make_plan(
     plant: Optional[Plant] = None,
     comfort: Optional[Comfort] = None,
     config: Optional[PlanConfig] = None,
+    hold_bias_steps: float = 0.0,
 ) -> Plan:
     """Pick the cheapest feasible schedule from a bounded candidate set.
 
@@ -1044,18 +1246,50 @@ def make_plan(
     # other than 0 the equilibrium is only needed where the band applies, and the
     # graded shapes put 0 there.
     curve_equilibrium = [plant.equilibrium_room(flow_curve[k], outdoor[k]) for k in range(length)]
-    # The floor a coast lands on: the machine's own hold in that interval, less the sag.
-    # Absolute, so a kelvin of preheat is a kelvin more coast; per interval, because the
-    # hold follows the outdoor temperature.
-    sag_drop = plant.coast_sag_kwh / plant.room_capacity_kwh_per_k
-    sag_floors = [curve_equilibrium[k] - sag_drop for k in range(length)]
+    # Where the knob has to sit for the house to sit on the target, and where that
+    # hold settles the room. This is the baseline the shapes are drawn around; before
+    # ADR-0017 they were drawn around offset 0, which is the pump's curve and says
+    # nothing about where the house ends up.
+    total_outdoor = 0.0
+    for k in range(length):
+        total_outdoor = total_outdoor + outdoor[k]
+    mean_outdoor = total_outdoor / length
+    hold = hold_step_estimate(
+        comfort.target_c, mean_outdoor, hold_bias_steps, actuator, curve, plant
+    )
+    hold_equilibrium = []
+    for k in range(length):
+        hold_equilibrium.append(
+            plant.equilibrium_room(flow_curve[k] + actuator.flow_shift(hold), outdoor[k])
+        )
+    # The descent budget: how far below the hold's own equilibrium a coast may take the
+    # room before the machine is assumed to stop it. Per interval, because the hold
+    # follows the outdoor temperature.
+    drop = float(config.coast_max_drop_k)
+    if drop < 0.0:
+        drop = 0.0
+    coast_floors = [hold_equilibrium[k] - drop for k in range(length)]
+    # The interlock: a cold snap is not a coast. Depth is capped, not the budget, so a
+    # cold horizon still gets a shallow coast rather than the flat setback again.
+    max_depth = 0
+    for depth in config.coast_depths:
+        if depth > max_depth:
+            max_depth = depth
+    if max_depth > 0:
+        for k in range(length):
+            if expensive_mask[k] and outdoor[k] < config.coast_min_outdoor_c:
+                if max_depth > int(config.coast_depth_cold):
+                    max_depth = int(config.coast_depth_cold)
+                break
     worst_normal = None
     for k in range(length):
         if not normal_mask[k]:
             continue
         if worst_normal is None or curve_equilibrium[k] < curve_equilibrium[worst_normal]:
             worst_normal = k
-    schedules = _schedules(prices, expensive_mask, moderate_mask, actuator, config, current)
+    schedules = _schedules(
+        prices, expensive_mask, moderate_mask, actuator, config, current, hold, max_depth
+    )
 
     # What staying put costs, priced exactly like a candidate so the difference is a
     # like-for-like number. This is the only honest answer to "is this write worth
@@ -1065,7 +1299,7 @@ def make_plan(
     _, hold_cost, _, _ = _simulate(
         [current] * length, room_c, prices, outdoor, upper_limits, lower_limits,
         normal_mask, target_mask, actuator, flow_curve, plant, comfort, config, current,
-        sag_floors,
+        coast_floors,
     )
 
     # Two tiers, because the band and the floor mean different things. The band is
@@ -1084,7 +1318,7 @@ def make_plan(
         schedule = schedules[index]
         rooms, cost, min_room, min_room_normal = _simulate(
             schedule, room_c, prices, outdoor, upper_limits, lower_limits, normal_mask,
-            target_mask, actuator, flow_curve, plant, comfort, config, current, sag_floors,
+            target_mask, actuator, flow_curve, plant, comfort, config, current, coast_floors,
         )
         # What the schedule leaves the knob on has to be an offset the house can
         # live on. Without this, a plan that coasts all day and never arrives at its
@@ -1142,7 +1376,7 @@ def make_plan(
         schedule = [step] * length
         rooms, cost, min_room, min_room_normal = _simulate(
             schedule, room_c, prices, outdoor, upper_limits, lower_limits, normal_mask,
-            target_mask, actuator, flow_curve, plant, comfort, config, current, sag_floors,
+            target_mask, actuator, flow_curve, plant, comfort, config, current, coast_floors,
         )
         tail_flow = flow_curve[-1] + actuator.flow_shift(schedule[-1])
         chosen = (
@@ -1173,10 +1407,17 @@ def make_plan(
         notes.append("cold end of the reachable range in use")
     if max(schedule) == actuator.max_step():
         notes.append("warm end of the reachable range in use")
-    if min_room <= min(sag_floors) + 1e-6:
+    if min_room <= min(coast_floors) + 1e-6:
         notes.append(
-            "coast spent its sag and the pump holds from " + str(round(min_room, 2)) + " C"
+            "coast spent its " + str(round(drop, 1)) + " K budget and the pump holds from "
+            + str(round(min_room, 2)) + " C"
         )
+    notes.append(
+        "hold " + ("%+d" % hold) + " settles " + str(round(hold_equilibrium[0], 1))
+        + " C at " + str(round(mean_outdoor, 1)) + " C outdoor"
+    )
+    if max_depth < 1:
+        notes.append("outdoor interlock: no coast on this horizon")
     notes.append("chosen from " + str(len(schedules)) + " candidates over " + str(length) + " intervals")
     scored.sort()
     candidates = tuple(
@@ -1195,6 +1436,9 @@ def make_plan(
         min_room_normal=round(normal_min, 3),
         tail_equilibrium=round(tail_equilibrium, 3),
         hold_cost=round(hold_cost, 3),
+        hold_step=int(hold),
+        hold_equilibrium=round(hold_equilibrium[0], 3),
+        coast_depth=int(max_depth),
     )
 
 
@@ -1438,13 +1682,15 @@ def fingerprint() -> str:
         "rev" + CORE_REV,
         "cap" + str(plant.room_capacity_kwh_per_k),
         "env" + str(plant.envelope_kw_per_k),
-        "deep" + str(len(config.expensive_steps)) + "to" + str(config.expensive_steps[-1]),
+        # The descent budget and the depth menu change what a coast can reach, so a
+        # context that lacks them is not the same controller even with identical prices
+        # in front of it.
+        "drop" + str(config.coast_max_drop_k),
+        "depth" + str(len(config.coast_depths)) + "to" + str(config.coast_depths[-1]),
+        "pre" + str(len(config.preheat_steps)),
+        "ladder" + str(len(config.ladder_steps)),
         "mildq" + str(config.moderate_quantile),
-        "mild" + str(config.moderate_steps[-1] if config.moderate_steps else "none"),
-        "const" + str(len(config.constant_steps)),
-        # The sag changes what a coast can reach, so a context that lacks it is not the
-        # same controller even with identical prices in front of it.
-        "sag" + str(plant.coast_sag_kwh),
+        "cold" + str(config.coast_min_outdoor_c),
         "smooth" + str(config.smooth_intervals),
         "horizon" + str(config.horizon_h),
     ]

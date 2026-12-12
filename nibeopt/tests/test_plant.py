@@ -92,27 +92,33 @@ def test_the_machine_refuses_to_let_a_deep_offset_run_away():
     """Measured 2026-12-04: the knob sat on -4 from 14:00 to 18:45 and the living room
     stopped at 21.79 C, about half a kelvin under the 22.3 C it held on offset 0.
 
-    The radiator law alone says that offset settles at 16.9 C, and the model planned a
-    four and a half hour glide on that basis. What actually happens is that the
-    machine's own controller sees the room falling, runs the compressor, and holds it.
-    The model needs the stall, because the stall is what the pump charges for.
+    The radiator law alone says that offset settles at 16.9 C. What actually happens is
+    that the machine's own controller sees the room falling, runs the compressor, and
+    holds it -- so the model needs a floor, and the floor it needs is the descent
+    budget below the hold (ADR-0017), not a 7 kWh sag below the curve.
     """
     plant, curve, actuator = core.Plant(), core.Curve(), core.Actuator()
     outdoor = 1.5
     start = 22.3
-    sag_floor = start - plant.coast_sag_kwh / plant.room_capacity_kwh_per_k
+    config = core.PlanConfig()
+    hold = core.hold_step_model(core.Comfort().target_c, outdoor, actuator, curve, plant)
+    floor = plant.equilibrium_room(curve.flow(outdoor) + actuator.flow_shift(hold), outdoor)
+    floor = floor - config.coast_max_drop_k
     cold_flow = curve.flow(outdoor) + actuator.flow_shift(-4)
     curve_flow = curve.flow(outdoor)
     room = start
-    for _ in range(16):
-        heat = plant.held_kw(cold_flow, room, outdoor, curve_flow, sag_floor, 0.25)
+    # Long enough to spend the whole budget: at 10 kWh/K and a 2.8 kW deficit the
+    # first kelvin takes about four hours, so the earlier four-interval-style fixtures
+    # were measuring the glide, not the floor.
+    for _ in range(80):
+        heat = plant.held_kw(cold_flow, room, outdoor, curve_flow, floor, 0.25)
         loss = plant.envelope_kw_per_k * (room - outdoor)
         room = room + (heat - loss) * 0.25 / plant.room_capacity_kwh_per_k
-    assert room == pytest.approx(sag_floor, abs=0.15), (
-        "the coast should stall at the sag floor, got " + str(round(room, 2))
+    assert room == pytest.approx(floor, abs=0.15), (
+        "the coast should stall at the coast floor, got " + str(round(room, 2))
     )
-    assert room > plant.equilibrium_room(cold_flow, outdoor) + 3.0, (
-        "and far above where the offset alone would take it"
+    assert room > plant.equilibrium_room(cold_flow, outdoor) + 2.0, (
+        "and well above where the offset alone would take it"
     )
 
 
@@ -125,23 +131,23 @@ def test_a_room_the_curve_cannot_hold_gets_no_help_from_the_floor():
     plant, curve = core.Plant(), core.Curve()
     outdoor = 1.5
     room = 25.0
-    sag_floor = room - plant.coast_sag_kwh / plant.room_capacity_kwh_per_k
+    coast_floor = room - 0.7
     assert plant.heat_kw(curve.flow(outdoor), room) < plant.envelope_kw_per_k * (room - outdoor), (
         "fixture assumption: the curve cannot hold this room"
     )
     cold_flow = curve.flow(outdoor) - core.STEP_K
-    assert plant.held_kw(cold_flow, room, outdoor, curve.flow(outdoor), sag_floor, 0.25) == (
+    assert plant.held_kw(cold_flow, room, outdoor, curve.flow(outdoor), coast_floor, 0.25) == (
         pytest.approx(plant.heat_kw(cold_flow, room))
     )
 
 
-def test_a_room_above_the_sag_floor_is_coasting_normally():
+def test_a_room_above_the_coast_floor_is_coasting_normally():
     """Regression guard: the stall may not blunt a coast that has room left to give."""
     plant, curve, actuator = core.Plant(), core.Curve(), core.Actuator()
     outdoor = 4.0
     room = 21.5
-    sag_floor = room - plant.coast_sag_kwh / plant.room_capacity_kwh_per_k
+    coast_floor = room - 2.0
     flow = curve.flow(outdoor) + actuator.flow_shift(-1)
-    assert plant.held_kw(flow, room, outdoor, curve.flow(outdoor), sag_floor, 0.25) == pytest.approx(
+    assert plant.held_kw(flow, room, outdoor, curve.flow(outdoor), coast_floor, 0.25) == pytest.approx(
         plant.heat_kw(flow, room)
     )
