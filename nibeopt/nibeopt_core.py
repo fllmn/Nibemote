@@ -33,7 +33,7 @@ from typing import List, Optional, Sequence, Tuple
 # Bumped when the planner's *behaviour* changes without a default changing, so the
 # published fingerprint can tell a reloaded context from a stale one. The defaults
 # alone were not enough: the cost model changed twice without any of them moving.
-CORE_REV = "2026-12-13a"
+CORE_REV = "2026-12-13b"
 
 STEP_K = 1.9
 READINGS_PER_STEP = 12.75
@@ -804,11 +804,20 @@ class PlanConfig:
 
     interval_h: float = 0.25
     horizon_h: float = 24.0
-    # Price of changing the offset by one step, in SEK. It has to stay below what a
-    # step is worth over an expensive stretch, or the search can never justify any
-    # movement: one step is about 0.35 SEK/h of electricity, so 0.5 SEK per change
-    # made every coasting shape lose to sitting still.
-    move_penalty: float = 0.25
+    # Price of a *write*, in SEK -- not of a step. The knob is one absolute encoder
+    # placement on the panel menu, so a six-step jump and a one-step nudge cost the
+    # same: a charge that scales with distance was pricing a mechanism the machine
+    # does not have. What a write does buy is the risk of being wrong, so it stays
+    # charged; see ADR-0019.
+    move_penalty: float = 1.0
+    # Price of a *direction reversal*, in SEK, charged on top of the write. Every coast
+    # is a round trip -- down into the cheap block, back up after it -- and on this
+    # machine the flow setpoint coming back up is what asks the compressor to start
+    # again. Measured over six days: the pump starts 16-30 times a day on its own
+    # hysteresis while the controller writes 2-9 times, so this is a charge on the
+    # shape of the policy, not a model of the compressor. It is deliberately small:
+    # at 2.0 SEK it vetoes coasting altogether.
+    start_penalty: float = 0.5
     # How far below the hold's own equilibrium a coast may take the predicted room
     # before the machine is assumed to win the argument and hold it. This replaced a
     # 7 kWh "sag" that was one measurement (a -4 held for 4 h 45) wearing two hats --
@@ -818,7 +827,7 @@ class PlanConfig:
     # 2.0 K is deliberately modest: it is the budget at which the 2026-12-04 stretch
     # is still explained (0.7 K of give, plus the 2-3 h it took to give it), and it is
     # the number the probe service exists to move.
-    coast_max_drop_k: float = 2.0
+    coast_max_drop_k: float = 3.0
     # The depths the search may try, in steps below the hold. Seven steps is 13.3 K of
     # flow: at 0 C outdoor that is 26.7 C, near the bottom of the curve the pump is set
     # up for, and at 10 C outdoor below it. The menu is not the limit -- the descent
@@ -1092,6 +1101,25 @@ def _band_equilibrium(
     )
 
 
+def movement_cost(config, previous, prev_direction, step):
+    """What changing the offset to ``step`` costs, and the new direction.
+
+    A write costs the same whatever the distance, because the machine is sent one
+    absolute placement: the 2026-12 measurements say a 6-step write and a 1-step
+    write are the same panel interaction. Reversing direction costs an extra start
+    fee -- a coast is down and back up, and coming back up is what asks the
+    compressor to start again. Repeating the offset that is already on the knob is
+    free, which is what keeps a plan from being charged for standing still.
+    """
+    if previous is None or step == previous:
+        return 0.0, prev_direction
+    charge = config.move_penalty
+    if prev_direction and (step - previous) * prev_direction < 0:
+        charge += config.start_penalty
+    direction = 1 if step > previous else -1
+    return charge, direction
+
+
 def _simulate(
     schedule, room_c, prices, outdoor, upper_limits, lower_limits, normal_mask,
     target_mask, actuator, flow_curve, plant, comfort, config, current_step,
@@ -1128,6 +1156,7 @@ def _simulate(
     min_room = room
     min_room_normal = room
     previous = current_step
+    prev_direction = 0
     for k in range(len(schedule)):
         step = schedule[k]
         flow = flow_curve[k] + actuator.flow_shift(step)
@@ -1143,8 +1172,9 @@ def _simulate(
             # whole purpose is to make an overspent coast expensive.
             running_flow = flow if heat == plant.heat_kw(flow, room) else flow_curve[k]
         total += prices[k] * heat * interval / plant.cop(running_flow, outdoor[k])
-        if previous is not None:
-            total += config.move_penalty * abs(step - previous)
+        charge, direction = movement_cost(config, previous, prev_direction, step)
+        total += charge
+        prev_direction = direction
         room = room + (
             heat - plant.envelope_kw_per_k * (room - outdoor[k])
         ) * interval / plant.room_capacity_kwh_per_k
@@ -1706,6 +1736,8 @@ def fingerprint() -> str:
         "mildq" + str(config.moderate_quantile),
         "cold" + str(config.coast_min_outdoor_c),
         "smooth" + str(config.smooth_intervals),
+        "move" + str(config.move_penalty),
+        "start" + str(config.start_penalty),
         "horizon" + str(config.horizon_h),
     ]
     return "/".join(parts)

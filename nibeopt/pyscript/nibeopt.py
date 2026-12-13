@@ -109,7 +109,7 @@ CONFIG = {
     # The coast budget, in kelvin below the hold (ADR-0017). The old 7 kWh "sag" was one
     # 2026-12-04 measurement doing two jobs, and anchored on the curve it claimed a
     # deeper offset heats the house more. 2.0 K is what the probe service exists to move.
-    "coast_max_drop_k": 2.0,
+    "coast_max_drop_k": 3.0,
     # The slow estimator that corrects the model's own error, in steps per kelvin-hour
     # and clamped to a few steps. It is the "measured" half of the baseline: the model
     # gives the feedforward, this integrates what the plan predicted against what the
@@ -140,8 +140,9 @@ CONFIG = {
     "temp_min_c": 19.5,
     "temp_max_c": 22.5,
     "preheat_allowance": 1.0,
-    "weight_target": 1.0,
-    "move_penalty": 0.25,
+    "weight_target": 0.5,
+    "move_penalty": 1.0,
+    "start_penalty": 0.5,
 }
 
 MAIN_SCREEN = re.compile(r"^\s*\d+\.0")
@@ -722,6 +723,7 @@ def _model():
             interval_h=CONFIG["interval_h"],
             horizon_h=CONFIG["horizon_h"],
             move_penalty=CONFIG["move_penalty"],
+            start_penalty=CONFIG["start_penalty"],
             coast_max_drop_k=CONFIG["coast_max_drop_k"],
         ),
     )

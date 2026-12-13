@@ -84,7 +84,7 @@ anchored on the 37.7 °C reading at 4.1 °C outdoor.
 | `Curve` | outdoor temperature → flow setpoint, as a lookup with linear segments |
 | `Plant` | 1R1C house (10 kWh/K refitted against recorder history, 0.23 kW/K from the machine), radiator law with an exponent, Carnot-style COP, `equilibrium_room` — the steady-state question the band is judged on — and `held_kw`, the heat the pump delivers when it is defending a coast floor (`docs/adr/0013`, `0017`) |
 | `hold_step_model` / `hold_bias_update` | the baseline: the offset whose equilibrium holds the target, plus a slow integral of the plan's own prediction error, in steps (`docs/adr/0017`) |
-| `Comfort` | the owner's three numbers, `comfort_from_limits`: target 21.5 °C at 1.0 SEK/K/h, floor 19.5 °C reachable while coasting, ceiling 22.5 °C, +1.0 K preheat allowance on top of it, band bottom 20.5 °C derived as the midpoint of floor and target (filter tier outside expensive hours) |
+| `Comfort` | the owner's three numbers, `comfort_from_limits`: target 21.5 °C at 0.5 SEK/K/h, floor 19.5 °C reachable while coasting, ceiling 22.5 °C, +1.0 K preheat allowance on top of it, band bottom 20.5 °C derived as the midpoint of floor and target (filter tier outside expensive hours) |
 | `make_plan` | enumerates candidate schedules drawn around the hold (a constant-offset ladder plus preheat/coast shapes, deduplicated to the distinct ones — 31 on a mild day), simulates each, and prefers the cheapest that leaves the house able to hold the band over any that only holds the floor |
 | `decide` | mode, data health, manual override → write / hold with a reason |
 
@@ -100,15 +100,17 @@ rewarded even at equal price, and preheating is rewarded only when the price rat
 pays for the extra heat. Coasting is bounded twice over: the band governs normal operation, and during an
 expensive stretch the permitted range widens to the floor, because that is what a
 coast is for (see `docs/adr/0006` and `0007`). Inside the band the temperature is not
-free — 1.0 SEK per kelvin-hour below the 21.5 °C target — otherwise the cheapest plan
+free — 0.5 SEK per kelvin-hour below the target — otherwise the cheapest plan
 is always the coldest allowed one and the knob ratchets down a step a day. A step
-change costs 0.25 SEK, below what a step is worth across an expensive block, and short
-cheap gaps are merged so the knob does not flap. Once the plan has decided, it writes the
+change costs 1.0 SEK — the same whatever the distance, because the write is one absolute
+placement — and reversing direction costs another 0.5 SEK, since coming back up is what
+asks the compressor to start again (`docs/adr/0019`). Short cheap gaps are merged so the
+knob does not flap. Once the plan has decided, it writes the
 offset the shape asks for **now**, however far that is from where the knob sits: the
 plan is recomputed every quarter hour, so a coast that waits for the knob to walk to it
 is a coast that starts late, and every rung of that walk was another write
 (`docs/adr/0018-the-knob-moves-as-far-as-the-plan-wants.md`). What still bounds movement
-is the dwell gate below and the 0.25 SEK a step change costs the search.
+is the dwell gate below and the fees a write and a reversal cost the search.
 
 The coast is graded, and the thresholds are read off a 3 h moving average of the
 prices (see `docs/adr/0008-graded-coast.md`):
@@ -149,7 +151,7 @@ the centre was offset 0, the pump's own curve: on any day the curve did not hold
 house, every shaped candidate's quiet hours were out of band, so it lost to a constant
 setback and the plan came out flat.
 
-A coast may spend `coast_max_drop_k` (2.0 K) below the hold's own equilibrium before the
+A coast may spend `coast_max_drop_k` (3.0 K) below the hold's own equilibrium before the
 machine is assumed to stop it, and past that the pump holds the room and pays whatever
 that hour costs (`docs/adr/0013`, `docs/adr/0017`). The old budget was 7 kWh of "sag",
 one 2026-12-04 measurement doing two jobs: in energy it moved whenever the capacity was
@@ -360,7 +362,7 @@ wrote: `pyscript.nibeopt_plan` carries `core_fingerprint`, built from the module
 defaults and a revision:
 
 ```
-rev2026-12-12a/cap10.0/env0.23/drop2.0/depth7to7/pre2/ladder10/mildq40.0/cold-8.0/smooth12/horizon24.0
+rev2026-12-13b/cap10.0/env0.23/drop3.0/depth7to7/pre2/ladder10/mildq40.0/cold-8.0/smooth12/move1.0/start0.5/horizon24.0
 ```
 
 A fingerprint that does not match, or a `notes` count of candidates the current code
@@ -457,7 +459,8 @@ not under CPython. Three consequences, each learned by loading it on the machine
   for −7 is 13.5 °C, which three hours does not come close to. Read twice: the budget is
   conservative rather than binding, and the model is pessimistic at depth — it will
   refuse a coast the house would have tolerated. What one mild night cannot say is how
-  a −10 °C night answers, so the budget stays 2.0 K until a cold one is on the record.
+  a −10 °C night answers. The budget went to 3.0 K anyway (ADR-0019), because the closed
+  loop shows the depth menu stops binding at 3 K and the comfort is identical.
 - **The model's own equilibrium is 0.7–0.9 K cold at 1–3 °C outdoor.** Measured
   2026-12-04: offset 0 held 22.3 °C where the model predicts 21.39 °C, so the hold a
   coast lands on is that much too low: the plan glides to ~20.7 °C where the house
@@ -531,8 +534,8 @@ nibeopt/
 │   ├── nibeopt.py       the app: reads entities, plans, decides, writes
 │   └── vvm300-calibrate.py  one-off measurement, never imported by the app
 ├── ha/                  the script replacement, the mode helper and the temperature helpers
-├── tests/               121 tests: quantiser, plant, planner, policy, panel, arbitrage,
+├── tests/               125 tests: quantiser, plant, planner, policy, panel, arbitrage,
 │                        comfort limits, hold and descent budget
-├── docs/adr/            eighteen decisions worth not re-litigating
+├── docs/adr/            nineteen decisions worth not re-litigating
 └── GLOSSARY.md          the vocabulary: curve offset, step, reading, base, hold
 ```

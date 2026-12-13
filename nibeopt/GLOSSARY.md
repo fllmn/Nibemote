@@ -182,6 +182,20 @@ minutes of the previous one and five in one 75-minute stretch alternating betwee
 two offsets. Releasing a setback is exempt.
 _Avoid_: cooldown, throttle, debounce
 
+**Write fee**:
+1.0 SEK charged by the planner for changing the offset, whatever the distance: a
+write is one absolute encoder placement, so a six-step jump and a one-step nudge
+cost the machine the same. Repeating the offset already on the knob is free.
+_Avoid_: move penalty, step cost
+
+**Start fee**:
+0.5 SEK charged on top of a write when the offset reverses direction. Every coast
+is a round trip, and coming back up is what asks the compressor to start again. It
+is a preference for fewer, deeper round trips, not a model of the compressor: the
+pump starts 16-30 times a day on its own hysteresis while the controller writes
+2-9 times (`docs/adr/0019`).
+_Avoid_: compressor cost, cycle penalty
+
 **Arbitrage**:
 The achieved price advantage, in SEK/kWh: the day's plain mean price minus the
 mean price the compressor actually ran at, weighted by its runtime. The one

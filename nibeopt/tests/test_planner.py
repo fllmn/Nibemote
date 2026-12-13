@@ -261,7 +261,10 @@ def test_the_descent_budget_is_kelvin_so_no_mass_can_spend_more_than_it():
             "capacity " + str(capacity) + " spent more than the budget: " + str(round(drop, 2))
         )
         drops.append(round(drop, 3))
-    assert drops == sorted(drops, reverse=True), (
+    # Within a tenth of a kelvin: the movement charge is a fixed fee per write now, so
+    # two candidate shapes that differ by 0.03 K of predicted dip can rank either way
+    # without that meaning anything.
+    assert drops[0] >= drops[1] - 0.1 and drops[1] >= drops[2] - 0.1, (
         "a bigger mass should spend the budget no faster: " + str(drops)
     )
 
@@ -355,14 +358,26 @@ def test_leaving_the_current_offset_costs_one_move():
     assert cost_with(-1) < cost_with(0)
 
 
-def test_an_expensive_stretch_still_moves_the_knob():
-    """The charge is a move penalty, not a lock: when the peak is still ahead the
-    plan holds the curve now and takes the coast when it arrives."""
-    prices = [1.9] * 24 + [3.2] * 24 + [1.9] * 48
-    plan = core.make_plan(room_c=21.7, prices=prices, outdoor=[4.0] * 96, current_step=0,
-                          comfort=core.Comfort(floor=19.5),
-                          plant=core.Plant(room_capacity_kwh_per_k=10.0))
-    assert min(plan.offsets) < 0, "the peak should still be coasted"
+def test_the_write_and_start_fees_draw_the_line_at_a_real_peak():
+    """A round trip costs two writes and one start, so the spread has to clear it.
+
+    Under the old per-step charge a 1.3 SEK/kWh evening still paid for a coast. At
+    one fee per write plus one per reversal (ADR-0019) the round trip costs 2.50 SEK,
+    and a 6 h block at 3.2 against 1.9 saves less than that -- so holding is the
+    honest answer, not a bug. The line is a line, not a lock: a 4.0 SEK peak still
+    coasts, and pays.
+    """
+    comfort = core.Comfort(floor=19.5)
+    plant = core.Plant(room_capacity_kwh_per_k=10.0)
+    mild = [1.9] * 24 + [3.2] * 24 + [1.9] * 48
+    steep = [1.9] * 24 + [4.0] * 24 + [1.9] * 48
+    flat = core.make_plan(room_c=21.7, prices=mild, outdoor=[4.0] * 96, current_step=0,
+                          comfort=comfort, plant=plant)
+    plan = core.make_plan(room_c=21.7, prices=steep, outdoor=[4.0] * 96, current_step=0,
+                          comfort=comfort, plant=plant)
+    assert min(flat.offsets) == flat.hold_step, "a 1.3 SEK spread no longer pays for a round trip"
+    assert min(plan.offsets) < plan.hold_step, "a 2.1 SEK spread has to coast"
+    assert plan.hold_cost - plan.cost > 1.0, "and has to pay for the fees it spends"
     assert plan.first_step == 0, "but not before it is worth the move"
 
 
@@ -437,13 +452,14 @@ def test_a_coast_stalls_instead_of_reaching_the_offsets_equilibrium():
     stopped at 21.83 C. Without the stall the model spends a glide the machine will not
     give it, and then prices the coast as free right through a peak it is paying for.
 
-    The fixture is fifteen hours rather than the original six, because the budget is
-    spent at about a quarter of a kelvin an hour: in six hours the room is still on its
-    way down, which measures the glide and not the floor.
+    The fixture is thirty hours rather than the original six, because the budget is
+    spent at about a quarter of a kelvin an hour and the last of it slower still: in
+    six hours the room is still on its way down, which measures the glide and not the
+    floor. A 3 K budget (ADR-0019) needs the longer run.
     """
     plant, curve, actuator = core.Plant(), core.Curve(), core.Actuator()
     comfort, config = core.Comfort(), core.PlanConfig()
-    length = 60
+    length = 120
     outdoor = [1.5] * length
     prices = [6.4] * length
     flow_curve = [curve.flow(value) for value in outdoor]
@@ -465,8 +481,10 @@ def test_a_coast_stalls_instead_of_reaching_the_offsets_equilibrium():
         "a flat -4 should stall at the hold less the descent budget, got "
         + str(round(min_room, 2))
     )
-    assert min_room > plant.equilibrium_room(curve.flow(1.5) + actuator.flow_shift(-4), 1.5) + 2.0, (
-        "and well above the offset's own equilibrium, which is where the radiator law goes"
+    # Above the offset's own equilibrium, which is where the radiator law goes -- by a
+    # kelvin rather than two now that the budget is 3 K (ADR-0019).
+    assert min_room > plant.equilibrium_room(curve.flow(1.5) + actuator.flow_shift(-4), 1.5) + 1.0, (
+        "and above the offset's own equilibrium, which is where the radiator law goes"
     )
 
 
@@ -558,3 +576,45 @@ def test_a_coast_is_cheaper_than_holding_the_knob_by_more_than_a_write_costs():
                           current_step=0)
     assert min(plan.offsets) < 0
     assert plan.hold_cost - plan.cost > 5.0
+
+
+def test_a_write_costs_the_same_whatever_the_distance():
+    """The knob is one absolute placement, so a 7-step write is not seven writes."""
+    config = core.PlanConfig()
+    near, _ = core.movement_cost(config, 0, 0, 1)
+    far, _ = core.movement_cost(config, 0, 0, 7)
+    assert near == far == config.move_penalty
+
+
+def test_reversing_direction_pays_the_start_fee_on_top():
+    """A coast is down and back up, and coming back up is what starts the compressor."""
+    config = core.PlanConfig()
+    down, direction = core.movement_cost(config, 0, 0, -6)
+    assert down == config.move_penalty and direction == -1
+    further, direction = core.movement_cost(config, -6, direction, -8)
+    assert further == config.move_penalty, "continuing the same way is not a start"
+    back, _ = core.movement_cost(config, -8, direction, -3)
+    assert back == config.move_penalty + config.start_penalty
+
+
+def test_standing_still_is_free():
+    config = core.PlanConfig()
+    charge, direction = core.movement_cost(config, -3, -1, -3)
+    assert charge == 0.0 and direction == -1, "re-commanding the offset costs nothing"
+    # With nothing on the knob there is nothing to leave, so the first interval of a
+    # schedule is charged only when `current_step` says where the knob is.
+    assert core.movement_cost(config, None, 0, -7) == (0.0, 0)
+
+
+def test_a_huge_start_fee_vetoes_coasting():
+    """The fee is a policy knob, so it has to be able to say no -- and to be turned
+    back down again. At 10 SEK per reversal a round trip is 12 SEK of fees against a
+    4 SEK peak, and the plan sits still."""
+    prices = [1.9] * 24 + [4.5] * 24 + [1.9] * 48
+    comfort = core.Comfort(floor=19.5)
+    plant = core.Plant(room_capacity_kwh_per_k=10.0)
+    for fee, coasts in ((0.5, True), (10.0, False)):
+        plan = core.make_plan(room_c=21.7, prices=prices, outdoor=[4.0] * 96, current_step=0,
+                             comfort=comfort, plant=plant,
+                             config=core.PlanConfig(start_penalty=fee))
+        assert (min(plan.offsets) < plan.hold_step) is coasts, "fee " + str(fee)

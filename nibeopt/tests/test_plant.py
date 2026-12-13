@@ -108,17 +108,20 @@ def test_the_machine_refuses_to_let_a_deep_offset_run_away():
     curve_flow = curve.flow(outdoor)
     room = start
     # Long enough to spend the whole budget: at 10 kWh/K and a 2.8 kW deficit the
-    # first kelvin takes about four hours, so the earlier four-interval-style fixtures
-    # were measuring the glide, not the floor.
-    for _ in range(80):
+    # first kelvin takes about four hours and the last one takes longer, so 40 h for a
+    # 3 K budget (ADR-0019 raised it from 2 K, where 20 h was enough).
+    for _ in range(160):
         heat = plant.held_kw(cold_flow, room, outdoor, curve_flow, floor, 0.25)
         loss = plant.envelope_kw_per_k * (room - outdoor)
         room = room + (heat - loss) * 0.25 / plant.room_capacity_kwh_per_k
     assert room == pytest.approx(floor, abs=0.15), (
         "the coast should stall at the coast floor, got " + str(round(room, 2))
     )
-    assert room > plant.equilibrium_room(cold_flow, outdoor) + 2.0, (
-        "and well above where the offset alone would take it"
+    # Well above where the offset alone would settle. The margin shrank when the budget
+    # went to 3 K (ADR-0019): the floor now reaches most of the way down to the radiator
+    # law's answer, which is the point of a wider budget.
+    assert room > plant.equilibrium_room(cold_flow, outdoor) + 1.0, (
+        "and above where the offset alone would take it"
     )
 
 
