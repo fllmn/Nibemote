@@ -141,7 +141,6 @@ CONFIG = {
     "temp_max_c": 22.5,
     "preheat_allowance": 1.0,
     "weight_target": 1.0,
-    "max_move_steps": 2,
     "move_penalty": 0.25,
 }
 
@@ -722,7 +721,6 @@ def _model():
         config=core.PlanConfig(
             interval_h=CONFIG["interval_h"],
             horizon_h=CONFIG["horizon_h"],
-            max_move_steps=CONFIG["max_move_steps"],
             move_penalty=CONFIG["move_penalty"],
             coast_max_drop_k=CONFIG["coast_max_drop_k"],
         ),

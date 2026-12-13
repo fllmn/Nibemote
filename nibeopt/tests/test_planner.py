@@ -24,17 +24,39 @@ def spend_of(offsets, prices, outdoor, room0, plant, curve, actuator):
     return total
 
 
-def test_plan_covers_the_horizon_and_respects_the_move_limit():
+def test_plan_covers_the_horizon():
     length = 48
     plan = core.make_plan(
         room_c=21.0, prices=flat(length, 1.0), outdoor=flat(length, 0.0), current_step=0
     )
     assert len(plan.offsets) == length
     assert len(plan.room) == length + 1
-    previous = 0
-    for step in plan.offsets:
-        assert abs(step - previous) <= core.PlanConfig().max_move_steps
-        previous = step
+
+
+def test_a_coast_starts_at_its_rung_instead_of_walking_toward_it():
+    """The move limit is gone, and this is the case that retired it.
+
+    The planner used to allow the first step at most two steps from where the knob
+    sat, so a coast that began *now* arrived three writes late, with the first quarter
+    of the expensive block spent at the wrong offset -- and the ladder was not free,
+    each rung was another write. Where the knob is must not change what the plan
+    thinks the house needs; ADR-0018.
+    """
+    length = 96
+    prices = [4.5] * 24 + [1.0] * (length - 24)
+    outdoor = [0.0] * length
+    plans = []
+    for current in (0, 4, 8):
+        plans.append(
+            core.make_plan(room_c=21.0, prices=prices, outdoor=outdoor, current_step=current)
+        )
+    rung = min(plans[0].offsets)
+    for plan in plans:
+        assert plan.first_step == rung, (
+            "the first step should be the rung the shape asks for, not a step toward it"
+        )
+    # And the jump really is bigger than the two steps the old limit allowed.
+    assert abs(plans[2].first_step - 8) > 2
 
 
 def test_constant_prices_settle_at_the_bottom_of_the_band_and_stop_moving():

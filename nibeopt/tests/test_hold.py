@@ -174,7 +174,6 @@ def test_the_candidate_menu_has_no_duplicates():
         core._expensive_mask(prices, 2.5, config),
         actuator,
         config,
-        0,
         plan.hold_step,
         plan.coast_depth,
     )

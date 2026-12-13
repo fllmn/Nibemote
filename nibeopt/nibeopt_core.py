@@ -33,7 +33,7 @@ from typing import List, Optional, Sequence, Tuple
 # Bumped when the planner's *behaviour* changes without a default changing, so the
 # published fingerprint can tell a reloaded context from a stale one. The defaults
 # alone were not enough: the cost model changed twice without any of them moving.
-CORE_REV = "2026-12-12a"
+CORE_REV = "2026-12-13a"
 
 STEP_K = 1.9
 READINGS_PER_STEP = 12.75
@@ -804,7 +804,6 @@ class PlanConfig:
 
     interval_h: float = 0.25
     horizon_h: float = 24.0
-    max_move_steps: int = 2
     # Price of changing the offset by one step, in SEK. It has to stay below what a
     # step is worth over an expensive stretch, or the search can never justify any
     # movement: one step is about 0.35 SEK/h of electricity, so 0.5 SEK per change
@@ -950,7 +949,7 @@ def _expensive_mask(prices, threshold, config):
     return mask
 
 
-def _schedules(prices, expensive_mask, moderate_mask, actuator, config, current_step, hold, max_depth):
+def _schedules(prices, expensive_mask, moderate_mask, actuator, config, hold, max_depth):
     """Candidate offset schedules, all of them drawn around the hold.
 
     Three families:
@@ -969,11 +968,15 @@ def _schedules(prices, expensive_mask, moderate_mask, actuator, config, current_
 
     ``max_depth`` is what the outdoor interlock and the descent budget allow on this
     horizon; the depth menu in ``PlanConfig`` is the ceiling, not the answer.
+
+    A shape's first interval is its own offset, clamped only to what the knob can
+    physically reach. There used to be a per-tick move limit (two steps) on top of
+    that, which made the plan's own answer unreachable: a coast that starts in two
+    hours is commanded by the tick that starts it, and with the limit that tick could
+    only walk toward the rung -- three writes to arrive, each one charged, and the
+    first quarter of the block spent at the wrong offset. See ADR-0018.
     """
     length = len(prices)
-    window = int(config.max_move_steps)
-    low = current_step - window
-    high = current_step + window
 
     # clamp() rebuilds the reachable set every call and curve.flow() rebuilds and
     # sorts its table every call. Both are schedule-independent, and under
@@ -983,7 +986,7 @@ def _schedules(prices, expensive_mask, moderate_mask, actuator, config, current_
     for depth in config.coast_depths:
         if depth <= max_depth:
             depths.append(depth)
-    wanted = [hold, current_step]
+    wanted = [hold]
     for offset in config.ladder_steps:
         wanted.append(hold + offset)
     for depth in depths:
@@ -993,17 +996,11 @@ def _schedules(prices, expensive_mask, moderate_mask, actuator, config, current_
     clamped = {}
     for step in wanted:
         clamped[step] = actuator.clamp(step)
-    coldest = actuator.min_step()
-    warmest = actuator.max_step()
     base = clamped[hold]
-
-    def first_step(step):
-        return max(coldest, min(warmest, max(low, min(high, step))))
 
     schedules = []
     for offset in config.ladder_steps:
         schedule = [clamped[hold + offset]] * length
-        schedule[0] = first_step(schedule[0])
         schedules.append(schedule)
 
     for lead_h in config.preheat_leads_h:
@@ -1026,7 +1023,6 @@ def _schedules(prices, expensive_mask, moderate_mask, actuator, config, current_
                             schedule.append(warm)
                         else:
                             schedule.append(base)
-                schedule[0] = first_step(schedule[0])
                 schedules.append(schedule)
 
     for depth in depths:
@@ -1037,7 +1033,6 @@ def _schedules(prices, expensive_mask, moderate_mask, actuator, config, current_
                 schedule.append(coast)
             else:
                 schedule.append(base)
-        schedule[0] = first_step(schedule[0])
         schedules.append(schedule)
 
     # The families overlap: a preheat pair with nothing to preheat *is* the graded
@@ -1180,10 +1175,12 @@ def make_plan(
 ) -> Plan:
     """Pick the cheapest feasible schedule from a bounded candidate set.
 
-    Same contract as ever: only ``first_step`` is written, and the first step is
-    always within the move limit of where the knob is. The difference from a
-    dynamic program is that the plan is one of a few dozen shapes rather than the
-    optimum over all 21^N paths; that is the price of running inside pyscript.
+    Same contract as ever: only ``first_step`` is written, and it is the shape's own
+    offset for now -- as far from where the knob sits as the shape says, because the
+    plan is recomputed every quarter hour and a coast that waits for the knob to catch
+    up is a coast that starts late (ADR-0018). The difference from a dynamic program is
+    that the plan is one of a few dozen shapes rather than the optimum over all 21^N
+    paths; that is the price of running inside pyscript.
     """
     actuator = actuator or Actuator()
     curve = curve or Curve()
@@ -1288,7 +1285,7 @@ def make_plan(
         if worst_normal is None or curve_equilibrium[k] < curve_equilibrium[worst_normal]:
             worst_normal = k
     schedules = _schedules(
-        prices, expensive_mask, moderate_mask, actuator, config, current, hold, max_depth
+        prices, expensive_mask, moderate_mask, actuator, config, hold, max_depth
     )
 
     # What staying put costs, priced exactly like a candidate so the difference is a
@@ -1445,11 +1442,10 @@ def make_plan(
 def origin_step(actuator, last_step, knob_reading):
     """Where the knob is now: the last offset we commanded, else its echo.
 
-    A fresh install has commanded nothing, and assuming offset 0 while the panel
-    sits at -4 would let the first write cross four steps in one tick, which is
-    exactly what the move limit exists to prevent. The echo is not a readback, so
-    it is used only as the starting point for that limit, never as the current
-    setting of record.
+    A fresh install has commanded nothing, and assuming offset 0 while the panel sits
+    at -4 makes the plan think the knob is four steps from where it is: it would call
+    an offset the knob already holds a move, and write it again. The echo is not a
+    readback, so it is used only as the starting point, never as the setting of record.
     """
     if last_step is not None:
         return int(last_step)

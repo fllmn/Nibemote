@@ -103,10 +103,12 @@ coast is for (see `docs/adr/0006` and `0007`). Inside the band the temperature i
 free — 1.0 SEK per kelvin-hour below the 21.5 °C target — otherwise the cheapest plan
 is always the coldest allowed one and the knob ratchets down a step a day. A step
 change costs 0.25 SEK, below what a step is worth across an expensive block, and short
-cheap gaps are merged so the knob does not flap. The move **from where the knob
-currently is** is charged too: without that, a price wobble worth a hundredth of a krona
-flipped the first offset and the pump was written twice an hour
-(`docs/adr/0011-self-demotion.md`).
+cheap gaps are merged so the knob does not flap. Once the plan has decided, it writes the
+offset the shape asks for **now**, however far that is from where the knob sits: the
+plan is recomputed every quarter hour, so a coast that waits for the knob to walk to it
+is a coast that starts late, and every rung of that walk was another write
+(`docs/adr/0018-the-knob-moves-as-far-as-the-plan-wants.md`). What still bounds movement
+is the dwell gate below and the 0.25 SEK a step change costs the search.
 
 The coast is graded, and the thresholds are read off a 3 h moving average of the
 prices (see `docs/adr/0008-graded-coast.md`):
@@ -529,8 +531,8 @@ nibeopt/
 │   ├── nibeopt.py       the app: reads entities, plans, decides, writes
 │   └── vvm300-calibrate.py  one-off measurement, never imported by the app
 ├── ha/                  the script replacement, the mode helper and the temperature helpers
-├── tests/               118 tests: quantiser, plant, planner, policy, panel, arbitrage,
+├── tests/               121 tests: quantiser, plant, planner, policy, panel, arbitrage,
 │                        comfort limits, hold and descent budget
-├── docs/adr/            seventeen decisions worth not re-litigating
+├── docs/adr/            eighteen decisions worth not re-litigating
 └── GLOSSARY.md          the vocabulary: curve offset, step, reading, base, hold
 ```
