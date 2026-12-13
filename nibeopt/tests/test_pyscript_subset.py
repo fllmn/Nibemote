@@ -163,3 +163,21 @@ def undefined_globals(name):
 def test_nothing_reads_a_name_the_file_never_binds():
     offenders = [problem for name in SOURCES for problem in undefined_globals(name)]
     assert offenders == [], "undefined names would fail at runtime: " + str(offenders)
+
+
+def test_a_finished_stretch_is_published_before_the_next_one_starts():
+    """The measurement lives at the *end* of a held offset, so it has to be kept.
+
+    `_stretch_update` reset its window in place, which threw the finished number away:
+    the probe that held -7 for three hours lost its drop the moment the plan wrote the
+    next offset. Text-level, like the trigger check above, because the app is never
+    executed by the tests -- what it protects is the ordering that makes the record
+    survive, which is one line and easy to lose in a refactor.
+    """
+    source = (ROOT / "pyscript" / "nibeopt.py").read_text(encoding="utf-8")
+    body = source.split("def _stretch_update", 1)[1].split("def _finish_stretch", 1)[0]
+    finished = body.find("_finish_stretch(now")
+    reset = body.find('_stretch["offset"] = offset')
+    assert finished != -1, "the stretch recorder never publishes what it measured"
+    assert finished < reset, "the finished stretch has to be published before the reset"
+    assert 'state.set(\n        "pyscript.nibeopt_stretch_last"' in source

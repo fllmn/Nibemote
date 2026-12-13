@@ -630,6 +630,7 @@ def _stretch_update(now, offset, room, outdoor_c):
     if offset is None:
         return
     if _stretch["offset"] != offset:
+        _finish_stretch(now, room, outdoor_c)
         _stretch["offset"] = offset
         _stretch["at"] = now
         _stretch["room"] = room
@@ -654,6 +655,41 @@ def _stretch_update(now, offset, room, outdoor_c):
             "drop_k": round(drop, 2),
             "budget_k": CONFIG["coast_max_drop_k"],
             "outdoor_c": None if outdoor_c is None else round(outdoor_c, 1),
+        },
+    )
+
+
+def _finish_stretch(now, room, outdoor_c):
+    """Publish the stretch that just ended, before the next one starts.
+
+    The number worth having is the one at the *end* of a held offset, and resetting in
+    place threw it away: the probe that held -7 from 22:52 to 01:52 on 2026-12-12 was
+    overwritten the moment the plan wrote its next offset, and the drop had to be
+    recovered from the recorder's history instead. So `nibeopt_stretch` is the stretch
+    running now, and `nibeopt_stretch_last` is the last one that actually completed.
+    """
+    at = _stretch["at"]
+    start = _stretch["room"]
+    offset = _stretch["offset"]
+    if at is None or start is None or offset is None or room is None:
+        return
+    hours = (now - at).total_seconds() / 3600.0
+    if hours < 0.25:
+        return
+    state.set(
+        "pyscript.nibeopt_stretch_last",
+        str(round(hours, 2)),
+        {
+            "friendly_name": "nibeopt last held stretch",
+            "unit_of_measurement": "h",
+            "icon": "mdi:history",
+            "offset": offset,
+            "room_start": round(start, 2),
+            "room_end": round(room, 2),
+            "drop_k": round(start - room, 2),
+            "budget_k": CONFIG["coast_max_drop_k"],
+            "outdoor_c": None if outdoor_c is None else round(outdoor_c, 1),
+            "ended": now.isoformat(),
         },
     )
 
@@ -1302,16 +1338,20 @@ def nibeopt_tick(trigger=""):
     # A running probe outranks the plan: it exists to hold one offset long enough to
     # measure what the house does with it.
     probe_step = _probe_step(now)
-    if probe_step is not None:
+    probe = core.probe_decision(probe_step, mode, last_step)
+    if probe_step is not None and probe is None:
+        # The mode outranks the probe. Left running, a probe would write for its
+        # remaining hours in `shadow`, which is the one promise that mode makes.
+        log.warning(
+            "nibeopt: probe holding %s dropped, mode is %s", _signed(probe_step), mode
+        )
+        _probe["until"] = None
+        _probe["step"] = None
+    if probe is not None:
         advisories.append(
             "probe: holding offset " + _signed(probe_step) + " for the measurement"
         )
-        decision = core.Decision(
-            write=probe_step != last_step,
-            step=probe_step,
-            reason="probe",
-            advisories=tuple(advisories),
-        )
+        decision = core.probe_decision(probe_step, mode, last_step, advisories)
 
     wrote = None
     if decision.write:

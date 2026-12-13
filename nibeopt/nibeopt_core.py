@@ -1567,6 +1567,24 @@ def _sign(step) -> str:
     return ("+" + str(value)) if value > 0 else str(value)
 
 
+def probe_decision(step, mode, last_step, advisories=()):
+    """The probe's decision, or None when the plan keeps the knob.
+
+    A probe is a measurement, not an authority, so the mode outranks it: `off` and
+    `shadow` exist to stop writes, and a running probe used to be the exception that
+    wrote anyway. It is also a *held* offset, which means re-commanding the same step
+    is not a write -- otherwise every tick would poke the knob for nothing.
+    """
+    if step is None or mode != MODE_ACT:
+        return None
+    return Decision(
+        write=int(step) != last_step,
+        step=int(step),
+        reason="probe",
+        advisories=tuple(advisories),
+    )
+
+
 def decide(
     *,
     plan: Plan,

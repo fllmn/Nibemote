@@ -241,3 +241,20 @@ def test_an_unpriced_plan_is_not_gated_on_gain():
         health=core.Health(mode=core.MODE_ACT, last_step=0, since_write_s=600.0),
     )
     assert decision.write is True
+
+
+def test_a_probe_cannot_write_where_the_mode_forbids_it():
+    """`shadow` writes nothing, with no asterisk.
+
+    A probe deliberately outranks the plan -- it exists to hold one offset long enough
+    to measure it -- but it used to outrank the *mode* too, so a probe left running
+    kept writing after the owner turned the controller down. The mode wins; the app
+    drops the probe when it refuses.
+    """
+    assert core.probe_decision(None, core.MODE_ACT, 0) is None
+    for mode in (core.MODE_OFF, core.MODE_SHADOW, core.MODE_ADVISE):
+        assert core.probe_decision(-7, mode, 0) is None, mode + " must not write"
+    decision = core.probe_decision(-7, core.MODE_ACT, 0)
+    assert decision.write and decision.step == -7 and decision.reason == "probe"
+    # Re-commanding the offset the knob already holds is not a write.
+    assert core.probe_decision(-7, core.MODE_ACT, -7).write is False

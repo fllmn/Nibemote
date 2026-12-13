@@ -269,6 +269,7 @@ Publishes (as `pyscript.*` entities, so no template helpers are needed):
 | `pyscript.nibeopt_runtime_h` | compressor hours so far today, which is what the arbitrage is weighted over |
 | `pyscript.nibeopt_hold_bias` | the slow correction to the hold, in steps, persisted across reloads |
 | `pyscript.nibeopt_stretch` | the offset currently held and what the room has done with it: `offset`, `room_start`, `room_now`, `drop_k`, `budget_k`, `outdoor_c`, and the hours as its state — the evidence the descent budget is argued from |
+| `pyscript.nibeopt_stretch_last` | the last held offset that *finished*: same attributes plus `room_end` and `ended`, because the number worth having is the one at the end of a stretch and the running one resets when the plan writes its next offset |
 
 The charge point the forecast measures against is `input_number.nibeopt_dhw_charge_start`
 (30–55 °C, default 40 from the measured start at 39.9), so it can be moved from the
@@ -445,13 +446,16 @@ not under CPython. Three consequences, each learned by loading it on the machine
   It is still one mild evening, not a fit: the recorder keeps 10 days and the room
   sensor only exists since 2026-11-25. Raise `purge_keep_days` and let `pyscript.nibeopt_curve_offset` accumulate
   statistics; refit later.
-- **One step is coarse, and the descent budget is a claim, not a measurement.** The
-  budget is 2.0 K below the hold (ADR-0017), inferred from a single 2026-12-04 stretch
-  where a −4 gave the room 0.7 K and stopped. The radiator law says a −7 would give
-  5.5 K; the machine's own controller says it will push back. Which of those is true for
-  a deep offset is exactly what `pyscript.nibeopt_probe` and `pyscript.nibeopt_stretch`
-  exist to answer, and until an hour of held −6 or −7 is on the record, the budget is
-  deliberately the conservative number.
+- **One step is coarse, and the descent budget is a claim, not a measurement — but it
+  now has a measurement behind it.** Probed 2026-12-12 22:52–01:52: offset −7 (the hold
+  is −3, so depth 4) held for three hours at −2.3…−2.6 °C outdoor took the room from
+  18.55 to 18.01 °C — **0.55 K against the 2.0 K budget**, falling 0.27 K/h then
+  0.13 K/h as it settled. The same offset modelled from 18.62 gives 0.82 K, so the
+  radiator law over-predicts the sag at depth by about 40 %, and its own equilibrium
+  for −7 is 13.5 °C, which three hours does not come close to. Read twice: the budget is
+  conservative rather than binding, and the model is pessimistic at depth — it will
+  refuse a coast the house would have tolerated. What one mild night cannot say is how
+  a −10 °C night answers, so the budget stays 2.0 K until a cold one is on the record.
 - **The model's own equilibrium is 0.7–0.9 K cold at 1–3 °C outdoor.** Measured
   2026-12-04: offset 0 held 22.3 °C where the model predicts 21.39 °C, so the hold a
   coast lands on is that much too low: the plan glides to ~20.7 °C where the house
@@ -502,9 +506,11 @@ not under CPython. Three consequences, each learned by loading it on the machine
   Half of this is now done live: `pyscript.nibeopt_hold_bias` integrates the model's own
   error instead of waiting for a refit (ADR-0017). The capacity and the envelope still
   are not fitted.
-- Run a probe: `pyscript.nibeopt_probe(depth=6, hours=4)` in `act`, then read
-  `pyscript.nibeopt_stretch`. That single stretch decides whether the 2.0 K descent
-  budget is right, and whether a depth of −7 is a coast or a fantasy.
+- Run the same probe on a cold night. One 2026-12-12 stretch (−7 for 3 h at −2.5 °C
+  outdoor, 0.55 K of a 2.0 K budget) says the budget is conservative; it does not say
+  what −10 °C does, which is when the machine's own controller is most likely to push
+  back. `pyscript.nibeopt_probe(depth=6, hours=4)` in `act`, then read
+  `pyscript.nibeopt_stretch_last`.
 - Decide whether the DHW priority windows are worth modelling once `act` data exists.
 - Refit the base curve or the envelope against 2026-12-04, where offset 0 held
   22.3 °C at 1.5 °C outdoor and the model predicts 21.39 °C. Until then every plan
