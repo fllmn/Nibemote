@@ -188,6 +188,19 @@ write is one absolute encoder placement, so a six-step jump and a one-step nudge
 cost the machine the same. Repeating the offset already on the knob is free.
 _Avoid_: move penalty, step cost
 
+**Flow lag**:
+How long the heat takes to follow the knob: the offset moves the flow setpoint the
+machine aims at, and its own controller walks there over tens of minutes. Modelled
+as a first-order advance with `flow_lag_min` (45 min). The reason a coast has to be
+commanded before the price rises (`docs/adr/0020`).
+_Avoid_: dead time, delay, ramp
+
+**Coast lead**:
+How far ahead of an expensive stretch the coast starts, `coast_lead_min` (90 min).
+The mask is extended backwards only: entering early spends heat that was going to
+be spent anyway, while returning early would buy expensive heat for nothing.
+_Avoid_: preheat, head start
+
 **Start fee**:
 0.5 SEK charged on top of a write when the offset reverses direction. Every coast
 is a round trip, and coming back up is what asks the compressor to start again. It

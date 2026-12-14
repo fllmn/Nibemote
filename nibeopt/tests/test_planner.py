@@ -50,12 +50,13 @@ def test_a_coast_starts_at_its_rung_instead_of_walking_toward_it():
         plans.append(
             core.make_plan(room_c=21.0, prices=prices, outdoor=outdoor, current_step=current)
         )
-    rung = min(plans[0].offsets)
     for plan in plans:
-        assert plan.first_step == rung, (
-            "the first step should be the rung the shape asks for, not a step toward it"
+        assert plan.first_step <= plan.hold_step - 2, (
+            "the first step should be a coast, not a step toward one"
         )
-    # And the jump really is bigger than the two steps the old limit allowed.
+    # And the jump really is bigger than the two steps the old limit allowed. Which rung
+    # it lands on depends on where the knob is, because the flow lag makes a longer
+    # travel slower to deliver -- that is the machine, not the limit.
     assert abs(plans[2].first_step - 8) > 2
 
 
@@ -221,7 +222,14 @@ def test_the_mild_tier_no_longer_deflects_and_the_peak_still_coasts():
     plan = core.make_plan(room_c=21.7, prices=prices, outdoor=[4.0] * 96, current_step=0,
                           comfort=core.Comfort(floor=19.5))
     depths = list(plan.offsets)
-    assert min(depths[24:48]) == 0, "a one-step tilt the house cannot feel is not worth a write"
+    # The tail of the ramp is inside the coast lead (ADR-0020): the plan is already at the
+    # coast offset when the peak opens, which is the whole point of the lead. The ramp
+    # itself is still not deflected into. The lead is read from the config so this stays
+    # true if it is tuned.
+    lead = int(round(core.PlanConfig().coast_lead_min / (core.PlanConfig().interval_h * 60.0)))
+    assert min(depths[24:48 - lead]) == 0, (
+        "a one-step tilt the house cannot feel is not worth a write"
+    )
     assert min(depths[48:72]) < 0, "the peak still gets a coast"
 
 
@@ -332,7 +340,10 @@ def test_leaving_the_current_offset_costs_one_move():
     """Moving from where the knob actually is has to be paid for. Charging only the
     moves *inside* a schedule let a marginal price wobble flip the first offset for
     free, and the knob was written twice an hour on 2026-12-02."""
-    config = core.PlanConfig()
+    # Lag off for this one: with the lag on, the two runs also differ in how far the
+    # flow setpoint travels, which is a real cost difference and not the charge under
+    # test.
+    config = core.PlanConfig(flow_lag_min=0.0)
     plant = core.Plant(room_capacity_kwh_per_k=10.0)
     comfort = core.Comfort(floor=19.5)
     actuator = core.Actuator()
@@ -550,7 +561,9 @@ def test_a_cheap_hour_buys_the_coast_that_follows_it():
     preheat = plan.offsets[:24]
     peak = plan.offsets[24:48]
     assert max(preheat) > 0, "the cheap hours should be used to preheat: " + str(sorted(set(preheat)))
-    assert max(plan.room) > 21.0 + 0.8, (
+    # 0.6 K rather than 0.8: the preheat is delivered through the flow lag (ADR-0020), so
+    # part of the commanded +4 is still arriving when the peak opens.
+    assert max(plan.room) > 21.0 + 0.6, (
         "preheating has to move the room, not just the knob: peak " + str(round(max(plan.room), 2))
     )
     assert sum(1 for step in peak if step <= -2) > 12, (
@@ -618,3 +631,51 @@ def test_a_huge_start_fee_vetoes_coasting():
                              comfort=comfort, plant=plant,
                              config=core.PlanConfig(start_penalty=fee))
         assert (min(plan.offsets) < plan.hold_step) is coasts, "fee " + str(fee)
+
+
+def test_the_flow_setpoint_walks_instead_of_jumping():
+    """The knob is a target, not an actuator: the heat arrives later (ADR-0020)."""
+    actuator = core.Actuator()
+    config = core.PlanConfig(flow_lag_min=45.0)
+    target = actuator.flow_shift(-6)
+    first = core.lagged_shift(config, 0.0, -6, actuator)
+    assert 0.0 < abs(first) < abs(target) * 0.5, "one interval delivers about a third"
+    walk = 0.0
+    for _ in range(3):
+        walk = core.lagged_shift(config, walk, -6, actuator)
+    assert abs(walk) > abs(target) * 0.6, "after the lag's own hour most of it has arrived"
+    assert abs(walk) < abs(target), "and it never overshoots"
+    assert core.lagged_shift(core.PlanConfig(flow_lag_min=0.0), 0.0, -6, actuator) == target
+
+
+def test_the_coast_mask_reaches_back_before_the_price_does():
+    """The lead is on the leading edge only: coming back early would buy expensive heat."""
+    config = core.PlanConfig(coast_lead_min=30.0)          # two intervals
+    mask = [0, 0, 0, 1, 1, 0, 0]
+    assert core.coast_mask_for(mask, config) == [0, 1, 1, 1, 1, 0, 0]
+    assert core.coast_mask_for([0] * 7, config) == [0] * 7
+    assert core.coast_mask_for(mask, core.PlanConfig(coast_lead_min=0.0)) == mask
+
+
+def test_the_plan_starts_the_coast_before_the_expensive_block_opens():
+    """The owner's objection, as a test.
+
+    The saving arrives one lag after the write, so a plan that coasts from the block's
+    first expensive interval spends the first part of that interval at hold prices. With
+    the lead the coast is already in place when the price rises -- and with the lead
+    switched off it is not, which is what makes this a test of the lead rather than of
+    the prices.
+    """
+    prices = [1.9] * 24 + [6.0] * 24 + [1.9] * 48
+    outdoor = [4.0] * 96
+    comfort = core.Comfort(floor=19.5)
+    plant = core.Plant()
+    leashed = core.make_plan(room_c=21.5, prices=prices, outdoor=outdoor, current_step=0,
+                             comfort=comfort, plant=plant,
+                             config=core.PlanConfig(coast_lead_min=45.0))
+    late = core.make_plan(room_c=21.5, prices=prices, outdoor=outdoor, current_step=0,
+                          comfort=comfort, plant=plant,
+                          config=core.PlanConfig(coast_lead_min=0.0))
+    assert min(leashed.offsets[22:24]) < 0, "the coast should start before the block"
+    assert min(late.offsets[22:24]) == 0, "without a lead it cannot"
+    assert min(leashed.offsets[24:48]) < 0 and min(late.offsets[24:48]) < 0

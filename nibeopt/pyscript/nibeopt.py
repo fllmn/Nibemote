@@ -143,6 +143,8 @@ CONFIG = {
     "weight_target": 0.5,
     "move_penalty": 1.0,
     "start_penalty": 0.5,
+    "flow_lag_min": 45.0,
+    "coast_lead_min": 90.0,
 }
 
 MAIN_SCREEN = re.compile(r"^\s*\d+\.0")
@@ -724,6 +726,8 @@ def _model():
             horizon_h=CONFIG["horizon_h"],
             move_penalty=CONFIG["move_penalty"],
             start_penalty=CONFIG["start_penalty"],
+            flow_lag_min=CONFIG["flow_lag_min"],
+            coast_lead_min=CONFIG["coast_lead_min"],
             coast_max_drop_k=CONFIG["coast_max_drop_k"],
         ),
     )

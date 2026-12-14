@@ -33,7 +33,7 @@ from typing import List, Optional, Sequence, Tuple
 # Bumped when the planner's *behaviour* changes without a default changing, so the
 # published fingerprint can tell a reloaded context from a stale one. The defaults
 # alone were not enough: the cost model changed twice without any of them moving.
-CORE_REV = "2026-12-13b"
+CORE_REV = "2026-12-13c"
 
 STEP_K = 1.9
 READINGS_PER_STEP = 12.75
@@ -810,6 +810,19 @@ class PlanConfig:
     # does not have. What a write does buy is the risk of being wrong, so it stays
     # charged; see ADR-0019.
     move_penalty: float = 1.0
+    # How long the machine takes to move to a new flow setpoint, in minutes. The knob
+    # does not command the compressor, it commands the *curve* the machine's own
+    # controller reads: lower the offset and the setpoint it aims at moves at once, but
+    # the heat it delivers follows over tens of minutes while its gradminuter integral
+    # pays itself off. Modelled as a first-order lag on the applied offset, because the
+    # one thing this must get right is that a coast commanded when the price rises
+    # saves nothing during the first part of the block. See ADR-0020.
+    flow_lag_min: float = 45.0
+    # How far ahead of an expensive stretch the coast is allowed to start, in minutes.
+    # The saving shows up one lag after the write, so starting at the block's first
+    # expensive interval means that interval is bought at hold prices. With the lead the
+    # coast is commanded during the cheap hour before it, which is the whole point.
+    coast_lead_min: float = 90.0
     # Price of a *direction reversal*, in SEK, charged on top of the write. Every coast
     # is a round trip -- down into the cheap block, back up after it -- and on this
     # machine the flow setpoint coming back up is what asks the compressor to start
@@ -1101,6 +1114,47 @@ def _band_equilibrium(
     )
 
 
+def lagged_shift(config, previous_shift, step, actuator):
+    """The flow-setpoint shift actually delivered, one interval after commanding.
+
+    First-order advance toward ``step``'s shift: the machine's setpoint walk, not a
+    dead time, because the controller starts moving the moment the curve moves and then
+    takes tens of minutes to arrive. ``previous_shift`` is in kelvin of flow.
+    """
+    target = actuator.flow_shift(step)
+    lag = config.flow_lag_min / 60.0
+    if lag <= 0.0:
+        return target
+    share = config.interval_h / lag
+    if share > 1.0:
+        share = 1.0
+    return previous_shift + (target - previous_shift) * share
+
+
+def coast_mask_for(expensive_mask, config):
+    """The expensive mask, extended by ``coast_lead_min`` on the leading edge only.
+
+    A coast has to be commanded before the price it is avoiding arrives: the first
+    intervals of an expensive block are bought at hold prices whatever the plan does,
+    so the only way to spend the block at the low offset is to be there already. The
+    trailing edge is left alone -- coming back early would buy expensive heat for
+    nothing.
+    """
+    lead = int(round(config.coast_lead_min / (config.interval_h * 60.0)))
+    if lead <= 0:
+        return list(expensive_mask)
+    length = len(expensive_mask)
+    mask = []
+    for k in range(length):
+        hot = 0
+        for j in range(k, min(length, k + lead + 1)):
+            if expensive_mask[j]:
+                hot = 1
+                break
+        mask.append(hot)
+    return mask
+
+
 def movement_cost(config, previous, prev_direction, step):
     """What changing the offset to ``step`` costs, and the new direction.
 
@@ -1157,9 +1211,11 @@ def _simulate(
     min_room_normal = room
     previous = current_step
     prev_direction = 0
+    applied_shift = actuator.flow_shift(current_step)
     for k in range(len(schedule)):
         step = schedule[k]
-        flow = flow_curve[k] + actuator.flow_shift(step)
+        applied_shift = lagged_shift(config, applied_shift, step, actuator)
+        flow = flow_curve[k] + applied_shift
         if coast_floors is None:
             # No compensation assumed: the radiator law alone.
             heat = plant.heat_kw(flow, room)
@@ -1244,7 +1300,7 @@ def make_plan(
     # coast may dip below the band; outside one the band edge holds. Without this
     # the only way to get a deeper deflection was to lower the band for the whole
     # day, which the planner answered with a permanent setback instead of a coast.
-    expensive_mask = _expensive_mask(smoothed, threshold, config)
+    expensive_mask = coast_mask_for(_expensive_mask(smoothed, threshold, config), config)
     moderate_threshold = _percentile(smoothed, config.moderate_quantile)
     moderate_mask = _expensive_mask(smoothed, moderate_threshold, config)
     lower_limits = []
@@ -1738,6 +1794,8 @@ def fingerprint() -> str:
         "smooth" + str(config.smooth_intervals),
         "move" + str(config.move_penalty),
         "start" + str(config.start_penalty),
+        "lag" + str(config.flow_lag_min),
+        "lead" + str(config.coast_lead_min),
         "horizon" + str(config.horizon_h),
     ]
     return "/".join(parts)

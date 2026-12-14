@@ -112,6 +112,14 @@ is a coast that starts late, and every rung of that walk was another write
 (`docs/adr/0018-the-knob-moves-as-far-as-the-plan-wants.md`). What still bounds movement
 is the dwell gate below and the fees a write and a reversal cost the search.
 
+The knob is a *target*, not an actuator. Lowering the offset moves the flow setpoint the
+machine's own controller aims at, and the heat follows over tens of minutes while its
+gradminuter integral pays itself off: `flow_lag_min` (45 min) walks the applied flow toward
+the commanded one, so a coast commanded at the moment the price rises buys the first part
+of the block at hold prices. That is why a coast starts `coast_lead_min` (90 min) *before*
+the expensive stretch and only returns at its end — the mask is extended backwards, never
+forwards (`docs/adr/0020`).
+
 The coast is graded, and the thresholds are read off a 3 h moving average of the
 prices (see `docs/adr/0008-graded-coast.md`):
 
@@ -362,7 +370,7 @@ wrote: `pyscript.nibeopt_plan` carries `core_fingerprint`, built from the module
 defaults and a revision:
 
 ```
-rev2026-12-13b/cap10.0/env0.23/drop3.0/depth7to7/pre2/ladder10/mildq40.0/cold-8.0/smooth12/move1.0/start0.5/horizon24.0
+rev2026-12-13c/cap10.0/env0.23/drop3.0/depth7to7/pre2/ladder10/mildq40.0/cold-8.0/smooth12/move1.0/start0.5/lag45.0/lead90.0/horizon24.0
 ```
 
 A fingerprint that does not match, or a `notes` count of candidates the current code
@@ -534,8 +542,8 @@ nibeopt/
 │   ├── nibeopt.py       the app: reads entities, plans, decides, writes
 │   └── vvm300-calibrate.py  one-off measurement, never imported by the app
 ├── ha/                  the script replacement, the mode helper and the temperature helpers
-├── tests/               125 tests: quantiser, plant, planner, policy, panel, arbitrage,
+├── tests/               128 tests: quantiser, plant, planner, policy, panel, arbitrage,
 │                        comfort limits, hold and descent budget
-├── docs/adr/            nineteen decisions worth not re-litigating
+├── docs/adr/            twenty decisions worth not re-litigating
 └── GLOSSARY.md          the vocabulary: curve offset, step, reading, base, hold
 ```
