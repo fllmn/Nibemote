@@ -1974,17 +1974,24 @@ def prune_stretches(rows, now_s, hours=24.0):
     every compressor transition. A stretch that straddles the window's start keeps only
     the part inside it, so a rolling window means the same thing at any minute of the
     day rather than inheriting whole stretches from outside.
+
+    A stretch banked while the price was unreadable keeps its minutes and loses its
+    price: the clock is the thing the window is made of, and dropping the row would make
+    the window lie about how many hours it covers.
     """
     edge = float(now_s) - float(hours) * 3600.0
     kept = []
     for row in rows:
         try:
             end = float(row[0])
-            price = float(row[1])
             minutes = float(row[2])
             running = bool(row[3])
         except (TypeError, ValueError, IndexError):
             continue
+        try:
+            price = None if row[1] is None else float(row[1])
+        except (TypeError, ValueError, IndexError):
+            price = None
         if minutes <= 0.0:
             continue
         start = end - minutes * 60.0
@@ -1997,6 +2004,28 @@ def prune_stretches(rows, now_s, hours=24.0):
             continue
         kept.append([end, price, minutes, running])
     return kept
+
+
+def append_stretch(rows, now_s, price, minutes, running, hours=26.0):
+    """Bank one stretch on the ledger and trim it to the window, in one step.
+
+    The append and the trim belong together: a ledger that is written without being
+    trimmed grows without bound, and one trimmed without the append loses the stretch
+    that just ended. A ledger is a list of rows, not a state -- it belongs in a file, and
+    this is the only thing the writing side has to get right.
+    """
+    try:
+        end = float(now_s)
+        length = float(minutes)
+    except (TypeError, ValueError):
+        return list(rows) if isinstance(rows, list) else []
+    kept = list(rows) if isinstance(rows, list) else []
+    if length > 0.0:
+        try:
+            kept.append([end, None if price is None else float(price), length, bool(running)])
+        except (TypeError, ValueError):
+            pass
+    return prune_stretches(kept, end, hours)
 
 
 def arbitrage_grid(rows, now_s, hours=24.0, interval_min=15.0):
@@ -2017,6 +2046,7 @@ def arbitrage_grid(rows, now_s, hours=24.0, interval_min=15.0):
         clock = 0.0
         running = 0.0
         priced = 0.0
+        priced_clock = 0.0
         for row in rows:
             row_end = float(row[0])
             minutes = float(row[2])
@@ -2025,14 +2055,17 @@ def arbitrage_grid(rows, now_s, hours=24.0, interval_min=15.0):
             if overlap <= 0.0:
                 continue
             clock += overlap
-            priced += overlap * float(row[1])
             if row[3]:
                 running += overlap
-        if clock <= 0.0:
-            slots.append([int(slot_start * 1000.0), None, 0.0])
+            if row[1] is None:
+                continue
+            priced_clock += overlap
+            priced += overlap * float(row[1])
+        if clock <= 0.0 or priced_clock <= 0.0:
+            slots.append([int(slot_start * 1000.0), None, 0.0 if clock <= 0.0 else round(running / clock, 3)])
             continue
         slots.append(
-            [int(slot_start * 1000.0), round(priced / clock, 3), round(running / clock, 3)]
+            [int(slot_start * 1000.0), round(priced / priced_clock, 3), round(running / clock, 3)]
         )
     return slots
 
@@ -2050,10 +2083,14 @@ def rolling_arbitrage(rows, now_s, hours=24.0, interval_min=15.0, electric_kw=1.
     kept = prune_stretches(rows, now_s, hours)
     clock_min = 0.0
     clock_price_min = 0.0
+    priced_min = 0.0
     run_min = 0.0
     run_price_min = 0.0
     for row in kept:
         clock_min += row[2]
+        if row[1] is None:
+            continue
+        priced_min += row[2]
         clock_price_min += row[2] * row[1]
         if row[3]:
             run_min += row[2]
@@ -2063,6 +2100,7 @@ def rolling_arbitrage(rows, now_s, hours=24.0, interval_min=15.0, electric_kw=1.
         "hours": round(float(hours), 2),
         "clock_h": round(clock_min / 60.0, 2),
         "run_h": round(run_min / 60.0, 2),
+        "skipped_h": round((clock_min - priced_min) / 60.0, 2),
         "mean_price": None,
         "runtime_price": None,
         "arbitrage": None,
@@ -2073,11 +2111,15 @@ def rolling_arbitrage(rows, now_s, hours=24.0, interval_min=15.0, electric_kw=1.
         "note": "",
         "series": [],
     }
-    if clock_min <= 0.0:
-        report["note"] = "no time recorded in the window yet"
+    if priced_min <= 0.0:
+        report["note"] = (
+            "no time recorded in the window yet"
+            if clock_min <= 0.0
+            else "the window has hours but no price to weigh them with"
+        )
         report["series"] = grid
         return report
-    mean_price = clock_price_min / clock_min
+    mean_price = clock_price_min / priced_min
     report["mean_price"] = round(mean_price, 3)
     if run_min < float(min_runtime_min):
         report["note"] = (

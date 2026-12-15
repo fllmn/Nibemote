@@ -149,3 +149,34 @@ def test_the_series_is_one_row_per_interval_and_carries_the_run_fraction():
     assert series[-1][1] == pytest.approx(2.5)
     assert series[-1][2] == pytest.approx(1.0)
     assert series[0][2] == 0.0
+
+
+def test_banking_a_stretch_appends_it_and_trims_the_ledger():
+    """The ledger is a list of rows in a file, so the append and the trim have to happen
+    together: appended without trimming it grows forever, trimmed without the append the
+    stretch that just ended is lost."""
+    now = 5_000_000.0
+    rows = [[now - 40 * 3600, 1.0, 60.0, True]]     # older than the window plus slack
+    rows = core.append_stretch(rows, now, 2.5, 15.0, True, hours=26.0)
+    assert len(rows) == 1, "the ancient row is outside 26 h"
+    assert rows[-1][0] == now
+    assert rows[-1][1] == 2.5
+    assert rows[-1][2] == 15.0
+    assert rows[-1][3] is True
+
+
+def test_a_stretch_with_no_minutes_is_not_a_row():
+    now = 6_000_000.0
+    rows = core.append_stretch([[now - 60.0, 2.0, 1.0, False]], now, 1.5, 0.0, True)
+    assert len(rows) == 1 and rows[0][2] == 1.0
+
+
+def test_a_ledger_with_a_broken_price_still_banks_the_time():
+    """A missing price costs the row its price, not the clock: the ledger is what the
+    window is made of, and dropping the stretch would make the window lie about hours."""
+    now = 7_000_000.0
+    rows = core.append_stretch([], now, None, 10.0, False)
+    assert len(rows) == 1 and rows[0][1] is None
+    report = core.rolling_arbitrage(rows, now, hours=24.0)
+    assert report["clock_h"] == pytest.approx(0.17)
+    assert report["mean_price"] is None

@@ -67,6 +67,10 @@ CONFIG = {
     # The rolling window the dashboard plots, and the walk of it: a day plus slack, so
     # the series is complete at both edges while the window itself is exactly 24 h.
     "arb_window_h": 24.0,
+    # Where the stretches themselves are kept. Not a state: the ledger is a list, and
+    # a state string stops at 255 characters. A day and a bit of stretches is a few
+    # kilobytes of JSON, rewritten each bank, which is cheap enough for the tick.
+    "arb_rows_path": "/config/pyscript/nibeopt-arb-rows.json",
     # Where the machine starts a charge. Measured 2026-12-04: the pump started at a
     # tank of 39.9 C, so the panel's "42" is an upper reference, not the trigger.
     "tank_start_c": 40.0,
@@ -197,6 +201,11 @@ _echo_strikes = {"count": 0}
 # and so loses the stretch between the last transition and the load, which is bounded by
 # one reload and never re-counts time that has already been banked.
 _arb_clock = {"at": None, "price": None, "running": False}
+# The ledger of stretches, read once and then held in memory. It is a list of rows,
+# so it lives in a file: a Home Assistant state is capped at 255 characters, and a
+# JSON ledger hits that ceiling after four rows -- the first four banks of a day, and
+# then every write is refused and the window silently stops moving.
+_arb_ledger = {"rows": None}
 # Tank samples in memory, newest last: (epoch seconds, degrees). Only while the panel
 # is actually on the hot water menu, which is roughly half the time, so the window is
 # generous -- the tank cools slowly enough that a gap does not spoil a slope fit.
@@ -888,28 +897,114 @@ def _arb_save(day, acc):
         log.warning("nibeopt: could not persist the arbitrage (%s)", error)
 
 
+def _read_text(path):
+    """A whole file, or None when it is not there.
+
+    Deliberately ``os.open``/``os.read`` rather than ``open``: pyscript removes the
+    ``open`` builtin (it is on its excluded-builtins list), so the builtin raises
+    ``NameError`` inside what looks like ordinary Python. The ``os`` module it does hand
+    over is the real one, and the descriptor API is enough for a file this size.
+    """
+    if os is None:
+        return None
+    try:
+        descriptor = os.open(path, os.O_RDONLY)
+    except FileNotFoundError:
+        return None
+    try:
+        pieces = []
+        while True:
+            piece = os.read(descriptor, 65536)
+            if not piece:
+                break
+            pieces.append(piece)
+        return b"".join(pieces).decode()
+    except Exception as error:
+        log.warning("nibeopt: could not read %s (%s)", path, error)
+        return None
+    finally:
+        os.close(descriptor)
+
+
+def _write_text(path, text):
+    """Replace a file in one step, so a tick cannot leave half a ledger behind."""
+    if os is None:
+        return False
+    temporary = path + ".tmp"
+    try:
+        descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o644)
+        try:
+            os.write(descriptor, text.encode())
+        finally:
+            os.close(descriptor)
+        os.replace(temporary, path)
+        return True
+    except Exception as error:
+        log.warning("nibeopt: could not write %s (%s)", path, error)
+        return False
+
+
 def _arb_rows():
-    """The last day and a bit of compressor stretches, as JSON in a persisted scalar.
+    """The last day and a bit of compressor stretches, from the ledger file.
 
     The day accumulator answers "how is today going" and resets at midnight; the
     dashboard wants a window that slides, and a reload must not blank it, so the
     stretches themselves are kept. One row is ``[end_epoch, price, minutes, running]``,
     which is exactly what ``core.rolling_arbitrage`` consumes.
+
+    A file rather than a state: Home Assistant refuses a state longer than 255
+    characters, which a JSON ledger reaches on its fourth row, and the failure shows up
+    as one warning per tick while the window quietly freezes. Read once and cached,
+    because the tick touches it every time.
     """
-    try:
-        rows = json.loads(_state("pyscript.nibeopt_arb_rows", "[]") or "[]")
-    except Exception:
-        return []
-    return rows if isinstance(rows, list) else []
+    if _arb_ledger["rows"] is None:
+        text = _read_text(CONFIG["arb_rows_path"])
+        rows = []
+        if text:
+            try:
+                rows = json.loads(text)
+            except Exception as error:
+                log.warning("nibeopt: the arbitrage ledger is unreadable (%s)", error)
+                rows = []
+        _arb_ledger["rows"] = rows if isinstance(rows, list) else []
+    return list(_arb_ledger["rows"])
 
 
 def _arb_rows_save(rows, now_s):
     kept = core.prune_stretches(rows, now_s, CONFIG["arb_window_h"] + 2.0)
-    try:
-        state.set("pyscript.nibeopt_arb_rows", json.dumps(kept))
-    except Exception as error:
-        log.warning("nibeopt: could not persist the arbitrage rows (%s)", error)
+    _arb_ledger["rows"] = kept
+    _write_text(CONFIG["arb_rows_path"], json.dumps(kept))
     return kept
+
+
+def _publish_arb_rows(rows, now_s):
+    """A count, not the rows: 255 characters is what a state is good for.
+
+    ``span_h`` and ``last_end`` are the two numbers that say whether the ledger behind
+    the rolling window is actually moving, which is the failure worth being able to see.
+    """
+    span_h = 0.0
+    if rows:
+        try:
+            first_start = float(rows[0][0]) - float(rows[0][2]) * 60.0
+            span_h = round((float(now_s) - first_start) / 3600.0, 2)
+        except (TypeError, ValueError, IndexError):
+            span_h = 0.0
+    try:
+        state.set(
+            "pyscript.nibeopt_arb_rows",
+            str(len(rows)),
+            {
+                "friendly_name": "nibeopt arbitrage ledger",
+                "icon": "mdi:database-clock",
+                "unit_of_measurement": "stretches",
+                "span_h": span_h,
+                "last_end": (int(float(rows[-1][0])) if rows else None),
+                "path": CONFIG["arb_rows_path"],
+            },
+        )
+    except Exception as error:
+        log.warning("nibeopt: could not publish the arbitrage ledger (%s)", error)
 
 
 def _arb_bank(now):
@@ -930,9 +1025,16 @@ def _arb_bank(now):
         minutes=minutes,
         running=_arb_clock["running"],
     )
-    rows = _arb_rows()
-    rows.append([now, _arb_clock["price"], minutes, _arb_clock["running"]])
-    _arb_rows_save(rows, now)
+    rows = core.append_stretch(
+        _arb_rows(),
+        now,
+        _arb_clock["price"],
+        minutes,
+        _arb_clock["running"],
+        CONFIG["arb_window_h"] + 2.0,
+    )
+    kept = _arb_rows_save(rows, now)
+    _publish_arb_rows(kept, now)
     _arb_save(day, accumulator)
     _arb_clock["at"] = now
     return minutes
@@ -973,6 +1075,7 @@ def _publish_arbitrage_24h():
         "window_h": report["hours"],
         "clock_h": report["clock_h"],
         "run_h": report["run_h"],
+        "skipped_h": report["skipped_h"],
         "mean_price": report["mean_price"],
         "runtime_price": report["runtime_price"],
         "kwh": report["kwh"],

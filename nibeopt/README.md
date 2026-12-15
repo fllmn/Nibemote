@@ -295,7 +295,8 @@ Publishes (as `pyscript.*` entities, so no template helpers are needed):
 | `pyscript.nibeopt_tank_c` | hot water temperature off the panel (menu `1.0`), or `unknown` with the menu it saw instead — that is the only place the tank exists |
 | `pyscript.nibeopt_dhw_eta` | `charging` while the pump fills the tank, a clock time when the decay reaches the charge point inside six hours, `unknown` otherwise |
 | `pyscript.nibeopt_arbitrage` | the day's achieved arbitrage in SEK/kWh: the price the compressor actually ran at, subtracted from the plain mean of the day. Positive means the plan is buying cheap hours, and `0` means the knob is moving without the pump following. Attributes carry both prices, the runtime and clock hours behind them, the SEK estimate, and any coverage it had to skip |
-| `pyscript.nibeopt_arbitrage_24h` | the same arbitrage over a window that slides instead of over the day: state is SEK/kWh or `unknown`, attributes carry `window_h`, clock and runtime hours, both prices, the kWh behind them, `saving_sek`, `headroom_price` / `headroom_sek` (the same runtime in the window's cheapest quarters) and `series`, a JSON array of `{t, price, run}` per quarter hour that the dashboard chart plots. Rows are persisted as `pyscript.nibeopt_arb_rows`, so the window survives a reload |
+| `pyscript.nibeopt_arbitrage_24h` | the same arbitrage over a window that slides instead of over the day: state is SEK/kWh or `unknown`, attributes carry `window_h`, clock and runtime hours, `skipped_h` for stretches banked without a price, both prices, the kWh behind them, `saving_sek`, `headroom_price` / `headroom_sek` (the same runtime in the window's cheapest quarters) and `series`, a JSON array of `{t, price, run}` per quarter hour that the dashboard chart plots |
+| `pyscript.nibeopt_arb_rows` | the ledger behind that window: state is the number of stretches kept, attributes `span_h`, `last_end` and `path`. A count and not the rows, because a state is capped at 255 characters — the stretches live in `/config/pyscript/nibeopt-arb-rows.json` (`docs/adr/0022`) |
 | `pyscript.nibeopt_runtime_h` | compressor hours so far today, which is what the arbitrage is weighted over |
 | `pyscript.nibeopt_hold_bias` | the slow correction to the hold, in steps, persisted across reloads |
 | `pyscript.nibeopt_stretch` | the offset currently held and what the room has done with it: `offset`, `room_start`, `room_now`, `drop_k`, `budget_k`, `outdoor_c`, and the hours as its state — the evidence the descent budget is argued from |
@@ -396,7 +397,7 @@ cannot generate, means a previous context is still answering (see
 `docs/adr/0010-stale-context.md`). `pyscript.reload` is not equivalent: it only reloads
 files whose mtime changed, and it leaves the previous load's triggers running.
 
-`make test` runs the 132 core tests. `make deploy-notes` prints the table above.
+`make test` runs the 135 core tests. `make deploy-notes` prints the table above.
 
 ## Commissioning
 
@@ -524,6 +525,11 @@ not under CPython. Three consequences, each learned by loading it on the machine
 - **Staleness detection is best-effort.** If pyscript cannot supply an entity's
   `last_updated`, a numeric reading that stopped updating looks fresh; only
   `unavailable`/`unknown` are caught.
+- **pyscript is not quite Python.** It removes the `open` builtin, so file work goes
+  through the `os` module; and Home Assistant refuses a state longer than **255
+  characters**, so anything a list would be is a file, not a state. Both bit the arbitrage
+  ledger on 2026-12-15, once each, and both are worth knowing before writing the next one
+  (`docs/adr/0022`). The file is not covered by a Home Assistant backup unless `/config` is.
 
 ## Open items
 
@@ -560,8 +566,8 @@ nibeopt/
 │   ├── nibeopt.py       the app: reads entities, plans, decides, writes
 │   └── vvm300-calibrate.py  one-off measurement, never imported by the app
 ├── ha/                  the script replacement, the mode helper and the temperature helpers
-├── tests/               132 tests: quantiser, plant, planner, policy, panel, arbitrage,
+├── tests/               135 tests: quantiser, plant, planner, policy, panel, arbitrage,
 │                        comfort limits, hold and descent budget
-├── docs/adr/            twenty-one decisions worth not re-litigating
+├── docs/adr/            twenty-two decisions worth not re-litigating
 └── GLOSSARY.md          the vocabulary: curve offset, step, reading, base, hold
 ```
