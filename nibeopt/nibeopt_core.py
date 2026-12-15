@@ -2034,15 +2034,23 @@ def arbitrage_grid(rows, now_s, hours=24.0, interval_min=15.0):
     One row per interval, price time-weighted inside it, run fraction in 0..1. This is
     the series a chart draws; the totals are computed from the stretches, not from the
     grid, because buckets lose a few seconds at the edges and the money should not.
+
+    The grid is snapped to the interval, so a bucket lines up with the price step it is
+    about: the tariff changes on the quarter hour, and a window anchored to "now" would
+    otherwise draw quarter-hour columns that each straddle two prices.
     """
     interval = float(interval_min) * 60.0
     end_s = float(now_s)
-    start_s = end_s - float(hours) * 3600.0
-    count = int(round((end_s - start_s) / interval))
+    window_start = end_s - float(hours) * 3600.0
+    start_s = math.floor(window_start / interval) * interval
+    count = int(math.ceil((end_s - start_s) / interval))
     slots = []
     for k in range(count):
         slot_start = start_s + k * interval
         slot_end = slot_start + interval
+        if slot_end <= window_start:
+            # snapped backwards past the window: that slot is not part of it
+            continue
         clock = 0.0
         running = 0.0
         priced = 0.0

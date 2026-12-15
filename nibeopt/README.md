@@ -397,7 +397,7 @@ cannot generate, means a previous context is still answering (see
 `docs/adr/0010-stale-context.md`). `pyscript.reload` is not equivalent: it only reloads
 files whose mtime changed, and it leaves the previous load's triggers running.
 
-`make test` runs the 135 core tests. `make deploy-notes` prints the table above.
+`make test` runs the 136 core tests. `make deploy-notes` prints the table above.
 
 ## Commissioning
 
@@ -566,7 +566,7 @@ nibeopt/
 │   ├── nibeopt.py       the app: reads entities, plans, decides, writes
 │   └── vvm300-calibrate.py  one-off measurement, never imported by the app
 ├── ha/                  the script replacement, the mode helper and the temperature helpers
-├── tests/               135 tests: quantiser, plant, planner, policy, panel, arbitrage,
+├── tests/               136 tests: quantiser, plant, planner, policy, panel, arbitrage,
 │                        comfort limits, hold and descent budget
 ├── docs/adr/            twenty-two decisions worth not re-litigating
 └── GLOSSARY.md          the vocabulary: curve offset, step, reading, base, hold

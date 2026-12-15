@@ -141,14 +141,28 @@ def test_the_headroom_is_the_same_runtime_spent_in_the_cheapest_intervals():
 
 def test_the_series_is_one_row_per_interval_and_carries_the_run_fraction():
     now = 4_000_000.0
-    # the last hour of a two-hour window, so the first four slots have no accrual
+    # the last hour of a two-hour window, so the first slots have no accrual
     rows = [[now, 2.5, 60.0, True]]
     series = core.arbitrage_grid(rows, now, hours=2.0, interval_min=15.0)
-    assert len(series) == 8
+    # snapped to the quarter hour, so a window that does not begin on the boundary keeps
+    # the partial slot at its start: 8 full slots plus that one
+    assert len(series) == 9
     assert series[0][1] is None, "the part of the window with no accrual yet"
     assert series[-1][1] == pytest.approx(2.5)
     assert series[-1][2] == pytest.approx(1.0)
     assert series[0][2] == 0.0
+    assert series[0][0] % 900_000 == 0, "the grid lands on the quarter hour"
+
+
+def test_the_grid_holds_the_whole_window_and_nothing_older():
+    """Nothing older than the window and nothing missing inside it: the first slot starts
+    before the window's edge (it is snapped) but never ends before it."""
+    now = 1_500_000.0
+    series = core.arbitrage_grid([], now, hours=1.0, interval_min=15.0)
+    window_start = now - 3600.0
+    assert series[0][0] / 1000.0 < window_start
+    assert series[0][0] / 1000.0 + 900.0 > window_start
+    assert abs(now - series[-1][0] / 1000.0) < 900.0, "the last slot contains now"
 
 
 def test_banking_a_stretch_appends_it_and_trims_the_ledger():
