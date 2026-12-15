@@ -64,6 +64,9 @@ CONFIG = {
     # input sits around 1.8 kW at these outdoor temperatures, and the number is published
     # as an assumption next to the result rather than as a measurement.
     "electric_kw": 1.8,
+    # The rolling window the dashboard plots, and the walk of it: a day plus slack, so
+    # the series is complete at both edges while the window itself is exactly 24 h.
+    "arb_window_h": 24.0,
     # Where the machine starts a charge. Measured 2026-12-04: the pump started at a
     # tank of 39.9 C, so the panel's "42" is an upper reference, not the trigger.
     "tank_start_c": 40.0,
@@ -156,6 +159,7 @@ state.persist("pyscript.nibeopt_last_notice", default_value="none")
 # The slow correction to the hold: an integral of the model's own error, in steps.
 # Persisted so a reload does not throw away a week of accumulated correction.
 state.persist("pyscript.nibeopt_hold_bias", default_value="0")
+state.persist("pyscript.nibeopt_arb_rows", default_value="[]")
 state.persist("pyscript.nibeopt_arb_day", default_value="none")
 state.persist("pyscript.nibeopt_arb_acc", default_value="none")
 
@@ -884,6 +888,110 @@ def _arb_save(day, acc):
         log.warning("nibeopt: could not persist the arbitrage (%s)", error)
 
 
+def _arb_rows():
+    """The last day and a bit of compressor stretches, as JSON in a persisted scalar.
+
+    The day accumulator answers "how is today going" and resets at midnight; the
+    dashboard wants a window that slides, and a reload must not blank it, so the
+    stretches themselves are kept. One row is ``[end_epoch, price, minutes, running]``,
+    which is exactly what ``core.rolling_arbitrage`` consumes.
+    """
+    try:
+        rows = json.loads(_state("pyscript.nibeopt_arb_rows", "[]") or "[]")
+    except Exception:
+        return []
+    return rows if isinstance(rows, list) else []
+
+
+def _arb_rows_save(rows, now_s):
+    kept = core.prune_stretches(rows, now_s, CONFIG["arb_window_h"] + 2.0)
+    try:
+        state.set("pyscript.nibeopt_arb_rows", json.dumps(kept))
+    except Exception as error:
+        log.warning("nibeopt: could not persist the arbitrage rows (%s)", error)
+    return kept
+
+
+def _arb_bank(now):
+    """Attribute the stretch since the last bank, and keep the row for the window.
+
+    Called from the compressor's transitions *and* from the quarter tick. The transitions
+    give the exact duty cycle -- the tick alone would sample it and get a coin flip --
+    while the tick keeps the clock moving and the rolling series continuous when the
+    pump runs for hours without cycling.
+    """
+    minutes = (now - _arb_clock["at"]) / 60.0 if _arb_clock["at"] is not None else 0.0
+    if minutes <= 0.0:
+        return 0.0
+    day, accumulator = _arb_accumulator()
+    accumulator = core.attribute(
+        accumulator,
+        price=_arb_clock["price"],
+        minutes=minutes,
+        running=_arb_clock["running"],
+    )
+    rows = _arb_rows()
+    rows.append([now, _arb_clock["price"], minutes, _arb_clock["running"]])
+    _arb_rows_save(rows, now)
+    _arb_save(day, accumulator)
+    _arb_clock["at"] = now
+    return minutes
+
+
+def _series_rows(grid):
+    """The core's ``[start_ms, price, run]`` triples as named rows.
+
+    The core keeps the array shape because it is what the tests and the arithmetic want;
+    a chart is happier with names, and a published attribute that says ``series_fields:
+    t,price,run`` should actually carry those fields.
+    """
+    rows = []
+    for slot in grid:
+        try:
+            rows.append({"t": int(slot[0]), "price": slot[1], "run": slot[2]})
+        except (TypeError, ValueError, IndexError):
+            continue
+    return rows
+
+
+def _publish_arbitrage_24h():
+    """Publish the rolling window and the series the dashboard plots."""
+    now = datetime.now(timezone.utc).timestamp()
+    rows = _arb_rows()
+    report = core.rolling_arbitrage(
+        rows,
+        now,
+        hours=CONFIG["arb_window_h"],
+        interval_min=CONFIG["interval_min"],
+        electric_kw=CONFIG["electric_kw"],
+    )
+    attributes = {
+        "friendly_name": "nibeopt arbitrage, last 24 h",
+        "icon": "mdi:chart-waterfall",
+        "unit_of_measurement": "SEK/kWh",
+        "state_class": "measurement",
+        "window_h": report["hours"],
+        "clock_h": report["clock_h"],
+        "run_h": report["run_h"],
+        "mean_price": report["mean_price"],
+        "runtime_price": report["runtime_price"],
+        "kwh": report["kwh"],
+        "saving_sek": report["saving_sek"],
+        "headroom_price": report["headroom_price"],
+        "headroom_sek": report["headroom_sek"],
+        "note": report["note"],
+        "series": json.dumps(_series_rows(report["series"])),
+        "series_fields": "t,price,run",
+    }
+    try:
+        if report["arbitrage"] is None:
+            state.set("pyscript.nibeopt_arbitrage_24h", "unknown", attributes)
+        else:
+            state.set("pyscript.nibeopt_arbitrage_24h", str(report["arbitrage"]), attributes)
+    except Exception as error:
+        log.warning("nibeopt: could not publish the rolling arbitrage (%s)", error)
+
+
 def _arb_seed():
     """Start the stopwatch from now, if it is not already running.
 
@@ -1073,18 +1181,11 @@ def nibeopt_on_compressor(value=None, old_value=None, **kwargs):
     """
     _arb_seed()
     now = datetime.now(timezone.utc).timestamp()
-    day, accumulator = _arb_accumulator()
-    accumulator = core.attribute(
-        accumulator,
-        price=_arb_clock["price"],
-        minutes=(now - _arb_clock["at"]) / 60.0,
-        running=_arb_clock["running"],
-    )
-    _arb_clock["at"] = now
+    _arb_bank(now)
     _arb_clock["price"] = _float(CONFIG["price_entity"])
     _arb_clock["running"] = str(value) == "on"
-    _arb_save(day, accumulator)
     _publish_arbitrage()
+    _publish_arbitrage_24h()
 
 
 @state_trigger(CONFIG["price_entity"])
@@ -1241,7 +1342,11 @@ def nibeopt_tick(trigger=""):
     # Before anything that can hold: the arbitrage is a measurement, and it has to keep
     # being published on a tick that has no plan to make.
     _arb_seed()
+    _arb_bank(now.timestamp())
+    _arb_clock["price"] = _float(CONFIG["price_entity"])
+    _arb_clock["running"] = _state(CONFIG["compressor_entity"]) == "on"
     _publish_arbitrage()
+    _publish_arbitrage_24h()
     intervals = int(round(CONFIG["horizon_h"] / CONFIG["interval_h"]))
 
     room = _float(CONFIG["room_entity"])

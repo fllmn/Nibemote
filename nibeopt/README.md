@@ -120,6 +120,12 @@ of the block at hold prices. That is why a coast starts `coast_lead_min` (90 min
 the expensive stretch and only returns at its end — the mask is extended backwards, never
 forwards (`docs/adr/0020`).
 
+Forwards was measured too, and it lost: `coast_trail_min` (0, off) keeps the coast running
+past the block's end, and every rung of it costs arbitrage — 24.72 → 20.69 SEK/day from 0 to
+180 min — while buying 0.6 K of floor and 0.6 K of swing, which the box already grants. The
+1.67 h of runtime above 5 SEK/kWh seen after the 2026-12-14 block is the machine's own
+integrator catching up, not a mask drawn a quarter hour short (`docs/adr/0021`).
+
 The coast is graded, and the thresholds are read off a 3 h moving average of the
 prices (see `docs/adr/0008-graded-coast.md`):
 
@@ -221,6 +227,17 @@ interval would print 4 SEK/kWh and teach the owner to ignore the number. The six
 that motivated all of the above measured **0.00 SEK/kWh** — 139 hours of runtime at
 2.72 against a plain mean of 2.72.
 
+The day figure answers "did today go well". `pyscript.nibeopt_arbitrage_24h` answers the
+same question at any minute of any day: the app banks every stretch the compressor ran
+(`[end, price, minutes, running]`) and re-prices the **last 24 hours** on each tick —
+runtime-weighted price against the same window's plain mean, plus `headroom`,
+what those same runtime hours would have cost in the window's cheapest quarters. It
+carries `series`, one row per quarter hour of `{t, price, run}`, which the dashboard
+draws as prices behind columns of what the pump actually paid. No history is needed
+beyond the persisted rows, so it survives a restart and reads correctly on a day with a
+midnight price change. It reports `unknown` until the window holds half an hour of
+runtime, for the same reason the day figure does.
+
 ## Seeing the plan
 
 `pyscript.nibeopt_plan` carries the whole horizon as `series`: one JSON row per
@@ -278,6 +295,7 @@ Publishes (as `pyscript.*` entities, so no template helpers are needed):
 | `pyscript.nibeopt_tank_c` | hot water temperature off the panel (menu `1.0`), or `unknown` with the menu it saw instead — that is the only place the tank exists |
 | `pyscript.nibeopt_dhw_eta` | `charging` while the pump fills the tank, a clock time when the decay reaches the charge point inside six hours, `unknown` otherwise |
 | `pyscript.nibeopt_arbitrage` | the day's achieved arbitrage in SEK/kWh: the price the compressor actually ran at, subtracted from the plain mean of the day. Positive means the plan is buying cheap hours, and `0` means the knob is moving without the pump following. Attributes carry both prices, the runtime and clock hours behind them, the SEK estimate, and any coverage it had to skip |
+| `pyscript.nibeopt_arbitrage_24h` | the same arbitrage over a window that slides instead of over the day: state is SEK/kWh or `unknown`, attributes carry `window_h`, clock and runtime hours, both prices, the kWh behind them, `saving_sek`, `headroom_price` / `headroom_sek` (the same runtime in the window's cheapest quarters) and `series`, a JSON array of `{t, price, run}` per quarter hour that the dashboard chart plots. Rows are persisted as `pyscript.nibeopt_arb_rows`, so the window survives a reload |
 | `pyscript.nibeopt_runtime_h` | compressor hours so far today, which is what the arbitrage is weighted over |
 | `pyscript.nibeopt_hold_bias` | the slow correction to the hold, in steps, persisted across reloads |
 | `pyscript.nibeopt_stretch` | the offset currently held and what the room has done with it: `offset`, `room_start`, `room_now`, `drop_k`, `budget_k`, `outdoor_c`, and the hours as its state — the evidence the descent budget is argued from |
@@ -370,7 +388,7 @@ wrote: `pyscript.nibeopt_plan` carries `core_fingerprint`, built from the module
 defaults and a revision:
 
 ```
-rev2026-12-13c/cap10.0/env0.23/drop3.0/depth7to7/pre2/ladder10/mildq40.0/cold-8.0/smooth12/move1.0/start0.5/lag45.0/lead90.0/horizon24.0
+rev2026-12-13c/cap10.0/env0.23/drop3.0/depth7to7/pre2/ladder10/mildq40.0/cold-8.0/smooth12/move1.0/start0.5/lag45.0/lead90.0/trail0.0/horizon24.0
 ```
 
 A fingerprint that does not match, or a `notes` count of candidates the current code
@@ -378,7 +396,7 @@ cannot generate, means a previous context is still answering (see
 `docs/adr/0010-stale-context.md`). `pyscript.reload` is not equivalent: it only reloads
 files whose mtime changed, and it leaves the previous load's triggers running.
 
-`make test` runs the 97 core tests. `make deploy-notes` prints the table above.
+`make test` runs the 132 core tests. `make deploy-notes` prints the table above.
 
 ## Commissioning
 
@@ -542,8 +560,8 @@ nibeopt/
 │   ├── nibeopt.py       the app: reads entities, plans, decides, writes
 │   └── vvm300-calibrate.py  one-off measurement, never imported by the app
 ├── ha/                  the script replacement, the mode helper and the temperature helpers
-├── tests/               128 tests: quantiser, plant, planner, policy, panel, arbitrage,
+├── tests/               132 tests: quantiser, plant, planner, policy, panel, arbitrage,
 │                        comfort limits, hold and descent budget
-├── docs/adr/            twenty decisions worth not re-litigating
+├── docs/adr/            twenty-one decisions worth not re-litigating
 └── GLOSSARY.md          the vocabulary: curve offset, step, reading, base, hold
 ```

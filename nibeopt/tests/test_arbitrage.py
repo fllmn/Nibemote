@@ -8,6 +8,7 @@ tests pin the arithmetic that produced that number, so the next measurement mean
 something.
 """
 
+import pytest
 import nibeopt_core as core
 
 
@@ -95,3 +96,56 @@ def test_the_accumulator_survives_a_restart():
 def test_an_unreadable_accumulator_starts_a_fresh_day():
     for junk in (None, "", "none", "1|2|3", "a|b|c|d"):
         assert core.unpack_arbitrage(junk) == core.Arbitrage()
+
+
+def test_a_rolling_window_prunes_and_clamps_a_straddling_stretch():
+    now = 1_000_000.0
+    rows = [
+        [now - 30 * 3600, 1.0, 60.0, True],     # entirely before the window
+        [now - 23 * 3600, 2.0, 60.0, True],     # inside
+        [now - 24 * 3600 + 900, 3.0, 60.0, True],  # straddles the edge: 15 min inside
+    ]
+    kept = core.prune_stretches(rows, now, 24.0)
+    assert len(kept) == 2
+    assert kept[1][2] == pytest.approx(15.0), "only the part inside the window counts"
+
+
+def test_the_rolling_report_prices_runtime_against_the_window_mean():
+    now = 2_000_000.0
+    rows = [
+        [now - 4 * 3600, 1.0, 60.0, True],    # ran at 1.0
+        [now - 3 * 3600, 3.0, 60.0, False],   # idle at 3.0
+    ]
+    report = core.rolling_arbitrage(rows, now, hours=24.0, electric_kw=2.0)
+    assert report["mean_price"] == pytest.approx(2.0)
+    assert report["runtime_price"] == pytest.approx(1.0)
+    assert report["arbitrage"] == pytest.approx(1.0)
+    assert report["run_h"] == pytest.approx(1.0)
+    assert report["saving_sek"] == pytest.approx(2.0)
+
+
+def test_the_headroom_is_the_same_runtime_spent_in_the_cheapest_intervals():
+    now = 3_000_000.0
+    rows = [
+        [now - 2 * 3600, 4.0, 60.0, True],
+        [now - 1 * 3600, 2.0, 60.0, False],
+    ]
+    report = core.rolling_arbitrage(rows, now, hours=24.0, electric_kw=1.0)
+    assert report["mean_price"] == pytest.approx(3.0)
+    assert report["runtime_price"] == pytest.approx(4.0)
+    assert report["arbitrage"] == pytest.approx(-1.0), "running in the dear hour is a loss"
+    # an hour of runtime could have been had at the cheapest grid price instead
+    assert report["headroom_price"] is not None
+    assert report["headroom_price"] < report["runtime_price"]
+
+
+def test_the_series_is_one_row_per_interval_and_carries_the_run_fraction():
+    now = 4_000_000.0
+    # the last hour of a two-hour window, so the first four slots have no accrual
+    rows = [[now, 2.5, 60.0, True]]
+    series = core.arbitrage_grid(rows, now, hours=2.0, interval_min=15.0)
+    assert len(series) == 8
+    assert series[0][1] is None, "the part of the window with no accrual yet"
+    assert series[-1][1] == pytest.approx(2.5)
+    assert series[-1][2] == pytest.approx(1.0)
+    assert series[0][2] == 0.0

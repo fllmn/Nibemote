@@ -498,6 +498,80 @@
        "hours_to_show": 24,
        "title": "Last 24 h",
        "type": "history-graph"
+      },
+      {
+       "type": "custom:apexcharts-card",
+       "graph_span": "25h",
+       "now": {
+        "show": true,
+        "label": "nu"
+       },
+       "header": {
+        "show": true,
+        "title": "Arbitrage: pris och vad kompressorn betalade"
+       },
+       "apex_config": {
+        "chart": {
+         "height": "240px"
+        },
+        "legend": {
+         "show": false
+        },
+        "grid": {
+         "strokeDashArray": 4
+        },
+        "xaxis": {
+         "labels": {
+          "datetimeFormatter": {
+           "hour": "HH:mm"
+          }
+         }
+        },
+        "yaxis": {
+         "min": 0,
+         "max": 6.5,
+         "decimalsInFloat": 1,
+         "forceNiceScale": false
+        },
+        "tooltip": {
+         "shared": true
+        }
+       },
+       "series": [
+        {
+         "entity": "pyscript.nibeopt_arbitrage_24h",
+         "name": "Pris",
+         "type": "area",
+         "curve": "line",
+         "color": "#f0883e",
+         "opacity": 0.18,
+         "stroke_width": 2,
+         "show": {
+          "in_chart": true,
+          "in_header": false,
+          "legend_value": false
+         },
+         "data_generator": "const st = (hass && hass.states && hass.states['pyscript.nibeopt_arbitrage_24h']) || entity; const rows = JSON.parse((st && st.attributes && st.attributes.series) || '[]'); return rows.map(function (r) { return [r.t, r.price]; });"
+        },
+        {
+         "entity": "pyscript.nibeopt_arbitrage_24h",
+         "name": "Kompressorn betalade",
+         "type": "column",
+         "color": "#2196f3",
+         "opacity": 0.55,
+         "stroke_width": 0,
+         "show": {
+          "in_chart": true,
+          "in_header": false,
+          "legend_value": false
+         },
+         "data_generator": "const st = (hass && hass.states && hass.states['pyscript.nibeopt_arbitrage_24h']) || entity; const rows = JSON.parse((st && st.attributes && st.attributes.series) || '[]'); return rows.map(function (r) { return [r.t, (r.price === null ? null : +(r.price * r.run).toFixed(3))]; });"
+        }
+       ]
+      },
+      {
+       "type": "markdown",
+       "content": "**Arbitrage, rullande 24 h:** {{ states('pyscript.nibeopt_arbitrage_24h') }} SEK/kWh — priset pumpen gick på {{ state_attr('pyscript.nibeopt_arbitrage_24h','runtime_price') }} mot medel {{ state_attr('pyscript.nibeopt_arbitrage_24h','mean_price') }}.\n\n**Drift:** {{ state_attr('pyscript.nibeopt_arbitrage_24h','run_h') }} h ≈ {{ state_attr('pyscript.nibeopt_arbitrage_24h','kwh') }} kWh · **sparat** {{ state_attr('pyscript.nibeopt_arbitrage_24h','saving_sek') }} SEK · **kvar till perfekt** {{ state_attr('pyscript.nibeopt_arbitrage_24h','headroom_sek') }} SEK (samma drifttimmar i de billigaste kvartarna: {{ state_attr('pyscript.nibeopt_arbitrage_24h','headroom_price') }} SEK/kWh)\n\nBlå staplar = priset kompressorn faktiskt betalade den kvarten (noll när den stod still), orange = kvartens pris. `{{ state_attr('pyscript.nibeopt_arbitrage_24h','note') }}`"
       }
      ],
      "column_span": 2

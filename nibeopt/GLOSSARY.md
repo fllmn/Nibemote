@@ -201,6 +201,13 @@ The mask is extended backwards only: entering early spends heat that was going t
 be spent anyway, while returning early would buy expensive heat for nothing.
 _Avoid_: preheat, head start
 
+**Coast trail**:
+How far past an expensive stretch the coast would run if it were allowed to,
+`coast_trail_min` (0 min, off). Measured as a loss on every rung — 24.72 → 20.69
+SEK/day of arbitrage from 0 to 180 min, for 0.6 K of floor and 0.6 K of swing — so the
+expensive mask is not extended forwards (`docs/adr/0021`).
+_Avoid_: hold, extension
+
 **Start fee**:
 0.5 SEK charged on top of a write when the offset reverses direction. Every coast
 is a round trip, and coming back up is what asks the compressor to start again. It

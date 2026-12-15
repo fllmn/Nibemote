@@ -823,6 +823,12 @@ class PlanConfig:
     # expensive interval means that interval is bought at hold prices. With the lead the
     # coast is commanded during the cheap hour before it, which is the whole point.
     coast_lead_min: float = 90.0
+    # How far past the end of an expensive stretch the coast is kept, in minutes. The
+    # mirror of the lead: the heat commanded when the coast ends arrives one lag later,
+    # so returning exactly at the last expensive interval asks the machine to work
+    # during the first cheap-again intervals that are still dear. Measured 2026-12-15:
+    # 1.67 h of runtime above 5.0 SEK/kWh, most of it in the hour after the block.
+    coast_trail_min: float = 0.0
     # Price of a *direction reversal*, in SEK, charged on top of the write. Every coast
     # is a round trip -- down into the cheap block, back up after it -- and on this
     # machine the flow setpoint coming back up is what asks the compressor to start
@@ -1132,22 +1138,31 @@ def lagged_shift(config, previous_shift, step, actuator):
 
 
 def coast_mask_for(expensive_mask, config):
-    """The expensive mask, extended by ``coast_lead_min`` on the leading edge only.
+    """The expensive mask, extended by the lead and the trail.
 
     A coast has to be commanded before the price it is avoiding arrives: the first
     intervals of an expensive block are bought at hold prices whatever the plan does,
-    so the only way to spend the block at the low offset is to be there already. The
-    trailing edge is left alone -- coming back early would buy expensive heat for
-    nothing.
+    so the only way to spend the block at the low offset is to be there already
+    (``coast_lead_min``). And it has to be *kept* past the block's end by about the
+    same lag, because the heat commanded when the coast ends arrives late -- returning
+    on the last expensive interval leaves the machine working through the first
+    intervals that are still dear (``coast_trail_min``).
     """
     lead = int(round(config.coast_lead_min / (config.interval_h * 60.0)))
-    if lead <= 0:
+    trail = int(round(config.coast_trail_min / (config.interval_h * 60.0)))
+    if lead <= 0 and trail <= 0:
         return list(expensive_mask)
     length = len(expensive_mask)
     mask = []
     for k in range(length):
+        low = k - trail
+        if low < 0:
+            low = 0
+        high = k + lead
+        if high > length - 1:
+            high = length - 1
         hot = 0
-        for j in range(k, min(length, k + lead + 1)):
+        for j in range(low, high + 1):
             if expensive_mask[j]:
                 hot = 1
                 break
@@ -1796,6 +1811,7 @@ def fingerprint() -> str:
         "start" + str(config.start_penalty),
         "lag" + str(config.flow_lag_min),
         "lead" + str(config.coast_lead_min),
+        "trail" + str(config.coast_trail_min),
         "horizon" + str(config.horizon_h),
     ]
     return "/".join(parts)
@@ -1948,6 +1964,156 @@ def summarise(acc: Arbitrage, *, electric_kw: float = 2.0, min_runtime_min: floa
     report["saving_sek"] = round(
         (report["mean_price"] - runtime_price) * run_h * float(electric_kw), 2
     )
+    return report
+
+
+def prune_stretches(rows, now_s, hours=24.0):
+    """Accrual stretches trimmed to a window, in place-safe copy form.
+
+    ``rows`` are ``[end_epoch, price, minutes, running]`` -- the shape the app banks on
+    every compressor transition. A stretch that straddles the window's start keeps only
+    the part inside it, so a rolling window means the same thing at any minute of the
+    day rather than inheriting whole stretches from outside.
+    """
+    edge = float(now_s) - float(hours) * 3600.0
+    kept = []
+    for row in rows:
+        try:
+            end = float(row[0])
+            price = float(row[1])
+            minutes = float(row[2])
+            running = bool(row[3])
+        except (TypeError, ValueError, IndexError):
+            continue
+        if minutes <= 0.0:
+            continue
+        start = end - minutes * 60.0
+        if end <= edge:
+            continue
+        if start < edge:
+            minutes = (end - edge) / 60.0
+            start = edge
+        if minutes <= 0.0:
+            continue
+        kept.append([end, price, minutes, running])
+    return kept
+
+
+def arbitrage_grid(rows, now_s, hours=24.0, interval_min=15.0):
+    """The same stretches on a fixed time grid: ``[start_epoch, price, run_fraction]``.
+
+    One row per interval, price time-weighted inside it, run fraction in 0..1. This is
+    the series a chart draws; the totals are computed from the stretches, not from the
+    grid, because buckets lose a few seconds at the edges and the money should not.
+    """
+    interval = float(interval_min) * 60.0
+    end_s = float(now_s)
+    start_s = end_s - float(hours) * 3600.0
+    count = int(round((end_s - start_s) / interval))
+    slots = []
+    for k in range(count):
+        slot_start = start_s + k * interval
+        slot_end = slot_start + interval
+        clock = 0.0
+        running = 0.0
+        priced = 0.0
+        for row in rows:
+            row_end = float(row[0])
+            minutes = float(row[2])
+            row_start = row_end - minutes * 60.0
+            overlap = min(row_end, slot_end) - max(row_start, slot_start)
+            if overlap <= 0.0:
+                continue
+            clock += overlap
+            priced += overlap * float(row[1])
+            if row[3]:
+                running += overlap
+        if clock <= 0.0:
+            slots.append([int(slot_start * 1000.0), None, 0.0])
+            continue
+        slots.append(
+            [int(slot_start * 1000.0), round(priced / clock, 3), round(running / clock, 3)]
+        )
+    return slots
+
+
+def rolling_arbitrage(rows, now_s, hours=24.0, interval_min=15.0, electric_kw=1.8,
+                     min_runtime_min=30.0):
+    """The last ``hours`` of compressor time, priced against the same hours' mean.
+
+    Same arithmetic as ``summarise`` -- runtime-weighted price against the plain mean --
+    but over a window that slides instead of over today, and with the series a chart
+    needs. ``headroom`` answers the other half of the question: the same runtime spent
+    in the window's cheapest intervals would have averaged this instead, so the gap
+    between achieved and cheapest is money the controller left on the table.
+    """
+    kept = prune_stretches(rows, now_s, hours)
+    clock_min = 0.0
+    clock_price_min = 0.0
+    run_min = 0.0
+    run_price_min = 0.0
+    for row in kept:
+        clock_min += row[2]
+        clock_price_min += row[2] * row[1]
+        if row[3]:
+            run_min += row[2]
+            run_price_min += row[2] * row[1]
+    grid = arbitrage_grid(kept, now_s, hours, interval_min)
+    report = {
+        "hours": round(float(hours), 2),
+        "clock_h": round(clock_min / 60.0, 2),
+        "run_h": round(run_min / 60.0, 2),
+        "mean_price": None,
+        "runtime_price": None,
+        "arbitrage": None,
+        "kwh": None,
+        "saving_sek": None,
+        "headroom_price": None,
+        "headroom_sek": None,
+        "note": "",
+        "series": [],
+    }
+    if clock_min <= 0.0:
+        report["note"] = "no time recorded in the window yet"
+        report["series"] = grid
+        return report
+    mean_price = clock_price_min / clock_min
+    report["mean_price"] = round(mean_price, 3)
+    if run_min < float(min_runtime_min):
+        report["note"] = (
+            "only " + str(int(round(run_min))) + " min of runtime in the window; "
+            "the weighted price needs " + str(int(min_runtime_min)) + " min to mean anything"
+        )
+        report["series"] = grid
+        return report
+    runtime_price = run_price_min / run_min
+    run_h = run_min / 60.0
+    kwh = run_h * float(electric_kw)
+    report["runtime_price"] = round(runtime_price, 3)
+    report["arbitrage"] = round(mean_price - runtime_price, 3)
+    report["kwh"] = round(kwh, 2)
+    report["saving_sek"] = round((mean_price - runtime_price) * kwh, 2)
+    prices = []
+    for slot in grid:
+        if slot[1] is not None:
+            prices.append(float(slot[1]))
+    if prices:
+        prices.sort()
+        needed = run_min / float(interval_min)
+        cheapest = 0.0
+        taken = 0.0
+        for price in prices:
+            if needed <= 0.0:
+                break
+            take = 1.0 if needed >= 1.0 else needed
+            cheapest += price * take
+            taken += take
+            needed -= take
+        if taken > 0.0:
+            cheapest_price = cheapest / taken
+            report["headroom_price"] = round(cheapest_price, 3)
+            report["headroom_sek"] = round((mean_price - cheapest_price) * kwh, 2)
+    report["series"] = grid
     return report
 
 
