@@ -1,0 +1,2146 @@
+# 2026-12-18 11:14-11:17 +0100 — esphome API log of nibemote-fa @ 10.42.0.131
+# Command: .venv/bin/esphome logs --device 10.42.0.131 configs/nibemote-fa.yaml
+# Build: RE 10 temp probe phase 2a — address 00FA, d4_reply OFF, temp_probe ON
+#        (cmd 0x40, id swept 0x05..0x14 every 10 s, temp fixed 21.5 C = D7 00),
+#        elicitation via Re-announce press each tick.
+# Result: ONE 0x33 push arrived (at arming, 11:15:10.7) — Re-announce does NOT
+#   elicit 0x33 pushes, so ids 0x06+ were never answered (sweep starved).
+#   The single answer WAS accepted: master granted the in-window ENQ and
+#   receipt-ACKed our frame 40[05 67 D7 00] (no NAK, no ETX-refusal).
+#   Semantic effect: row 2 measured slot filled "-14.9" and the parenthesized
+#   value moved 20.0 -> 18.0 at the next repaint (11:15:17.4) — encoding unknown
+#   (sent 21.5 C), effect did not persist (dashes returned at 11:15:24.4).
+#   Confound: a Re-announce press (11:15:14.2) also precedes that repaint.
+# ANSI stripped; raw live tee kept at /tmp/re10-probe-live.log
+INFO ESPHome 2026.10.2
+INFO Loaded validated config cache for nibemote-fa.yaml, skipping validation.
+INFO Starting log output from 10.42.0.131 using esphome API
+INFO Successfully resolved nibemote-fa @ 10.42.0.131 in 0.000s
+INFO Successfully connected to nibemote-fa @ 10.42.0.131 in 0.152s
+INFO Successful handshake with nibemote-fa @ 10.42.0.131 in 0.010s
+[11:14:40.461][I][app:164]: ESPHome version 2026.10.2 compiled on 2026-12-18 11:04:57 +0100
+[11:14:40.462][I][app:171]: ESP32 Chip: ESP32-S3 rev0.2, 2 core(s)
+[11:14:40.462][W][app:189]: Set flash_chip: generic under esp32 > framework > advanced to save IRAM
+[11:14:40.462][C][logger:218]: Logger:
+[11:14:40.462][C][logger:218]:   Max Level: DEBUG
+[11:14:40.462][C][logger:218]:   Initial Level: DEBUG
+[11:14:40.466][C][logger:225]:   Log Baud Rate: 115200
+[11:14:40.466][C][logger:225]:   Hardware UART: USB_CDC
+[11:14:40.466][C][logger:234]:   Task Log Buffer Size: 768 bytes
+[11:14:40.494][C][rs485_bus:452]: RS485Bus:
+[11:14:40.495][C][rs485_bus:453]:   mode: hardware ISR
+[11:14:40.496][C][rs485_bus:454]:   baud: 19200, gap: 4 byte-times (~2080 us)
+[11:14:40.496][C][rs485_bus:456]:   active: 1
+[11:14:40.500][C][rs485_bus:457]:   line: 9-bit, marking slot on TX+RX (engine passes per-byte marks; protocol.md)
+[11:14:40.500][C][rs485_bus:458]:   engine attached: yes
+[11:14:40.516][C][nibe:1086]: NibeBus:
+[11:14:40.516][C][nibe:1087]:   role: emulator (unarmed), address: 00FA
+[11:14:40.521][C][nibe:1088]:   rows 2/3/4 seen: 0/0/0, request pump: OFF, menu_reply: ON
+[11:14:40.521][C][nibe:1093]:   9-bit line: TX marks ENQ 1 / data 0; RX carries the slot as a per-byte fact
+[11:14:40.521][C][nibe:1101]:   outbound units: content-request, key, register-read, menu-state-0x32
+[11:14:40.522][C][nibe:1103]:   engine timings: poll_reply 2400 us, grant_frame 160 us, tx_byte_gap 180 us, frame_close 670 us, push_ack 15400 us, reply_drops 0
+[11:14:40.542][C][nibe:1108]:   announce governor: burst 2, breath 2 (policy; hypotheses.md 1)
+[11:14:40.543][C][nibe:1110]:   0xD4 clock answer: off, tail 0x00 (0=auto: day-of-week, Sunday=1; answers only when the clock is valid)
+[11:14:40.543][C][nibe:1113]:   0x33 temp probe: ENABLED, cmd 0x40 id 0x05 temp 215 tenths-C (hypotheses.md 7)
+[11:14:40.744][C][network:050]: Network:
+[11:14:40.744][C][network:050]:   TCP send buffer: 5760 bytes
+[11:14:40.754][C][captive_portal:162]: Captive Portal:
+[11:14:40.755][C][wifi:1688]: WiFi:
+[11:14:40.755][C][wifi:1688]:   Local MAC: 28:84:85:87:AA:FC
+[11:14:40.755][C][wifi:1688]:   Connected: YES
+[11:14:40.755][C][wifi:1392]:   IP Address: 10.42.0.131
+[11:14:40.759][C][wifi:1403]:   SSID: 'FRA'
+[11:14:40.759][C][wifi:1403]:   BSSID: F0:2F:74:6C:3A:E0
+[11:14:40.759][C][wifi:1403]:   Hostname: 'nibemote-fa'
+[11:14:40.759][C][wifi:1403]:   Signal strength: -60 dB ▂▄▆█
+[11:14:40.759][C][wifi:1403]:   Channel: 2
+[11:14:40.759][C][wifi:1403]:   Subnet: 255.255.255.0
+[11:14:40.759][C][wifi:1403]:   Gateway: 10.42.0.1
+[11:14:40.759][C][wifi:1403]:   DNS1: 10.42.0.1
+[11:14:40.759][C][wifi:1403]:   DNS2: 0.0.0.0
+[11:14:40.793][C][web_server:430]: Web Server:
+[11:14:40.793][C][web_server:430]:   Address: nibemote-fa.local:80
+[11:14:40.793][C][sntp:058]: SNTP Time:
+[11:14:40.793][C][sntp:061]:   Server 0: '0.pool.ntp.org'
+[11:14:40.797][C][sntp:061]:   Server 1: '1.pool.ntp.org'
+[11:14:40.797][C][sntp:061]:   Server 2: '2.pool.ntp.org'
+[11:14:40.797][C][time:049]: Timezone: UTC+1:00 (DST UTC+2:00)
+[11:14:40.798][C][time:055]: Current time: 2026-12-18 11:14:40
+[11:14:40.848][C][esphome.ota:129]: Over-The-Air updates:
+[11:14:40.848][C][esphome.ota:129]:   Address: nibemote-fa.local:3232
+[11:14:40.848][C][esphome.ota:129]:   Version: 2
+[11:14:40.849][C][safe_mode:058]: Safe Mode:
+[11:14:40.849][C][safe_mode:058]:   Successful after: 60s
+[11:14:40.849][C][safe_mode:058]:   Invoke after: 10 attempts
+[11:14:40.849][C][safe_mode:058]:   Duration: 300s
+[11:14:40.850][C][safe_mode:079]:   Bootloader rollback: supported
+[11:14:40.850][C][web_server.ota:256]: Web Server OTA
+[11:14:40.869][C][api:368]: Server:
+[11:14:40.869][C][api:368]:   Address: nibemote-fa.local:6053
+[11:14:40.869][C][api:368]:   Listen backlog: 4
+[11:14:40.869][C][api:368]:   Max connections: 5
+[11:14:40.873][C][api:380]:   Noise encryption: NO
+[11:14:40.888][C][mdns:324]: mDNS:
+[11:14:40.888][C][mdns:324]:   Hostname: nibemote-fa
+[11:14:42.207][I][nibe:1056]: bus: frames ok=26 bad=0 polls_own=29 other=63 tx=0 txref=0 replydrop=0 gaps=0 echoes=0 anomalies=0 wire_drop=0
+[11:14:42.212][I][nibe:1059]: bus health: frm_err=0 par_err=292 gl=0 min_rx_delta=607 us
+[11:14:42.309][S][sensor]: 'Frames OK' >> 26 
+[11:14:42.309][S][sensor]: 'Frames bad checksum' >> 0 
+[11:14:42.310][S][sensor]: 'Polls to display' >> 29 
+[11:14:42.310][S][sensor]: 'Anomalies' >> 0 
+[11:14:42.468][I][nibe:588]: ex 00F9 @40013454 | poll, no reply
+[11:14:42.502][I][nibe:616]: ex 41C9 @40542072 | rx 06 ACK | rx 000A 71[00] | rx 05 ENQ* | rx 06 ACK | rx 41C9 71[02 00 00 14 A0 00 00 35 42 1E 01 0A 05 00 32 EC] | rx 06 ACK | rx 03 ETX
+[11:14:42.542][D][nibe:837]: F2025 sensor block (word0..4: 3.9 4.2 14.7 14.1 16.4)
+[11:14:42.543][I][nibe:616]: ex 41C9 @40571584 | rx 06 ACK | rx 000A 65[00] | rx 05 ENQ* | rx 06 ACK | rx 41C9 65[27 00 2A 00 93 00 8D 00 A4 00 00 40 08 34 01 80 8B 01 20] | rx 06 ACK | rx 03 ETX
+[11:14:42.560][I][nibe:875]: register 0x11 answer: 00 
+[11:14:42.564][I][nibe:616]: ex 41C9 @40608803 | rx 06 ACK | rx 000A 72[05 11] | rx 05 ENQ* | rx 06 ACK | rx 41C9 72[00] | rx 06 ACK | rx 03 ETX
+[11:14:43.095][I][nibe:588]: ex 00F9 @40632187 | poll, no reply
+[11:14:43.621][I][nibe:588]: ex 00F9 @41160827 | poll, no reply
+[11:14:44.152][I][nibe:588]: ex 00F9 @41689464 | poll, no reply
+[11:14:44.668][I][nibe:588]: ex 00F9 @42218120 | poll, no reply
+[11:14:45.183][I][nibe:588]: ex 00F9 @42738950 | poll, no reply
+[11:14:46.237][I][nibe:616]: ex 00F5 @44303299 | rx 06 ACK | rx 000A 55[41 23] | rx 06 ACK | rx 03 ETX*
+[11:14:46.769][I][nibe:588]: ex 00F9 @44313024 | poll, no reply
+[11:14:47.824][I][nibe:588]: ex 00F9 @45354710 | poll, no reply
+[11:14:47.839][I][nibe:616]: ex 00F1 @45895483 | rx 06 ACK | rx 000A A1[19] | rx 06 ACK | rx 03 ETX*
+[11:14:48.425][I][nibe:588]: ex 00F9 @45914332 | poll, no reply
+[11:14:48.886][I][nibe:588]: ex 00F9 @46435264 | poll, no reply
+[11:14:49.449][I][nibe:588]: ex 00F9 @46961393 | poll, no reply
+[11:14:49.945][I][nibe:588]: ex 00F9 @47484850 | poll, no reply
+[11:14:52.213][I][nibe:1056]: bus: frames ok=34 bad=0 polls_own=36 other=80 tx=0 txref=0 replydrop=0 gaps=0 echoes=0 anomalies=0 wire_drop=0
+[11:14:52.220][I][nibe:1059]: bus health: frm_err=0 par_err=374 gl=0 min_rx_delta=607 us
+[11:14:52.345][S][sensor]: 'Frames OK' >> 34 
+[11:14:52.345][S][sensor]: 'Frames bad checksum' >> 0 
+[11:14:52.345][S][sensor]: 'Polls to display' >> 36 
+[11:14:52.345][S][sensor]: 'Anomalies' >> 0 
+[11:14:52.828][I][nibe:588]: ex 00F9 @50248362 | poll, no reply
+[11:14:52.828][I][nibe:616]: ex 41C9 @50776980 | rx 06 ACK | rx 000A 71[00] | rx 05 ENQ* | rx 06 ACK | rx 41C9 71[02 00 00 14 A0 00 00 35 42 1E 01 0A 05 00 32 EC] | rx 06 ACK | rx 03 ETX
+[11:14:52.828][D][nibe:837]: F2025 sensor block (word0..4: 3.9 4.3 14.7 14.1 16.4)
+[11:14:52.828][I][nibe:616]: ex 41C9 @50809737 | rx 06 ACK | rx 000A 65[00] | rx 05 ENQ* | rx 06 ACK | rx 41C9 65[27 00 2B 00 93 00 8D 00 A4 00 00 40 08 34 01 80 8B 01 20] | rx 06 ACK | rx 03 ETX
+[11:14:52.832][I][nibe:875]: register 0x11 answer: 00 
+[11:14:52.832][I][nibe:616]: ex 41C9 @50846940 | rx 06 ACK | rx 000A 72[05 11] | rx 05 ENQ* | rx 06 ACK | rx 41C9 72[00] | rx 06 ACK | rx 03 ETX
+[11:14:53.323][I][nibe:588]: ex 00F9 @50870323 | poll, no reply
+[11:14:53.954][I][nibe:588]: ex 00F9 @51398964 | poll, no reply
+[11:14:54.395][I][nibe:588]: ex 00F9 @51927600 | poll, no reply
+[11:14:54.978][I][nibe:588]: ex 00F9 @52456263 | poll, no reply
+[11:14:55.491][I][nibe:588]: ex 00F9 @52977093 | poll, no reply
+[11:14:56.515][I][nibe:616]: ex 00F5 @54541429 | rx 06 ACK | rx 000A 55[41 23] | rx 06 ACK | rx 03 ETX*
+[11:14:57.026][I][nibe:588]: ex 00F9 @54550665 | poll, no reply
+[11:14:58.047][I][nibe:588]: ex 00F9 @55592345 | poll, no reply
+[11:14:58.665][I][nibe:588]: ex 00F9 @56124208 | poll, no reply
+[11:14:59.094][I][nibe:588]: ex 00F9 @56645144 | poll, no reply
+[11:14:59.624][I][nibe:588]: ex 00F9 @57171273 | poll, no reply
+[11:15:00.155][I][nibe:588]: ex 00F9 @57694731 | poll, no reply
+[11:15:02.044][I][safe_mode:154]: Boot seems successful; resetting boot loop counter
+[11:15:02.250][I][nibe:1056]: bus: frames ok=41 bad=0 polls_own=43 other=95 tx=0 txref=0 replydrop=0 gaps=0 echoes=0 anomalies=0 wire_drop=0
+[11:15:02.254][I][nibe:1059]: bus health: frm_err=0 par_err=448 gl=0 min_rx_delta=607 us
+[11:15:02.314][S][sensor]: 'Frames OK' >> 41 
+[11:15:02.314][S][sensor]: 'Frames bad checksum' >> 0 
+[11:15:02.314][S][sensor]: 'Polls to display' >> 43 
+[11:15:02.314][S][sensor]: 'Anomalies' >> 0 
+[11:15:02.966][I][nibe:588]: ex 00F9 @60458069 | poll, no reply
+[11:15:02.970][I][nibe:616]: ex 41C9 @60986687 | rx 06 ACK | rx 000A 71[00] | rx 05 ENQ* | rx 06 ACK | rx 41C9 71[02 00 00 14 A0 00 00 35 42 1E 01 0A 05 00 32 EC] | rx 06 ACK | rx 03 ETX
+[11:15:02.970][D][nibe:837]: F2025 sensor block (word0..4: 3.9 4.4 14.7 14.1 16.4)
+[11:15:02.990][I][nibe:616]: ex 41C9 @61015182 | rx 06 ACK | rx 000A 65[00] | rx 05 ENQ* | rx 06 ACK | rx 41C9 65[27 00 2C 00 93 00 8D 00 A4 00 00 40 08 34 01 80 8A 01 20] | rx 06 ACK | rx 03 ETX
+[11:15:03.008][I][nibe:875]: register 0x11 answer: 00 
+[11:15:03.014][I][nibe:616]: ex 41C9 @61052401 | rx 06 ACK | rx 000A 72[05 11] | rx 05 ENQ* | rx 06 ACK | rx 41C9 72[00] | rx 06 ACK | rx 03 ETX
+[11:15:03.536][I][nibe:588]: ex 00F9 @61075832 | poll, no reply
+[11:15:04.092][I][nibe:588]: ex 00F9 @61604469 | poll, no reply
+[11:15:04.593][I][nibe:588]: ex 00F9 @62133106 | poll, no reply
+[11:15:05.219][I][nibe:588]: ex 00F9 @62661768 | poll, no reply
+[11:15:05.638][I][nibe:588]: ex 00F9 @63182599 | poll, no reply
+[11:15:06.754][D][preferences:254]: Writing 1 items: 0 cached, 1 written, 0 failed
+[11:15:06.794][I][nibe:616]: ex 00F5 @64746949 | rx 06 ACK | rx 000A 55[41 23] | rx 06 ACK | rx 03 ETX*
+[11:15:07.323][I][nibe:588]: ex 00F9 @64756213 | poll, no reply
+[11:15:08.305][I][nibe:588]: ex 00F9 @65797900 | poll, no reply
+[11:15:08.930][I][nibe:588]: ex 00F9 @66329762 | poll, no reply
+[11:15:09.534][I][nibe:588]: ex 00F9 @66850699 | poll, no reply
+[11:15:09.944][I][nibe:588]: ex 00F9 @67376825 | poll, no reply
+[11:15:10.317][S][switch]: 'Enable display emulation (00FA)' >> ON
+[11:15:10.359][I][nibe:588]: ex 00F9 @67900281 | poll, no reply
+[11:15:10.379][I][nibe:616]: ex 00FA @68432688 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[40 67 00 00] | rx 06 ACK | tx 03 ETX
+[11:15:10.398][I][nibe:616]: ex 00FA @68454880 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[40 67 00 00] | rx 06 ACK | tx 03 ETX
+[11:15:10.417][I][nibe:788]: first content row (row 2) received: request pump off
+[11:15:10.470][I][nibe:616]: ex 00FA @68474291 | tx 06 ACK | rx 000A 51[-----(20.0).C] | tx 06 ACK | rx 03 ETX*
+[11:15:10.474][I][nibe:616]: ex 00FA @68517491 | tx 06 ACK | rx 03 ETX*
+[11:15:10.526][I][nibe:616]: ex 00FA @68541373 | tx 06 ACK | rx 000A 53[6.0            11:13] | tx 06 ACK | rx 03 ETX*
+[11:15:10.531][S][text_sensor]: 'Display row 2' >> '-----(20.0)°C'
+[11:15:10.531][S][text_sensor]: 'Display row 4' >> '6.0            11:13'
+[11:15:10.585][I][nibe:616]: ex 00FA @68592325 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[11:15:10.603][I][nibe:961]: master 0x33: answering cmd 0x40 id 0x05 temp 215 tenths-C data 05 67 D7 00
+[11:15:10.699][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[11:15:10.788][I][nibe:616]: ex 00FA @68649573 | tx 06 ACK | rx 000A 33[] | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 D7 00] | rx 06 ACK* | tx 03 ETX
+[11:15:11.582][I][nibe:588]: ex 00F9 @68847630 | poll, no reply
+[11:15:11.583][I][nibe:616]: ex 41C9 @69376245 | rx 06 ACK | rx 000A 71[00] | rx 05 ENQ* | rx 06 ACK | rx 41C9 71[02 00 00 14 A0 00 00 35 42 1E 01 0A 05 00 32 EC] | rx 06 ACK | rx 03 ETX
+[11:15:11.583][D][nibe:837]: F2025 sensor block (word0..4: 3.9 4.4 14.7 14.1 16.4)
+[11:15:11.626][I][nibe:616]: ex 41C9 @69423278 | rx 06 ACK | rx 000A 65[00] | rx 05 ENQ* | rx 06 ACK | rx 41C9 65[27 00 2C 00 93 00 8D 00 A4 00 00 40 08 34 01 80 8A 01 20] | rx 06 ACK | rx 03 ETX
+[11:15:11.626][I][nibe:875]: register 0x11 answer: 00 
+[11:15:11.626][I][nibe:616]: ex 41C9 @69460491 | rx 06 ACK | rx 000A 72[05 11] | rx 05 ENQ* | rx 06 ACK | rx 41C9 72[00] | rx 06 ACK | rx 03 ETX
+[11:15:12.195][I][nibe:588]: ex 00F9 @69483919 | poll, no reply
+[11:15:12.233][I][nibe:1056]: bus: frames ok=58 bad=0 polls_own=53 other=117 tx=17 txref=14 replydrop=0 gaps=0 echoes=0 anomalies=0 wire_drop=0
+[11:15:12.233][I][nibe:1059]: bus health: frm_err=0 par_err=617 gl=0 min_rx_delta=581 us
+[11:15:12.402][S][sensor]: 'Frames OK' >> 58 
+[11:15:12.402][S][sensor]: 'Frames bad checksum' >> 0 
+[11:15:12.402][S][sensor]: 'Polls to display' >> 53 
+[11:15:12.402][S][sensor]: 'Anomalies' >> 0 
+[11:15:12.474][I][nibe:588]: ex 00F9 @70012556 | poll, no reply
+[11:15:13.132][I][nibe:588]: ex 00F9 @70541193 | poll, no reply
+[11:15:13.615][I][nibe:588]: ex 00F9 @71069855 | poll, no reply
+[11:15:14.127][I][nibe:588]: ex 00F9 @71590683 | poll, no reply
+[11:15:14.176][I][nibe:616]: ex 00FA @72111542 | tx 06 ACK | rx 000A 50[00 00 80] | tx 06 ACK | rx 03 ETX*
+[11:15:14.177][I][nibe:616]: ex 00F5 @72156587 | rx 06 ACK | rx 000A 55[41 23] | rx 06 ACK | rx 03 ETX*
+[11:15:14.177][D][main:977]: RE10 probe tick: id 0x05 (10 s dwell; temp/cmd per the probe numbers)
+[11:15:14.177][S][binary_sensor]: 'Compressor running' >> OFF
+[11:15:14.178][S][binary_sensor]: 'Fan speed A' >> OFF
+[11:15:14.178][S][binary_sensor]: 'Fan speed B' >> OFF
+[11:15:14.178][S][binary_sensor]: 'Hot water' >> OFF
+[11:15:14.178][S][binary_sensor]: 'Hot water A' >> OFF
+[11:15:14.179][S][binary_sensor]: 'Circulation pump' >> ON
+[11:15:14.179][S][binary_sensor]: 'Heating system' >> OFF
+[11:15:14.179][S][binary_sensor]: 'Defrost' >> OFF
+[11:15:14.179][S][text_sensor]: 'Compressor state' >> 'off'
+[11:15:14.180][S][text_sensor]: 'Display row 1 (symbols, hex)' >> '00 00 80 '
+[11:15:14.180][S][number]: 'Temp probe ID' >> 5.00
+[11:15:14.625][I][nibe:588]: ex 00F9 @72165852 | poll, no reply
+[11:15:14.644][I][nibe:616]: ex 00FA @72686692 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[40 67 00 00] | rx 06 ACK | tx 03 ETX
+[11:15:14.663][I][nibe:616]: ex 00FA @72719874 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[40 67 00 00] | rx 06 ACK | tx 03 ETX
+[11:15:14.682][I][nibe:616]: ex 00FA @72739285 | tx 06 ACK | rx 03 ETX*
+[11:15:15.254][I][nibe:588]: ex 00F9 @72746344 | poll, no reply
+[11:15:15.766][I][nibe:588]: ex 00F9 @73278207 | poll, no reply
+[11:15:16.278][I][nibe:588]: ex 00F9 @73799143 | poll, no reply
+[11:15:16.790][I][nibe:588]: ex 00F9 @74325269 | poll, no reply
+[11:15:17.404][I][nibe:588]: ex 00F9 @74848727 | poll, no reply
+[11:15:17.405][I][nibe:788]: first content row (row 2) received: request pump off
+[11:15:17.405][I][nibe:616]: ex 00FA @75391891 | tx 06 ACK | rx 000A 51[-14.9(18.0).C] | tx 06 ACK | rx 03 ETX*
+[11:15:17.405][I][nibe:616]: ex 00FA @75447465 | tx 06 ACK | rx 03 ETX*
+[11:15:17.454][I][nibe:616]: ex 00FA @75469995 | tx 06 ACK | rx 000A 53[6.0            11:13] | tx 06 ACK | rx 03 ETX*
+[11:15:17.460][S][text_sensor]: 'Display row 2' >> '-14.9(18.0)°C'
+[11:15:17.461][S][text_sensor]: 'Display row 4' >> '6.0            11:13'
+[11:15:17.609][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[11:15:17.640][I][nibe:616]: ex 00FA @75521056 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[11:15:18.186][I][nibe:588]: ex 00F9 @75713995 | poll, no reply
+[11:15:18.197][I][nibe:616]: ex 41C9 @76242609 | rx 06 ACK | rx 000A 71[00] | rx 05 ENQ* | rx 06 ACK | rx 41C9 71[02 00 00 14 A0 00 00 35 42 1E 01 0A 05 00 32 EC] | rx 06 ACK | rx 03 ETX
+[11:15:18.429][D][nibe:837]: F2025 sensor block (word0..4: 3.9 4.5 14.7 14.1 16.4)
+[11:15:18.433][I][nibe:616]: ex 41C9 @76273461 | rx 06 ACK | rx 000A 65[00] | rx 05 ENQ* | rx 06 ACK | rx 41C9 65[27 00 2D 00 93 00 8D 00 A4 00 00 40 08 34 01 80 8A 01 20] | rx 06 ACK | rx 03 ETX
+[11:15:18.433][I][nibe:875]: register 0x11 answer: 00 
+[11:15:18.434][I][nibe:616]: ex 41C9 @76455876 | rx 06 ACK | rx 000A 72[05 11] | rx 05 ENQ* | rx 06 ACK | rx 41C9 72[00] | rx 06 ACK | rx 03 ETX
+[11:15:19.044][I][nibe:588]: ex 00F9 @76479276 | poll, no reply
+[11:15:19.555][I][nibe:588]: ex 00F9 @77007912 | poll, no reply
+[11:15:20.068][I][nibe:588]: ex 00F9 @77536549 | poll, no reply
+[11:15:20.521][I][nibe:588]: ex 00F9 @78065212 | poll, no reply
+[11:15:21.090][I][nibe:588]: ex 00F9 @78586042 | poll, no reply
+[11:15:21.096][I][nibe:616]: ex 00FA @79106902 | tx 06 ACK | rx 000A 50[00 00 80] | tx 06 ACK | rx 03 ETX*
+[11:15:21.101][I][nibe:616]: ex 00F5 @79161153 | rx 06 ACK | rx 000A 55[41 23] | rx 06 ACK | rx 03 ETX*
+[11:15:21.169][S][text_sensor]: 'Compressor state' >> 'off'
+[11:15:21.169][S][text_sensor]: 'Display row 1 (symbols, hex)' >> '00 00 80 '
+[11:15:21.628][I][nibe:588]: ex 00F9 @79170610 | poll, no reply
+[11:15:21.649][I][nibe:616]: ex 00FA @79691451 | tx 06 ACK | rx 03 ETX*
+[11:15:22.217][I][nibe:588]: ex 00F9 @79711882 | poll, no reply
+[11:15:22.232][I][nibe:1056]: bus: frames ok=71 bad=0 polls_own=63 other=140 tx=36 txref=15 replydrop=0 gaps=0 echoes=0 anomalies=0 wire_drop=0
+[11:15:22.237][I][nibe:1059]: bus health: frm_err=0 par_err=770 gl=0 min_rx_delta=581 us
+[11:15:22.342][S][sensor]: 'Frames OK' >> 71 
+[11:15:22.343][S][sensor]: 'Frames bad checksum' >> 0 
+[11:15:22.343][S][sensor]: 'Polls to display' >> 63 
+[11:15:22.343][S][sensor]: 'Anomalies' >> 0 
+[11:15:22.692][I][nibe:588]: ex 00F9 @80243745 | poll, no reply
+[11:15:23.214][I][nibe:588]: ex 00F9 @80764682 | poll, no reply
+[11:15:23.750][I][nibe:588]: ex 00F9 @81290807 | poll, no reply
+[11:15:24.159][D][main:977]: RE10 probe tick: id 0x06 (10 s dwell; temp/cmd per the probe numbers)
+[11:15:24.262][S][number]: 'Temp probe ID' >> 6.00
+[11:15:24.278][I][nibe:588]: ex 00F9 @81814438 | poll, no reply
+[11:15:24.298][I][nibe:616]: ex 00FA @82346845 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[40 67 00 00] | rx 06 ACK | tx 03 ETX
+[11:15:24.317][I][nibe:616]: ex 00FA @82373673 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[40 67 00 00] | rx 06 ACK | tx 03 ETX
+[11:15:24.336][I][nibe:788]: first content row (row 2) received: request pump off
+[11:15:24.373][I][nibe:616]: ex 00FA @82393396 | tx 06 ACK | rx 000A 51[-----(18.0).C] | tx 06 ACK | rx 03 ETX*
+[11:15:24.392][I][nibe:616]: ex 00FA @82437497 | tx 06 ACK | rx 03 ETX*
+[11:15:24.447][I][nibe:616]: ex 00FA @82461380 | tx 06 ACK | rx 000A 53[6.0            11:13] | tx 06 ACK | rx 03 ETX*
+[11:15:24.451][S][text_sensor]: 'Display row 2' >> '-----(18.0)°C'
+[11:15:24.452][S][text_sensor]: 'Display row 4' >> '6.0            11:13'
+[11:15:24.584][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[11:15:24.633][I][nibe:616]: ex 00FA @82513152 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[11:15:25.186][I][nibe:588]: ex 00F9 @82706972 | poll, no reply
+[11:15:25.271][I][nibe:616]: ex 41C9 @83235590 | rx 06 ACK | rx 000A 71[00] | rx 05 ENQ* | rx 06 ACK | rx 41C9 71[02 00 00 14 A0 00 00 35 42 1E 01 0A 05 00 32 EC] | rx 06 ACK | rx 03 ETX
+[11:15:25.451][D][nibe:837]: F2025 sensor block (word0..4: 3.9 4.5 14.7 14.1 16.4)
+[11:15:25.455][I][nibe:616]: ex 41C9 @83330518 | rx 06 ACK | rx 000A 65[00] | rx 05 ENQ* | rx 06 ACK | rx 41C9 65[27 00 2D 00 93 00 8D 00 A4 00 00 40 08 34 01 80 8A 01 20] | rx 06 ACK | rx 03 ETX
+[11:15:25.469][I][nibe:875]: register 0x11 answer: 00 
+[11:15:25.480][I][nibe:616]: ex 41C9 @83515775 | rx 06 ACK | rx 000A 72[05 11] | rx 05 ENQ* | rx 06 ACK | rx 41C9 72[00] | rx 06 ACK | rx 03 ETX
+[11:15:26.110][I][nibe:588]: ex 00F9 @83539185 | poll, no reply
+[11:15:26.528][I][nibe:588]: ex 00F9 @84067824 | poll, no reply
+[11:15:27.059][I][nibe:588]: ex 00F9 @84596461 | poll, no reply
+[11:15:27.579][I][nibe:588]: ex 00F9 @85125124 | poll, no reply
+[11:15:28.095][I][nibe:588]: ex 00F9 @85645954 | poll, no reply
+[11:15:28.148][I][nibe:616]: ex 00FA @86166814 | tx 06 ACK | rx 000A 50[00 00 80] | tx 06 ACK | rx 03 ETX*
+[11:15:28.154][I][nibe:616]: ex 00F5 @86214227 | rx 05 ENQ | rx 06 ACK | rx 00F5 45[01] | rx 06 ACK | rx 03 ETX
+[11:15:28.169][I][nibe:616]: ex 00F5 @86223534 | rx 06 ACK | rx 000A 55[41 23] | rx 06 ACK | rx 03 ETX*
+[11:15:28.220][S][text_sensor]: 'Compressor state' >> 'off'
+[11:15:28.220][S][text_sensor]: 'Display row 1 (symbols, hex)' >> '00 00 80 '
+[11:15:28.687][I][nibe:588]: ex 00F9 @86232754 | poll, no reply
+[11:15:28.706][I][nibe:616]: ex 00FA @86753594 | tx 06 ACK | rx 03 ETX*
+[11:15:29.240][I][nibe:588]: ex 00F9 @86770017 | poll, no reply
+[11:15:29.258][I][nibe:616]: ex 00F1 @87310790 | rx 06 ACK | rx 000A A1[19] | rx 06 ACK | rx 03 ETX*
+[11:15:29.783][I][nibe:588]: ex 00F9 @87329647 | poll, no reply
+[11:15:30.302][I][nibe:588]: ex 00F9 @87850584 | poll, no reply
+[11:15:30.830][I][nibe:588]: ex 00F9 @88376713 | poll, no reply
+[11:15:31.362][I][nibe:588]: ex 00F9 @88900171 | poll, no reply
+[11:15:31.415][I][nibe:616]: ex 00FA @89432576 | tx 06 ACK | rx 000A 51[-----(18.0).C] | tx 06 ACK | rx 03 ETX*
+[11:15:31.435][I][nibe:616]: ex 00FA @89480499 | tx 06 ACK | rx 03 ETX*
+[11:15:31.490][I][nibe:616]: ex 00FA @89504233 | tx 06 ACK | rx 000A 53[6.0            11:13] | tx 06 ACK | rx 03 ETX*
+[11:15:31.494][S][text_sensor]: 'Display row 2' >> '-----(18.0)°C'
+[11:15:31.494][S][text_sensor]: 'Display row 4' >> '6.0            11:13'
+[11:15:31.637][I][nibe:616]: ex 00FA @89556044 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[11:15:31.638][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[11:15:32.357][I][nibe:588]: ex 00F9 @89685522 | poll, no reply
+[11:15:32.357][I][nibe:1056]: bus: frames ok=87 bad=0 polls_own=75 other=163 tx=59 txref=24 replydrop=0 gaps=0 echoes=0 anomalies=0 wire_drop=0
+[11:15:32.358][I][nibe:1059]: bus health: frm_err=0 par_err=968 gl=0 min_rx_delta=581 us
+[11:15:32.358][S][sensor]: 'Frames OK' >> 87 
+[11:15:32.359][S][sensor]: 'Frames bad checksum' >> 0 
+[11:15:32.359][S][sensor]: 'Polls to display' >> 75 
+[11:15:32.359][S][sensor]: 'Anomalies' >> 0 
+[11:15:32.733][I][nibe:588]: ex 00F9 @90276329 | poll, no reply
+[11:15:33.260][I][nibe:588]: ex 00F9 @90804943 | poll, no reply
+[11:15:33.378][I][nibe:616]: ex 41C9 @91325835 | rx 06 ACK | rx 000A 71[00] | rx 05 ENQ* | rx 06 ACK | rx 41C9 71[02 00 00 14 A0 00 00 35 42 1E 01 0A 05 00 32 EC] | rx 06 ACK | rx 03 ETX
+[11:15:33.412][D][nibe:837]: F2025 sensor block (word0..4: 3.9 4.5 14.7 14.1 16.4)
+[11:15:33.416][I][nibe:616]: ex 41C9 @91447751 | rx 06 ACK | rx 000A 65[00] | rx 05 ENQ* | rx 06 ACK | rx 41C9 65[27 00 2D 00 93 00 8D 00 A4 00 00 40 08 34 01 80 8A 01 20] | rx 06 ACK | rx 03 ETX
+[11:15:33.434][I][nibe:875]: register 0x11 answer: 00 
+[11:15:33.439][I][nibe:616]: ex 41C9 @91484986 | rx 06 ACK | rx 000A 72[05 11] | rx 05 ENQ* | rx 06 ACK | rx 41C9 72[00] | rx 06 ACK | rx 03 ETX
+[11:15:33.968][I][nibe:588]: ex 00F9 @91508379 | poll, no reply
+[11:15:34.198][D][main:977]: RE10 probe tick: id 0x07 (10 s dwell; temp/cmd per the probe numbers)
+[11:15:34.264][S][number]: 'Temp probe ID' >> 7.00
+[11:15:34.505][I][nibe:588]: ex 00F9 @92037019 | poll, no reply
+[11:15:35.021][I][nibe:588]: ex 00F9 @92565656 | poll, no reply
+[11:15:35.631][I][nibe:588]: ex 00F9 @93094319 | poll, no reply
+[11:15:36.064][I][nibe:588]: ex 00F9 @93615149 | poll, no reply
+[11:15:36.083][I][nibe:616]: ex 00FA @94136008 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[40 67 00 00] | rx 06 ACK | tx 03 ETX
+[11:15:36.102][I][nibe:616]: ex 00FA @94158835 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[40 67 00 00] | rx 06 ACK | tx 03 ETX
+[11:15:36.156][I][nibe:616]: ex 00FA @94178617 | tx 06 ACK | rx 000A 50[00 00 80] | tx 06 ACK | rx 03 ETX*
+[11:15:36.158][I][nibe:616]: ex 00F5 @94222225 | rx 06 ACK | rx 000A 55[41 23] | rx 06 ACK | rx 03 ETX*
+[11:15:36.227][S][text_sensor]: 'Compressor state' >> 'off'
+[11:15:36.227][S][text_sensor]: 'Display row 1 (symbols, hex)' >> '00 00 80 '
+[11:15:36.677][I][nibe:588]: ex 00F9 @94231406 | poll, no reply
+[11:15:36.700][I][nibe:616]: ex 00FA @94752246 | tx 06 ACK | rx 03 ETX*
+[11:15:37.236][I][nibe:588]: ex 00F9 @94759991 | poll, no reply
+[11:15:37.368][I][nibe:616]: ex 41C9 @95300906 | rx 06 ACK | rx 000A C4[] | rx 06 ACK | rx 03 ETX*
+[11:15:37.386][I][nibe:616]: ex 00F1 @95435901 | rx 06 ACK | rx 000A A1[19] | rx 06 ACK | rx 03 ETX*
+[11:15:37.904][I][nibe:588]: ex 00F9 @95454745 | poll, no reply
+[11:15:38.425][I][nibe:588]: ex 00F9 @95975682 | poll, no reply
+[11:15:38.992][I][nibe:588]: ex 00F9 @96501811 | poll, no reply
+[11:15:39.523][I][nibe:588]: ex 00F9 @97025268 | poll, no reply
+[11:15:39.533][I][nibe:616]: ex 00FA @97557674 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[40 67 00 00] | rx 06 ACK | tx 03 ETX
+[11:15:39.534][I][nibe:616]: ex 00FA @97578109 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[40 67 00 00] | rx 06 ACK | tx 03 ETX
+[11:15:39.539][I][nibe:788]: first content row (row 2) received: request pump off
+[11:15:39.579][I][nibe:616]: ex 00FA @97596110 | tx 06 ACK | rx 000A 51[-----(18.0).C] | tx 06 ACK | rx 03 ETX*
+[11:15:39.595][I][nibe:616]: ex 00FA @97640495 | tx 06 ACK | rx 03 ETX*
+[11:15:39.649][I][nibe:616]: ex 00FA @97664145 | tx 06 ACK | rx 000A 53[6.0            11:13] | tx 06 ACK | rx 03 ETX*
+[11:15:39.653][S][text_sensor]: 'Display row 2' >> '-----(18.0)°C'
+[11:15:39.654][S][text_sensor]: 'Display row 4' >> '6.0            11:13'
+[11:15:39.830][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[11:15:39.836][I][nibe:616]: ex 00FA @97716053 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[11:15:40.362][I][nibe:588]: ex 00F9 @97908995 | poll, no reply
+[11:15:40.398][I][nibe:616]: ex 41C9 @98437609 | rx 06 ACK | rx 000A 71[00] | rx 05 ENQ* | rx 06 ACK | rx 41C9 71[02 00 00 14 A0 00 00 35 42 1E 01 0A 05 00 32 EC] | rx 06 ACK | rx 03 ETX
+[11:15:40.434][D][nibe:837]: F2025 sensor block (word0..4: 3.9 4.5 14.7 14.1 16.4)
+[11:15:40.440][I][nibe:616]: ex 41C9 @98465329 | rx 06 ACK | rx 000A 65[00] | rx 05 ENQ* | rx 06 ACK | rx 41C9 65[27 00 2D 00 93 00 8D 00 A4 00 00 40 08 34 01 80 8A 01 20] | rx 06 ACK | rx 03 ETX
+[11:15:40.455][I][nibe:875]: register 0x11 answer: 00 
+[11:15:40.460][I][nibe:616]: ex 41C9 @98502535 | rx 06 ACK | rx 000A 72[05 11] | rx 05 ENQ* | rx 06 ACK | rx 41C9 72[00] | rx 06 ACK | rx 03 ETX
+[11:15:40.978][I][nibe:588]: ex 00F9 @98525934 | poll, no reply
+[11:15:41.571][I][nibe:588]: ex 00F9 @99054571 | poll, no reply
+[11:15:42.036][I][nibe:588]: ex 00F9 @99583208 | poll, no reply
+[11:15:42.248][I][nibe:1056]: bus: frames ok=106 bad=0 polls_own=85 other=189 tx=81 txref=24 replydrop=0 gaps=0 echoes=0 anomalies=0 wire_drop=0
+[11:15:42.254][I][nibe:1059]: bus health: frm_err=0 par_err=1154 gl=0 min_rx_delta=566 us
+[11:15:42.350][S][sensor]: 'Frames OK' >> 106 
+[11:15:42.350][S][sensor]: 'Frames bad checksum' >> 0 
+[11:15:42.350][S][sensor]: 'Polls to display' >> 85 
+[11:15:42.351][S][sensor]: 'Anomalies' >> 0 
+[11:15:42.560][I][nibe:588]: ex 00F9 @100111870 | poll, no reply
+[11:15:43.091][I][nibe:588]: ex 00F9 @100632701 | poll, no reply
+[11:15:43.149][I][nibe:616]: ex 00FA @101153554 | tx 06 ACK | rx 000A 50[00 00 80] | tx 06 ACK | rx 03 ETX*
+[11:15:43.151][I][nibe:616]: ex 00F5 @101215241 | rx 06 ACK | rx 000A 55[41 23] | rx 06 ACK | rx 03 ETX*
+[11:15:43.220][S][text_sensor]: 'Compressor state' >> 'off'
+[11:15:43.220][S][text_sensor]: 'Display row 1 (symbols, hex)' >> '00 00 80 '
+[11:15:43.671][I][nibe:588]: ex 00F9 @101224702 | poll, no reply
+[11:15:43.689][I][nibe:616]: ex 00FA @101745543 | tx 06 ACK | rx 03 ETX*
+[11:15:44.156][D][main:977]: RE10 probe tick: id 0x08 (10 s dwell; temp/cmd per the probe numbers)
+[11:15:44.224][I][nibe:588]: ex 00F9 @101753268 | poll, no reply
+[11:15:44.243][I][nibe:616]: ex 00F1 @102294041 | rx 06 ACK | rx 000A A1[19] | rx 06 ACK | rx 03 ETX*
+[11:15:44.262][S][number]: 'Temp probe ID' >> 8.00
+[11:15:44.848][I][nibe:588]: ex 00F9 @102312886 | poll, no reply
+[11:15:45.360][I][nibe:588]: ex 00F9 @102833822 | poll, no reply
+[11:15:45.871][I][nibe:588]: ex 00F9 @103359942 | poll, no reply
+[11:15:46.343][I][nibe:588]: ex 00F9 @103883399 | poll, no reply
+[11:15:46.364][I][nibe:616]: ex 00FA @104415805 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[40 67 00 00] | rx 06 ACK | tx 03 ETX
+[11:15:46.381][I][nibe:616]: ex 00FA @104438007 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[40 67 00 00] | rx 06 ACK | tx 03 ETX
+[11:15:46.400][I][nibe:788]: first content row (row 2) received: request pump off
+[11:15:46.441][I][nibe:616]: ex 00FA @104456823 | tx 06 ACK | rx 000A 51[-----(18.0).C] | tx 06 ACK | rx 03 ETX*
+[11:15:46.455][I][nibe:616]: ex 00FA @104500512 | tx 06 ACK | rx 03 ETX*
+[11:15:46.509][I][nibe:616]: ex 00FA @104524013 | tx 06 ACK | rx 000A 53[6.0            11:13] | tx 06 ACK | rx 03 ETX*
+[11:15:46.515][S][text_sensor]: 'Display row 2' >> '-----(18.0)°C'
+[11:15:46.515][S][text_sensor]: 'Display row 4' >> '6.0            11:13'
+[11:15:46.647][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[11:15:46.697][I][nibe:616]: ex 00FA @104576041 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[11:15:47.231][I][nibe:588]: ex 00F9 @104771001 | poll, no reply
+[11:15:47.410][I][nibe:616]: ex 41C9 @105299621 | rx 06 ACK | rx 000A 71[00] | rx 05 ENQ* | rx 06 ACK | rx 41C9 71[02 00 00 14 A0 00 00 35 42 1E 01 0A 05 00 32 EC] | rx 06 ACK | rx 03 ETX
+[11:15:47.429][D][nibe:837]: F2025 sensor block (word0..4: 3.9 4.6 14.7 14.1 16.4)
+[11:15:47.448][I][nibe:616]: ex 41C9 @105472464 | rx 06 ACK | rx 000A 65[00] | rx 05 ENQ* | rx 06 ACK | rx 41C9 65[27 00 2E 00 93 00 8D 00 A4 00 00 40 08 34 01 80 8A 01 20] | rx 06 ACK | rx 03 ETX
+[11:15:47.467][I][nibe:875]: register 0x11 answer: 00 
+[11:15:47.472][I][nibe:616]: ex 41C9 @105509699 | rx 06 ACK | rx 000A 72[05 11] | rx 05 ENQ* | rx 06 ACK | rx 41C9 72[00] | rx 06 ACK | rx 03 ETX
+[11:15:47.997][I][nibe:588]: ex 00F9 @105533095 | poll, no reply
+[11:15:48.514][I][nibe:588]: ex 00F9 @106061735 | poll, no reply
+[11:15:49.048][I][nibe:588]: ex 00F9 @106590365 | poll, no reply
+[11:15:49.576][I][nibe:588]: ex 00F9 @107119028 | poll, no reply
+[11:15:50.086][I][nibe:588]: ex 00F9 @107639859 | poll, no reply
+[11:15:50.141][I][nibe:616]: ex 00FA @108160718 | tx 06 ACK | rx 000A 50[00 00 80] | tx 06 ACK | rx 03 ETX*
+[11:15:50.148][I][nibe:616]: ex 00F5 @108207250 | rx 06 ACK | rx 000A 55[41 23] | rx 06 ACK | rx 03 ETX*
+[11:15:50.211][S][text_sensor]: 'Compressor state' >> 'off'
+[11:15:50.212][S][text_sensor]: 'Display row 1 (symbols, hex)' >> '00 00 80 '
+[11:15:50.668][I][nibe:588]: ex 00F9 @108216501 | poll, no reply
+[11:15:50.681][I][nibe:616]: ex 00FA @108737341 | tx 06 ACK | rx 03 ETX*
+[11:15:51.219][I][nibe:588]: ex 00F9 @108744028 | poll, no reply
+[11:15:51.248][I][nibe:616]: ex 00F1 @109284797 | rx 06 ACK | rx 000A A1[19] | rx 06 ACK | rx 03 ETX*
+[11:15:51.751][I][nibe:588]: ex 00F9 @109303609 | poll, no reply
+[11:15:52.253][I][nibe:1056]: bus: frames ok=121 bad=0 polls_own=95 other=213 tx=100 txref=24 replydrop=0 gaps=0 echoes=0 anomalies=0 wire_drop=0
+[11:15:52.259][I][nibe:1059]: bus health: frm_err=0 par_err=1315 gl=0 min_rx_delta=566 us
+[11:15:52.279][I][nibe:588]: ex 00F9 @109824546 | poll, no reply
+[11:15:52.362][S][sensor]: 'Frames OK' >> 121 
+[11:15:52.363][S][sensor]: 'Frames bad checksum' >> 0 
+[11:15:52.363][S][sensor]: 'Polls to display' >> 95 
+[11:15:52.363][S][sensor]: 'Anomalies' >> 0 
+[11:15:52.801][I][nibe:588]: ex 00F9 @110350675 | poll, no reply
+[11:15:53.346][I][nibe:588]: ex 00F9 @110874132 | poll, no reply
+[11:15:53.387][I][nibe:616]: ex 00FA @111406539 | tx 06 ACK | rx 000A 51[-----(18.0).C] | tx 06 ACK | rx 03 ETX*
+[11:15:53.406][I][nibe:616]: ex 00FA @111451503 | tx 06 ACK | rx 03 ETX*
+[11:15:53.460][I][nibe:616]: ex 00FA @111475385 | tx 06 ACK | rx 000A 53[6.0            11:13] | tx 06 ACK | rx 03 ETX*
+[11:15:53.464][S][text_sensor]: 'Display row 2' >> '-----(18.0)°C'
+[11:15:53.465][S][text_sensor]: 'Display row 4' >> '6.0            11:13'
+[11:15:53.586][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[11:15:53.654][I][nibe:616]: ex 00FA @111527048 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[11:15:54.155][D][main:977]: RE10 probe tick: id 0x09 (10 s dwell; temp/cmd per the probe numbers)
+[11:15:54.183][I][nibe:588]: ex 00F9 @111721992 | poll, no reply
+[11:15:54.204][I][nibe:616]: ex 41C9 @112250609 | rx 06 ACK | rx 000A 71[00] | rx 05 ENQ* | rx 06 ACK | rx 41C9 71[02 00 00 14 A0 00 00 35 42 1E 01 0A 05 00 32 EC] | rx 06 ACK | rx 03 ETX
+[11:15:54.240][D][nibe:837]: F2025 sensor block (word0..4: 3.9 4.6 14.7 14.0 16.4)
+[11:15:54.245][I][nibe:616]: ex 41C9 @112276517 | rx 06 ACK | rx 000A 65[00] | rx 05 ENQ* | rx 06 ACK | rx 41C9 65[27 00 2E 00 93 00 8C 00 A4 00 00 40 08 34 01 80 8A 01 20] | rx 06 ACK | rx 03 ETX
+[11:15:54.265][S][number]: 'Temp probe ID' >> 9.00
+[11:15:54.412][I][nibe:875]: register 0x11 answer: 00 
+[11:15:54.481][I][nibe:616]: ex 41C9 @112313884 | rx 06 ACK | rx 000A 72[05 11] | rx 05 ENQ* | rx 06 ACK | rx 41C9 72[00] | rx 06 ACK | rx 03 ETX
+[11:15:54.951][I][nibe:588]: ex 00F9 @112482467 | poll, no reply
+[11:15:55.469][I][nibe:588]: ex 00F9 @113011104 | poll, no reply
+[11:15:56.007][I][nibe:588]: ex 00F9 @113539734 | poll, no reply
+[11:15:56.522][I][nibe:588]: ex 00F9 @114068397 | poll, no reply
+[11:15:57.038][I][nibe:588]: ex 00F9 @114589224 | poll, no reply
+[11:15:57.057][I][nibe:616]: ex 00FA @115110083 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[40 67 00 00] | rx 06 ACK | tx 03 ETX
+[11:15:57.076][I][nibe:616]: ex 00FA @115132807 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[40 67 00 00] | rx 06 ACK | tx 03 ETX
+[11:15:57.132][I][nibe:616]: ex 00FA @115152337 | tx 06 ACK | rx 000A 50[00 00 80] | tx 06 ACK | rx 03 ETX*
+[11:15:57.136][I][nibe:616]: ex 00F5 @115197230 | rx 06 ACK | rx 000A 55[41 23] | rx 06 ACK | rx 03 ETX*
+[11:15:57.200][S][text_sensor]: 'Compressor state' >> 'off'
+[11:15:57.200][S][text_sensor]: 'Display row 1 (symbols, hex)' >> '00 00 80 '
+[11:15:57.652][I][nibe:588]: ex 00F9 @115207074 | poll, no reply
+[11:15:57.670][I][nibe:616]: ex 00FA @115727914 | tx 06 ACK | rx 03 ETX*
+[11:15:58.217][I][nibe:588]: ex 00F9 @115734008 | poll, no reply
+[11:15:58.235][I][nibe:616]: ex 00F1 @116274777 | rx 06 ACK | rx 000A A1[19] | rx 06 ACK | rx 03 ETX*
+[11:15:58.746][I][nibe:588]: ex 00F9 @116293580 | poll, no reply
+[11:15:59.275][I][nibe:588]: ex 00F9 @116814517 | poll, no reply
+[11:15:59.798][I][nibe:588]: ex 00F9 @117340646 | poll, no reply
+[11:16:00.320][I][nibe:588]: ex 00F9 @117864103 | poll, no reply
+[11:16:00.339][I][nibe:616]: ex 00FA @118396509 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[40 67 00 00] | rx 06 ACK | tx 03 ETX
+[11:16:00.360][I][nibe:616]: ex 00FA @118414849 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[40 67 00 00] | rx 06 ACK | tx 03 ETX
+[11:16:00.377][I][nibe:788]: first content row (row 2) received: request pump off
+[11:16:00.414][I][nibe:616]: ex 00FA @118434256 | tx 06 ACK | rx 000A 51[-----(18.0).C] | tx 06 ACK | rx 03 ETX*
+[11:16:00.433][I][nibe:616]: ex 00FA @118478506 | tx 06 ACK | rx 03 ETX*
+[11:16:00.490][I][nibe:616]: ex 00FA @118502372 | tx 06 ACK | rx 000A 53[6.0            11:13] | tx 06 ACK | rx 03 ETX*
+[11:16:00.496][S][text_sensor]: 'Display row 2' >> '-----(18.0)°C'
+[11:16:00.496][S][text_sensor]: 'Display row 4' >> '6.0            11:13'
+[11:16:00.625][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[11:16:00.674][I][nibe:616]: ex 00FA @118554212 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[11:16:01.206][I][nibe:588]: ex 00F9 @118747997 | poll, no reply
+[11:16:01.309][I][nibe:616]: ex 41C9 @119276614 | rx 06 ACK | rx 000A 71[00] | rx 05 ENQ* | rx 06 ACK | rx 41C9 71[02 00 00 14 A0 00 00 35 42 1E 01 0A 05 00 32 EC] | rx 06 ACK | rx 03 ETX
+[11:16:01.493][D][nibe:837]: F2025 sensor block (word0..4: 3.9 4.6 14.7 14.0 16.4)
+[11:16:01.500][I][nibe:616]: ex 41C9 @119373091 | rx 06 ACK | rx 000A 65[00] | rx 05 ENQ* | rx 06 ACK | rx 41C9 65[27 00 2E 00 93 00 8C 00 A4 00 00 40 08 34 01 80 8A 01 20] | rx 06 ACK | rx 03 ETX
+[11:16:01.510][I][nibe:875]: register 0x11 answer: 00 
+[11:16:01.516][I][nibe:616]: ex 41C9 @119555503 | rx 06 ACK | rx 000A 72[05 11] | rx 05 ENQ* | rx 06 ACK | rx 41C9 72[00] | rx 06 ACK | rx 03 ETX
+[11:16:02.041][I][nibe:588]: ex 00F9 @119579475 | poll, no reply
+[11:16:02.252][I][nibe:1056]: bus: frames ok=142 bad=0 polls_own=109 other=238 tx=129 txref=27 replydrop=0 gaps=0 echoes=0 anomalies=0 wire_drop=0
+[11:16:02.259][I][nibe:1059]: bus health: frm_err=0 par_err=1550 gl=0 min_rx_delta=566 us
+[11:16:02.354][S][sensor]: 'Frames OK' >> 142 
+[11:16:02.355][S][sensor]: 'Frames bad checksum' >> 0 
+[11:16:02.355][S][sensor]: 'Polls to display' >> 109 
+[11:16:02.355][S][sensor]: 'Anomalies' >> 0 
+[11:16:02.564][I][nibe:588]: ex 00F9 @120108115 | poll, no reply
+[11:16:03.096][I][nibe:588]: ex 00F9 @120636752 | poll, no reply
+[11:16:03.623][I][nibe:588]: ex 00F9 @121165415 | poll, no reply
+[11:16:04.201][I][nibe:588]: ex 00F9 @121686245 | poll, no reply
+[11:16:04.206][D][main:977]: RE10 probe tick: id 0x0A (10 s dwell; temp/cmd per the probe numbers)
+[11:16:04.206][I][nibe:616]: ex 00FA @122207104 | tx 06 ACK | rx 000A 50[00 00 80] | tx 06 ACK | rx 03 ETX*
+[11:16:04.206][I][nibe:616]: ex 00F5 @122258137 | rx 06 ACK | rx 000A 55[41 23] | rx 06 ACK | rx 03 ETX*
+[11:16:04.258][S][number]: 'Temp probe ID' >> 10.00
+[11:16:04.259][S][text_sensor]: 'Compressor state' >> 'off'
+[11:16:04.259][S][text_sensor]: 'Display row 1 (symbols, hex)' >> '00 00 80 '
+[11:16:04.723][I][nibe:588]: ex 00F9 @122267710 | poll, no reply
+[11:16:04.739][I][nibe:616]: ex 00FA @122788550 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[40 67 00 00] | rx 06 ACK | tx 03 ETX
+[11:16:04.756][I][nibe:616]: ex 00FA @122813131 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[40 67 00 00] | rx 06 ACK | tx 03 ETX
+[11:16:04.775][I][nibe:616]: ex 00FA @122832111 | tx 06 ACK | rx 03 ETX*
+[11:16:05.310][I][nibe:588]: ex 00F9 @122839360 | poll, no reply
+[11:16:05.327][I][nibe:616]: ex 00F1 @123380133 | rx 06 ACK | rx 000A A1[19] | rx 06 ACK | rx 03 ETX*
+[11:16:05.845][I][nibe:588]: ex 00F9 @123398916 | poll, no reply
+[11:16:06.379][I][nibe:588]: ex 00F9 @123919846 | poll, no reply
+[11:16:06.898][I][nibe:588]: ex 00F9 @124445976 | poll, no reply
+[11:16:07.431][I][nibe:588]: ex 00F9 @124969433 | poll, no reply
+[11:16:07.447][I][nibe:788]: first content row (row 2) received: request pump off
+[11:16:07.483][I][nibe:616]: ex 00FA @125501839 | tx 06 ACK | rx 000A 51[-----(18.0).C] | tx 06 ACK | rx 03 ETX*
+[11:16:07.503][I][nibe:616]: ex 00FA @125547498 | tx 06 ACK | rx 03 ETX*
+[11:16:07.557][I][nibe:616]: ex 00FA @125571278 | tx 06 ACK | rx 000A 53[6.0            11:13] | tx 06 ACK | rx 03 ETX*
+[11:16:07.561][S][text_sensor]: 'Display row 2' >> '-----(18.0)°C'
+[11:16:07.562][S][text_sensor]: 'Display row 4' >> '6.0            11:13'
+[11:16:07.679][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[11:16:07.745][I][nibe:616]: ex 00FA @125623124 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[11:16:08.298][I][nibe:588]: ex 00F9 @125816990 | poll, no reply
+[11:16:08.502][I][nibe:616]: ex 41C9 @126345607 | rx 06 ACK | rx 000A 71[00] | rx 05 ENQ* | rx 06 ACK | rx 41C9 71[02 00 00 14 A0 00 00 35 42 1E 01 0A 05 00 32 EC] | rx 06 ACK | rx 03 ETX
+[11:16:08.503][D][nibe:837]: F2025 sensor block (word0..4: 3.9 4.6 14.7 14.0 16.4)
+[11:16:08.509][I][nibe:616]: ex 41C9 @126495030 | rx 06 ACK | rx 000A 65[00] | rx 05 ENQ* | rx 06 ACK | rx 41C9 65[27 00 2E 00 93 00 8C 00 A4 00 00 40 08 34 01 80 8A 01 20] | rx 06 ACK | rx 03 ETX
+[11:16:08.510][I][nibe:875]: register 0x11 answer: 00 
+[11:16:08.510][I][nibe:616]: ex 41C9 @126532253 | rx 06 ACK | rx 000A 72[05 11] | rx 05 ENQ* | rx 06 ACK | rx 41C9 72[00] | rx 06 ACK | rx 03 ETX
+[11:16:09.010][I][nibe:588]: ex 00F9 @126555671 | poll, no reply
+[11:16:09.540][I][nibe:588]: ex 00F9 @127084312 | poll, no reply
+[11:16:10.071][I][nibe:588]: ex 00F9 @127612948 | poll, no reply
+[11:16:10.589][I][nibe:588]: ex 00F9 @128141611 | poll, no reply
+[11:16:11.118][I][nibe:588]: ex 00F9 @128662441 | poll, no reply
+[11:16:11.174][I][nibe:616]: ex 00FA @129183300 | tx 06 ACK | rx 000A 50[00 00 80] | tx 06 ACK | rx 03 ETX*
+[11:16:11.179][I][nibe:616]: ex 00F5 @129238208 | rx 06 ACK | rx 000A 55[41 23] | rx 06 ACK | rx 03 ETX*
+[11:16:11.241][S][text_sensor]: 'Compressor state' >> 'off'
+[11:16:11.241][S][text_sensor]: 'Display row 1 (symbols, hex)' >> '00 00 80 '
+[11:16:11.760][I][nibe:588]: ex 00F9 @129247460 | poll, no reply
+[11:16:11.840][I][nibe:616]: ex 00FA @129768301 | tx 06 ACK | rx 03 ETX*
+[11:16:12.245][I][nibe:588]: ex 00F9 @129776029 | poll, no reply
+[11:16:12.260][I][nibe:616]: ex 00F1 @130316799 | rx 06 ACK | rx 000A A1[19] | rx 06 ACK | rx 03 ETX*
+[11:16:12.267][I][nibe:1056]: bus: frames ok=157 bad=0 polls_own=119 other=263 tx=148 txref=29 replydrop=0 gaps=0 echoes=0 anomalies=0 wire_drop=0
+[11:16:12.267][I][nibe:1059]: bus health: frm_err=0 par_err=1715 gl=0 min_rx_delta=566 us
+[11:16:12.362][S][sensor]: 'Frames OK' >> 157 
+[11:16:12.362][S][sensor]: 'Frames bad checksum' >> 0 
+[11:16:12.362][S][sensor]: 'Polls to display' >> 119 
+[11:16:12.362][S][sensor]: 'Anomalies' >> 0 
+[11:16:12.803][I][nibe:588]: ex 00F9 @130335627 | poll, no reply
+[11:16:13.312][I][nibe:588]: ex 00F9 @130856557 | poll, no reply
+[11:16:13.844][I][nibe:588]: ex 00F9 @131382683 | poll, no reply
+[11:16:14.157][D][main:977]: RE10 probe tick: id 0x0B (10 s dwell; temp/cmd per the probe numbers)
+[11:16:14.259][S][number]: 'Temp probe ID' >> 11.00
+[11:16:14.374][I][nibe:588]: ex 00F9 @131906140 | poll, no reply
+[11:16:14.404][I][nibe:616]: ex 00FA @132438546 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[40 67 00 00] | rx 06 ACK | tx 03 ETX
+[11:16:14.424][I][nibe:616]: ex 00FA @132468432 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[40 67 00 00] | rx 06 ACK | tx 03 ETX
+[11:16:14.442][I][nibe:788]: first content row (row 2) received: request pump off
+[11:16:14.479][I][nibe:616]: ex 00FA @132499403 | tx 06 ACK | rx 000A 51[-----(18.0).C] | tx 06 ACK | rx 03 ETX*
+[11:16:14.499][I][nibe:616]: ex 00FA @132543505 | tx 06 ACK | rx 03 ETX*
+[11:16:14.552][I][nibe:616]: ex 00FA @132567419 | tx 06 ACK | rx 000A 53[6.0            11:13] | tx 06 ACK | rx 03 ETX*
+[11:16:14.556][S][text_sensor]: 'Display row 2' >> '-----(18.0)°C'
+[11:16:14.556][S][text_sensor]: 'Display row 4' >> '6.0            11:13'
+[11:16:14.688][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[11:16:14.739][I][nibe:616]: ex 00FA @132619040 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[11:16:15.272][I][nibe:588]: ex 00F9 @132812017 | poll, no reply
+[11:16:15.451][I][nibe:616]: ex 41C9 @133340628 | rx 06 ACK | rx 000A 71[00] | rx 05 ENQ* | rx 06 ACK | rx 41C9 71[02 00 00 14 A0 00 00 35 42 1E 01 0A 05 00 32 EC] | rx 06 ACK | rx 03 ETX
+[11:16:15.470][D][nibe:837]: F2025 sensor block (word0..4: 3.9 4.7 14.6 14.0 16.4)
+[11:16:15.490][I][nibe:616]: ex 41C9 @133512569 | rx 06 ACK | rx 000A 65[00] | rx 05 ENQ* | rx 06 ACK | rx 41C9 65[27 00 2F 00 92 00 8C 00 A4 00 00 40 08 34 01 80 8A 01 20] | rx 06 ACK | rx 03 ETX
+[11:16:15.508][I][nibe:875]: register 0x11 answer: 00 
+[11:16:16.026][I][nibe:616]: ex 41C9 @133549788 | rx 06 ACK | rx 000A 72[05 11] | rx 05 ENQ* | rx 06 ACK | rx 41C9 72[00] | rx 06 ACK
+[11:16:16.549][I][nibe:588]: ex 00F9 @134091278 | poll, no reply
+[11:16:17.104][I][nibe:588]: ex 00F9 @134619919 | poll, no reply
+[11:16:17.614][I][nibe:588]: ex 00F9 @135148555 | poll, no reply
+[11:16:18.133][I][nibe:588]: ex 00F9 @135677218 | poll, no reply
+[11:16:18.646][I][nibe:588]: ex 00F9 @136198048 | poll, no reply
+[11:16:18.700][I][nibe:616]: ex 00FA @136718907 | tx 06 ACK | rx 000A 50[00 00 80] | tx 06 ACK | rx 03 ETX*
+[11:16:18.704][I][nibe:616]: ex 00F5 @136766225 | rx 06 ACK | rx 000A 55[41 23] | rx 06 ACK | rx 03 ETX*
+[11:16:18.770][S][text_sensor]: 'Compressor state' >> 'off'
+[11:16:18.771][S][text_sensor]: 'Display row 1 (symbols, hex)' >> '00 00 80 '
+[11:16:19.220][I][nibe:588]: ex 00F9 @136775682 | poll, no reply
+[11:16:19.238][I][nibe:616]: ex 00FA @137296516 | tx 06 ACK | rx 03 ETX*
+[11:16:19.767][I][nibe:588]: ex 00F9 @137302101 | poll, no reply
+[11:16:19.786][I][nibe:616]: ex 00F1 @137842874 | rx 06 ACK | rx 000A A1[19] | rx 06 ACK | rx 03 ETX*
+[11:16:20.318][I][nibe:588]: ex 00F9 @137861722 | poll, no reply
+[11:16:20.849][I][nibe:588]: ex 00F9 @138382658 | poll, no reply
+[11:16:21.363][I][nibe:588]: ex 00F9 @138908787 | poll, no reply
+[11:16:21.893][I][nibe:588]: ex 00F9 @139432244 | poll, no reply
+[11:16:21.946][I][nibe:616]: ex 00FA @139964650 | tx 06 ACK | rx 000A 51[-----(18.0).C] | tx 06 ACK | rx 03 ETX*
+[11:16:21.965][I][nibe:616]: ex 00FA @140010522 | tx 06 ACK | rx 03 ETX*
+[11:16:22.021][I][nibe:616]: ex 00FA @140034360 | tx 06 ACK | rx 000A 53[6.0            11:13] | tx 06 ACK | rx 03 ETX*
+[11:16:22.025][S][text_sensor]: 'Display row 2' >> '-----(18.0)°C'
+[11:16:22.025][S][text_sensor]: 'Display row 4' >> '6.0            11:13'
+[11:16:22.159][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[11:16:22.209][I][nibe:616]: ex 00FA @140087497 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[11:16:22.276][I][nibe:1056]: bus: frames ok=172 bad=0 polls_own=131 other=284 tx=171 txref=29 replydrop=0 gaps=0 echoes=0 anomalies=0 wire_drop=0
+[11:16:22.282][I][nibe:1059]: bus health: frm_err=0 par_err=1909 gl=0 min_rx_delta=547 us
+[11:16:22.386][S][sensor]: 'Frames OK' >> 172 
+[11:16:22.386][S][sensor]: 'Frames bad checksum' >> 0 
+[11:16:22.387][S][sensor]: 'Polls to display' >> 131 
+[11:16:22.387][S][sensor]: 'Anomalies' >> 0 
+[11:16:22.742][I][nibe:588]: ex 00F9 @140283188 | poll, no reply
+[11:16:22.842][I][nibe:616]: ex 41C9 @140811805 | rx 06 ACK | rx 000A 71[00] | rx 05 ENQ* | rx 06 ACK | rx 41C9 71[02 00 00 14 A0 00 00 35 42 1E 01 0A 05 00 32 EC] | rx 06 ACK | rx 03 ETX
+[11:16:22.877][D][nibe:837]: F2025 sensor block (word0..4: 3.9 4.7 14.6 14.0 16.4)
+[11:16:22.880][I][nibe:616]: ex 41C9 @140908661 | rx 06 ACK | rx 000A 65[00] | rx 05 ENQ* | rx 06 ACK | rx 41C9 65[27 00 2F 00 92 00 8C 00 A4 00 00 40 08 34 01 80 8A 01 20] | rx 06 ACK | rx 03 ETX
+[11:16:22.900][I][nibe:875]: register 0x11 answer: 00 
+[11:16:22.905][I][nibe:616]: ex 41C9 @140945854 | rx 06 ACK | rx 000A 72[05 11] | rx 05 ENQ* | rx 06 ACK | rx 41C9 72[00] | rx 06 ACK | rx 03 ETX
+[11:16:23.434][I][nibe:588]: ex 00F9 @140969254 | poll, no reply
+[11:16:23.951][I][nibe:588]: ex 00F9 @141497890 | poll, no reply
+[11:16:24.169][D][main:977]: RE10 probe tick: id 0x0C (10 s dwell; temp/cmd per the probe numbers)
+[11:16:24.255][S][number]: 'Temp probe ID' >> 12.00
+[11:16:24.487][I][nibe:588]: ex 00F9 @142026527 | poll, no reply
+[11:16:25.014][I][nibe:588]: ex 00F9 @142555190 | poll, no reply
+[11:16:25.529][I][nibe:588]: ex 00F9 @143076020 | poll, no reply
+[11:16:25.550][I][nibe:616]: ex 00FA @143596880 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[40 67 00 00] | rx 06 ACK | tx 03 ETX
+[11:16:25.567][I][nibe:616]: ex 00FA @143622841 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[40 67 00 00] | rx 06 ACK | tx 03 ETX
+[11:16:25.621][I][nibe:616]: ex 00FA @143642162 | tx 06 ACK | rx 000A 50[00 00 80] | tx 06 ACK | rx 03 ETX*
+[11:16:25.626][I][nibe:616]: ex 00F5 @143687246 | rx 06 ACK | rx 000A 55[41 23] | rx 06 ACK | rx 03 ETX*
+[11:16:25.691][S][text_sensor]: 'Compressor state' >> 'off'
+[11:16:25.691][S][text_sensor]: 'Display row 1 (symbols, hex)' >> '00 00 80 '
+[11:16:26.148][I][nibe:588]: ex 00F9 @143696468 | poll, no reply
+[11:16:26.168][I][nibe:616]: ex 00FA @144217312 | tx 06 ACK | rx 03 ETX*
+[11:16:26.699][I][nibe:588]: ex 00F9 @144230114 | poll, no reply
+[11:16:26.717][I][nibe:616]: ex 00F1 @144770884 | rx 06 ACK | rx 000A A1[19] | rx 06 ACK | rx 03 ETX*
+[11:16:27.241][I][nibe:588]: ex 00F9 @144789686 | poll, no reply
+[11:16:27.773][I][nibe:588]: ex 00F9 @145310623 | poll, no reply
+[11:16:28.289][I][nibe:588]: ex 00F9 @145836748 | poll, no reply
+[11:16:28.820][I][nibe:588]: ex 00F9 @146360206 | poll, no reply
+[11:16:28.837][I][nibe:616]: ex 00FA @146892612 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[40 67 00 00] | rx 06 ACK | tx 03 ETX
+[11:16:28.856][I][nibe:616]: ex 00FA @146912973 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[40 67 00 00] | rx 06 ACK | tx 03 ETX
+[11:16:28.876][I][nibe:788]: first content row (row 2) received: request pump off
+[11:16:28.911][I][nibe:616]: ex 00FA @146932146 | tx 06 ACK | rx 000A 51[-----(18.0).C] | tx 06 ACK | rx 03 ETX*
+[11:16:28.930][I][nibe:616]: ex 00FA @146975507 | tx 06 ACK | rx 03 ETX*
+[11:16:28.984][I][nibe:616]: ex 00FA @146999373 | tx 06 ACK | rx 000A 53[6.0            11:13] | tx 06 ACK | rx 03 ETX*
+[11:16:28.987][S][text_sensor]: 'Display row 2' >> '-----(18.0)°C'
+[11:16:28.988][S][text_sensor]: 'Display row 4' >> '6.0            11:13'
+[11:16:29.106][I][nibe:616]: ex 00FA @147051039 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[11:16:29.109][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[11:16:29.699][I][nibe:588]: ex 00F9 @147177549 | poll, no reply
+[11:16:30.315][I][nibe:588]: ex 00F9 @147768195 | poll, no reply
+[11:16:30.826][I][nibe:588]: ex 00F9 @148296809 | poll, no reply
+[11:16:30.848][I][nibe:616]: ex 41C9 @148817701 | rx 06 ACK | rx 000A 71[00] | rx 05 ENQ* | rx 06 ACK | rx 41C9 71[02 00 00 14 A0 00 00 35 42 1E 01 0A 05 00 32 EC] | rx 06 ACK | rx 03 ETX
+[11:16:30.867][D][nibe:837]: F2025 sensor block (word0..4: 3.9 4.6 14.6 14.0 16.4)
+[11:16:30.885][I][nibe:616]: ex 41C9 @148909793 | rx 06 ACK | rx 000A 65[00] | rx 05 ENQ* | rx 06 ACK | rx 41C9 65[27 00 2E 00 92 00 8C 00 A4 00 00 40 08 34 01 80 8A 01 20] | rx 06 ACK | rx 03 ETX
+[11:16:30.904][I][nibe:875]: register 0x11 answer: 00 
+[11:16:30.908][I][nibe:616]: ex 41C9 @148947014 | rx 06 ACK | rx 000A 72[05 11] | rx 05 ENQ* | rx 06 ACK | rx 41C9 72[00] | rx 06 ACK | rx 03 ETX
+[11:16:31.440][I][nibe:588]: ex 00F9 @148970414 | poll, no reply
+[11:16:31.964][I][nibe:588]: ex 00F9 @149499054 | poll, no reply
+[11:16:32.288][I][nibe:1056]: bus: frames ok=190 bad=0 polls_own=141 other=309 tx=193 txref=30 replydrop=0 gaps=0 echoes=0 anomalies=0 wire_drop=0
+[11:16:32.289][I][nibe:1059]: bus health: frm_err=0 par_err=2096 gl=0 min_rx_delta=547 us
+[11:16:32.396][S][sensor]: 'Frames OK' >> 190 
+[11:16:32.397][S][sensor]: 'Frames bad checksum' >> 0 
+[11:16:32.397][S][sensor]: 'Polls to display' >> 141 
+[11:16:32.397][S][sensor]: 'Anomalies' >> 0 
+[11:16:32.495][I][nibe:588]: ex 00F9 @150027690 | poll, no reply
+[11:16:33.015][I][nibe:588]: ex 00F9 @150556353 | poll, no reply
+[11:16:33.530][I][nibe:588]: ex 00F9 @151077184 | poll, no reply
+[11:16:33.590][I][nibe:616]: ex 00FA @151598043 | tx 06 ACK | rx 000A 50[00 00 80] | tx 06 ACK | rx 03 ETX*
+[11:16:33.596][I][nibe:616]: ex 00F5 @151650250 | rx 05 ENQ | rx 06 ACK | rx 00F5 45[01] | rx 06 ACK | rx 03 ETX
+[11:16:33.604][I][nibe:616]: ex 00F5 @151659560 | rx 06 ACK | rx 000A 55[41 23] | rx 06 ACK | rx 03 ETX*
+[11:16:33.656][S][text_sensor]: 'Compressor state' >> 'off'
+[11:16:33.657][S][text_sensor]: 'Display row 1 (symbols, hex)' >> '00 00 80 '
+[11:16:34.123][I][nibe:588]: ex 00F9 @151669201 | poll, no reply
+[11:16:34.141][I][nibe:616]: ex 00FA @152190041 | tx 06 ACK | rx 03 ETX*
+[11:16:34.159][D][main:977]: RE10 probe tick: id 0x0D (10 s dwell; temp/cmd per the probe numbers)
+[11:16:34.261][S][number]: 'Temp probe ID' >> 13.00
+[11:16:34.679][I][nibe:588]: ex 00F9 @152205033 | poll, no reply
+[11:16:34.697][I][nibe:616]: ex 41C9 @152745940 | rx 06 ACK | rx 000A C4[] | rx 06 ACK | rx 03 ETX*
+[11:16:34.716][I][nibe:616]: ex 00F1 @152757903 | rx 06 ACK | rx 000A A1[19] | rx 06 ACK | rx 03 ETX*
+[11:16:35.233][I][nibe:588]: ex 00F9 @152776673 | poll, no reply
+[11:16:35.750][I][nibe:588]: ex 00F9 @153297600 | poll, no reply
+[11:16:36.281][I][nibe:588]: ex 00F9 @153823729 | poll, no reply
+[11:16:36.869][I][nibe:588]: ex 00F9 @154347186 | poll, no reply
+[11:16:36.869][I][nibe:616]: ex 00FA @154879592 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[40 67 00 00] | rx 06 ACK | tx 03 ETX
+[11:16:36.873][I][nibe:616]: ex 00FA @154906166 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[40 67 00 00] | rx 06 ACK | tx 03 ETX
+[11:16:36.874][I][nibe:788]: first content row (row 2) received: request pump off
+[11:16:36.902][I][nibe:616]: ex 00FA @154925313 | tx 06 ACK | rx 000A 51[-----(18.0).C] | tx 06 ACK | rx 03 ETX*
+[11:16:36.923][I][nibe:616]: ex 00FA @154966520 | tx 06 ACK | rx 03 ETX*
+[11:16:36.975][I][nibe:616]: ex 00FA @154990345 | tx 06 ACK | rx 000A 53[6.0            11:13] | tx 06 ACK | rx 03 ETX*
+[11:16:36.980][S][text_sensor]: 'Display row 2' >> '-----(18.0)°C'
+[11:16:36.980][S][text_sensor]: 'Display row 4' >> '6.0            11:13'
+[11:16:37.112][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[11:16:37.163][I][nibe:616]: ex 00FA @155042043 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[11:16:37.698][I][nibe:588]: ex 00F9 @155236192 | poll, no reply
+[11:16:37.716][I][nibe:616]: ex 41C9 @155764810 | rx 06 ACK | rx 000A 71[00] | rx 05 ENQ* | rx 06 ACK | rx 41C9 71[02 00 00 14 A0 00 00 35 42 1E 01 0A 05 00 32 EC] | rx 06 ACK | rx 03 ETX
+[11:16:37.753][D][nibe:837]: F2025 sensor block (word0..4: 3.9 4.2 14.6 14.0 16.3)
+[11:16:37.757][I][nibe:616]: ex 41C9 @155789529 | rx 06 ACK | rx 000A 65[00] | rx 05 ENQ* | rx 06 ACK | rx 41C9 65[27 00 2A 00 92 00 8C 00 A3 00 00 40 08 33 01 80 8A 01 20] | rx 06 ACK | rx 03 ETX
+[11:16:37.773][I][nibe:875]: register 0x11 answer: 00 
+[11:16:37.777][I][nibe:616]: ex 41C9 @155826732 | rx 06 ACK | rx 000A 72[05 11] | rx 05 ENQ* | rx 06 ACK | rx 41C9 72[00] | rx 06 ACK | rx 03 ETX
+[11:16:38.317][I][nibe:588]: ex 00F9 @155850115 | poll, no reply
+[11:16:38.833][I][nibe:588]: ex 00F9 @156378755 | poll, no reply
+[11:16:39.364][I][nibe:588]: ex 00F9 @156907392 | poll, no reply
+[11:16:39.893][I][nibe:588]: ex 00F9 @157436054 | poll, no reply
+[11:16:40.405][I][nibe:588]: ex 00F9 @157956882 | poll, no reply
+[11:16:40.457][I][nibe:616]: ex 00FA @158477741 | tx 06 ACK | rx 000A 50[00 00 80] | tx 06 ACK | rx 03 ETX*
+[11:16:40.461][I][nibe:616]: ex 00F5 @158523246 | rx 06 ACK | rx 000A 55[41 23] | rx 06 ACK | rx 03 ETX*
+[11:16:40.527][S][text_sensor]: 'Compressor state' >> 'off'
+[11:16:40.527][S][text_sensor]: 'Display row 1 (symbols, hex)' >> '00 00 80 '
+[11:16:40.984][I][nibe:588]: ex 00F9 @158532617 | poll, no reply
+[11:16:41.030][I][nibe:616]: ex 00FA @159053457 | tx 06 ACK | rx 03 ETX*
+[11:16:41.535][I][nibe:588]: ex 00F9 @159066961 | poll, no reply
+[11:16:41.565][I][nibe:616]: ex 00F1 @159607725 | rx 06 ACK | rx 000A A1[19] | rx 06 ACK | rx 03 ETX*
+[11:16:42.086][I][nibe:588]: ex 00F9 @159626553 | poll, no reply
+[11:16:42.293][I][nibe:1056]: bus: frames ok=207 bad=0 polls_own=151 other=336 tx=212 txref=30 replydrop=0 gaps=0 echoes=0 anomalies=0 wire_drop=0
+[11:16:42.298][I][nibe:1059]: bus health: frm_err=0 par_err=2272 gl=0 min_rx_delta=547 us
+[11:16:42.403][S][sensor]: 'Frames OK' >> 207 
+[11:16:42.403][S][sensor]: 'Frames bad checksum' >> 0 
+[11:16:42.403][S][sensor]: 'Polls to display' >> 151 
+[11:16:42.403][S][sensor]: 'Anomalies' >> 0 
+[11:16:42.606][I][nibe:588]: ex 00F9 @160147489 | poll, no reply
+[11:16:43.123][I][nibe:588]: ex 00F9 @160673621 | poll, no reply
+[11:16:43.655][I][nibe:588]: ex 00F9 @161197076 | poll, no reply
+[11:16:43.705][I][nibe:616]: ex 00FA @161729482 | tx 06 ACK | rx 000A 51[-----(18.0).C] | tx 06 ACK | rx 03 ETX*
+[11:16:43.724][I][nibe:616]: ex 00FA @161768517 | tx 06 ACK | rx 03 ETX*
+[11:16:43.784][I][nibe:616]: ex 00FA @161792416 | tx 06 ACK | rx 000A 53[6.0            11:13] | tx 06 ACK | rx 03 ETX*
+[11:16:43.784][S][text_sensor]: 'Display row 2' >> '-----(18.0)°C'
+[11:16:43.784][S][text_sensor]: 'Display row 4' >> '6.0            11:13'
+[11:16:43.915][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[11:16:43.964][I][nibe:616]: ex 00FA @161844139 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[11:16:44.157][D][main:977]: RE10 probe tick: id 0x0E (10 s dwell; temp/cmd per the probe numbers)
+[11:16:44.256][S][number]: 'Temp probe ID' >> 14.00
+[11:16:44.499][I][nibe:588]: ex 00F9 @162038018 | poll, no reply
+[11:16:44.533][I][nibe:616]: ex 41C9 @162566626 | rx 06 ACK | rx 000A 71[00] | rx 05 ENQ* | rx 06 ACK | rx 41C9 71[02 00 00 14 A0 00 00 35 42 1E 01 0A 05 00 32 EC] | rx 06 ACK | rx 03 ETX
+[11:16:44.557][D][nibe:837]: F2025 sensor block (word0..4: 3.9 3.9 14.6 14.0 16.2)
+[11:16:44.573][I][nibe:616]: ex 41C9 @162593992 | rx 06 ACK | rx 000A 65[00] | rx 05 ENQ* | rx 06 ACK | rx 41C9 65[27 00 27 00 92 00 8C 00 A2 00 00 40 08 33 01 80 8A 01 20] | rx 06 ACK | rx 03 ETX
+[11:16:44.593][I][nibe:875]: register 0x11 answer: 00 
+[11:16:44.610][I][nibe:616]: ex 41C9 @162631808 | rx 06 ACK | rx 000A 72[05 11] | rx 05 ENQ* | rx 06 ACK | rx 41C9 72[00] | rx 06 ACK | rx 03 ETX
+[11:16:45.117][I][nibe:588]: ex 00F9 @162655221 | poll, no reply
+[11:16:45.648][I][nibe:588]: ex 00F9 @163183858 | poll, no reply
+[11:16:46.167][I][nibe:588]: ex 00F9 @163712495 | poll, no reply
+[11:16:46.700][I][nibe:588]: ex 00F9 @164241157 | poll, no reply
+[11:16:47.214][I][nibe:588]: ex 00F9 @164761988 | poll, no reply
+[11:16:47.231][I][nibe:616]: ex 00FA @165282848 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[40 67 00 00] | rx 06 ACK | tx 03 ETX
+[11:16:47.250][I][nibe:616]: ex 00FA @165306833 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[40 67 00 00] | rx 06 ACK | tx 03 ETX
+[11:16:47.308][I][nibe:616]: ex 00FA @165326643 | tx 06 ACK | rx 000A 50[00 00 80] | tx 06 ACK | rx 03 ETX*
+[11:16:47.312][I][nibe:616]: ex 00F5 @165371234 | rx 06 ACK | rx 000A 55[41 23] | rx 06 ACK | rx 03 ETX*
+[11:16:47.374][S][text_sensor]: 'Compressor state' >> 'off'
+[11:16:47.374][S][text_sensor]: 'Display row 1 (symbols, hex)' >> '00 00 80 '
+[11:16:47.828][I][nibe:588]: ex 00F9 @165380440 | poll, no reply
+[11:16:47.847][I][nibe:616]: ex 00FA @165901281 | tx 06 ACK | rx 03 ETX*
+[11:16:48.375][I][nibe:588]: ex 00F9 @165908070 | poll, no reply
+[11:16:48.891][I][nibe:588]: ex 00F9 @166439932 | poll, no reply
+[11:16:49.464][I][nibe:588]: ex 00F9 @166960869 | poll, no reply
+[11:16:49.935][I][nibe:588]: ex 00F9 @167486995 | poll, no reply
+[11:16:50.483][I][nibe:588]: ex 00F9 @168010445 | poll, no reply
+[11:16:50.500][I][nibe:616]: ex 00FA @168542852 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[40 67 00 00] | rx 06 ACK | tx 03 ETX
+[11:16:50.518][I][nibe:616]: ex 00FA @168575020 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[40 67 00 00] | rx 06 ACK | tx 03 ETX
+[11:16:50.544][I][nibe:788]: first content row (row 2) received: request pump off
+[11:16:50.574][I][nibe:616]: ex 00FA @168594145 | tx 06 ACK | rx 000A 51[-----(18.0).C] | tx 06 ACK | rx 03 ETX*
+[11:16:50.593][I][nibe:616]: ex 00FA @168638498 | tx 06 ACK | rx 03 ETX*
+[11:16:50.648][I][nibe:616]: ex 00FA @168662366 | tx 06 ACK | rx 000A 53[6.0            11:13] | tx 06 ACK | rx 03 ETX*
+[11:16:50.679][S][text_sensor]: 'Display row 2' >> '-----(18.0)°C'
+[11:16:50.679][S][text_sensor]: 'Display row 4' >> '6.0            11:13'
+[11:16:50.771][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[11:16:50.837][I][nibe:616]: ex 00FA @168714045 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[11:16:51.368][I][nibe:588]: ex 00F9 @168908056 | poll, no reply
+[11:16:51.483][I][nibe:616]: ex 41C9 @169436670 | rx 06 ACK | rx 000A 71[00] | rx 05 ENQ* | rx 06 ACK | rx 41C9 71[02 00 00 14 A0 00 00 35 42 1E 01 0A 05 00 32 EC] | rx 06 ACK | rx 03 ETX
+[11:16:51.516][D][nibe:837]: F2025 sensor block (word0..4: 3.9 3.5 14.6 14.0 16.2)
+[11:16:51.521][I][nibe:616]: ex 41C9 @169551591 | rx 06 ACK | rx 000A 65[00] | rx 05 ENQ* | rx 06 ACK | rx 41C9 65[27 00 23 00 92 00 8C 00 A2 00 00 40 08 33 01 80 8A 01 20] | rx 06 ACK | rx 03 ETX
+[11:16:51.538][I][nibe:875]: register 0x11 answer: 00 
+[11:16:51.543][I][nibe:616]: ex 41C9 @169588797 | rx 06 ACK | rx 000A 72[05 11] | rx 05 ENQ* | rx 06 ACK | rx 41C9 72[00] | rx 06 ACK | rx 03 ETX
+[11:16:52.072][I][nibe:588]: ex 00F9 @169612197 | poll, no reply
+[11:16:52.299][I][nibe:1056]: bus: frames ok=227 bad=0 polls_own=165 other=360 tx=241 txref=31 replydrop=0 gaps=0 echoes=0 anomalies=0 wire_drop=0
+[11:16:52.304][I][nibe:1059]: bus health: frm_err=0 par_err=2501 gl=0 min_rx_delta=547 us
+[11:16:52.406][S][sensor]: 'Frames OK' >> 227 
+[11:16:52.406][S][sensor]: 'Frames bad checksum' >> 0 
+[11:16:52.406][S][sensor]: 'Polls to display' >> 165 
+[11:16:52.407][S][sensor]: 'Anomalies' >> 0 
+[11:16:52.637][I][nibe:588]: ex 00F9 @170140837 | poll, no reply
+[11:16:53.130][I][nibe:588]: ex 00F9 @170669474 | poll, no reply
+[11:16:53.657][I][nibe:588]: ex 00F9 @171198136 | poll, no reply
+[11:16:54.157][D][main:977]: RE10 probe tick: id 0x0F (10 s dwell; temp/cmd per the probe numbers)
+[11:16:54.175][I][nibe:588]: ex 00F9 @171718968 | poll, no reply
+[11:16:54.194][I][nibe:616]: ex 00FA @172239827 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[40 67 00 00] | rx 06 ACK | tx 03 ETX
+[11:16:54.213][I][nibe:616]: ex 00FA @172269893 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[40 67 00 00] | rx 06 ACK | tx 03 ETX
+[11:16:54.271][I][nibe:616]: ex 00FA @172289246 | tx 06 ACK | rx 000A 50[00 00 80] | tx 06 ACK | rx 03 ETX*
+[11:16:54.273][I][nibe:616]: ex 00F5 @172334226 | rx 06 ACK | rx 000A 55[41 23] | rx 06 ACK | rx 03 ETX*
+[11:16:54.273][S][number]: 'Temp probe ID' >> 15.00
+[11:16:54.274][S][text_sensor]: 'Compressor state' >> 'off'
+[11:16:54.274][S][text_sensor]: 'Display row 1 (symbols, hex)' >> '00 00 80 '
+[11:16:54.810][I][nibe:588]: ex 00F9 @172343462 | poll, no reply
+[11:16:54.831][I][nibe:616]: ex 00FA @172864305 | tx 06 ACK | rx 03 ETX*
+[11:16:55.349][I][nibe:588]: ex 00F9 @172880484 | poll, no reply
+[11:16:55.862][I][nibe:588]: ex 00F9 @173412347 | poll, no reply
+[11:16:56.393][I][nibe:588]: ex 00F9 @173933283 | poll, no reply
+[11:16:56.906][I][nibe:588]: ex 00F9 @174459403 | poll, no reply
+[11:16:57.440][I][nibe:588]: ex 00F9 @174982860 | poll, no reply
+[11:16:57.459][I][nibe:616]: ex 00FA @175515266 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[40 67 00 00] | rx 06 ACK | tx 03 ETX
+[11:16:57.477][I][nibe:616]: ex 00FA @175533802 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[40 67 00 00] | rx 06 ACK | tx 03 ETX
+[11:16:57.498][I][nibe:788]: first content row (row 2) received: request pump off
+[11:16:57.533][I][nibe:616]: ex 00FA @175552794 | tx 06 ACK | rx 000A 51[-----(18.0).C] | tx 06 ACK | rx 03 ETX*
+[11:16:57.552][I][nibe:616]: ex 00FA @175597524 | tx 06 ACK | rx 03 ETX*
+[11:16:57.608][I][nibe:616]: ex 00FA @175621213 | tx 06 ACK | rx 000A 53[6.0            11:13] | tx 06 ACK | rx 03 ETX*
+[11:16:57.610][S][text_sensor]: 'Display row 2' >> '-----(18.0)°C'
+[11:16:57.610][S][text_sensor]: 'Display row 4' >> '6.0            11:13'
+[11:16:57.744][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[11:16:57.792][I][nibe:616]: ex 00FA @175673030 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[11:16:58.371][I][nibe:588]: ex 00F9 @175865998 | poll, no reply
+[11:16:58.496][I][nibe:616]: ex 41C9 @176394612 | rx 06 ACK | rx 000A 71[00] | rx 05 ENQ* | rx 06 ACK | rx 41C9 71[02 00 00 14 A0 00 00 35 42 1E 01 0A 05 00 32 EC] | rx 06 ACK | rx 03 ETX
+[11:16:58.532][D][nibe:837]: F2025 sensor block (word0..4: 3.9 3.3 14.6 14.0 16.2)
+[11:16:58.539][I][nibe:616]: ex 41C9 @176561119 | rx 06 ACK | rx 000A 65[00] | rx 05 ENQ* | rx 06 ACK | rx 41C9 65[27 00 21 00 92 00 8C 00 A2 00 00 40 08 33 01 80 8A 01 20] | rx 06 ACK | rx 03 ETX
+[11:16:58.557][I][nibe:875]: register 0x11 answer: 00 
+[11:16:58.564][I][nibe:616]: ex 41C9 @176598325 | rx 06 ACK | rx 000A 72[05 11] | rx 05 ENQ* | rx 06 ACK | rx 41C9 72[00] | rx 06 ACK | rx 03 ETX
+[11:16:59.088][I][nibe:588]: ex 00F9 @176621725 | poll, no reply
+[11:16:59.619][I][nibe:588]: ex 00F9 @177150364 | poll, no reply
+[11:17:00.134][I][nibe:588]: ex 00F9 @177679001 | poll, no reply
+[11:17:00.666][I][nibe:588]: ex 00F9 @178207664 | poll, no reply
+[11:17:01.184][I][nibe:588]: ex 00F9 @178728494 | poll, no reply
+[11:17:01.235][I][nibe:616]: ex 00FA @179249354 | tx 06 ACK | rx 000A 50[00 00 80] | tx 06 ACK | rx 03 ETX*
+[11:17:01.242][I][nibe:616]: ex 00F5 @179301239 | rx 06 ACK | rx 000A 55[41 23] | rx 06 ACK | rx 03 ETX*
+[11:17:01.305][S][text_sensor]: 'Compressor state' >> 'off'
+[11:17:01.305][S][text_sensor]: 'Display row 1 (symbols, hex)' >> '00 00 80 '
+[11:17:01.772][I][nibe:588]: ex 00F9 @179310938 | poll, no reply
+[11:17:01.790][I][nibe:616]: ex 00FA @179831778 | tx 06 ACK | rx 03 ETX*
+[11:17:02.313][I][nibe:588]: ex 00F9 @179853011 | poll, no reply
+[11:17:02.315][I][nibe:1056]: bus: frames ok=240 bad=0 polls_own=177 other=383 tx=266 txref=31 replydrop=0 gaps=0 echoes=0 anomalies=0 wire_drop=0
+[11:17:02.321][I][nibe:1059]: bus health: frm_err=0 par_err=2660 gl=0 min_rx_delta=547 us
+[11:17:02.427][S][sensor]: 'Frames OK' >> 240 
+[11:17:02.427][S][sensor]: 'Frames bad checksum' >> 0 
+[11:17:02.428][S][sensor]: 'Polls to display' >> 177 
+[11:17:02.428][S][sensor]: 'Anomalies' >> 0 
+[11:17:02.831][I][nibe:588]: ex 00F9 @180385044 | poll, no reply
+[11:17:03.359][I][nibe:588]: ex 00F9 @180905981 | poll, no reply
+[11:17:03.891][I][nibe:588]: ex 00F9 @181432110 | poll, no reply
+[11:17:04.209][D][main:977]: RE10 probe tick: id 0x10 (10 s dwell; temp/cmd per the probe numbers)
+[11:17:04.266][S][number]: 'Temp probe ID' >> 16.00
+[11:17:04.426][I][nibe:588]: ex 00F9 @181955567 | poll, no reply
+[11:17:04.455][I][nibe:616]: ex 00FA @182487973 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[40 67 00 00] | rx 06 ACK | tx 03 ETX
+[11:17:04.475][I][nibe:616]: ex 00FA @182519405 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[40 67 00 00] | rx 06 ACK | tx 03 ETX
+[11:17:04.496][I][nibe:788]: first content row (row 2) received: request pump off
+[11:17:04.546][I][nibe:616]: ex 00FA @182550195 | tx 06 ACK | rx 000A 51[-----(18.0).C] | tx 06 ACK | rx 03 ETX*
+[11:17:04.550][I][nibe:616]: ex 00FA @182593511 | tx 06 ACK | rx 03 ETX*
+[11:17:04.602][I][nibe:616]: ex 00FA @182616962 | tx 06 ACK | rx 000A 53[6.0            11:13] | tx 06 ACK | rx 03 ETX*
+[11:17:04.606][S][text_sensor]: 'Display row 2' >> '-----(18.0)°C'
+[11:17:04.606][S][text_sensor]: 'Display row 4' >> '6.0            11:13'
+[11:17:04.738][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[11:17:04.788][I][nibe:616]: ex 00FA @182668329 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[11:17:05.320][I][nibe:588]: ex 00F9 @182862169 | poll, no reply
+[11:17:05.356][I][nibe:616]: ex 41C9 @183390786 | rx 06 ACK | rx 000A 71[00] | rx 05 ENQ* | rx 06 ACK | rx 41C9 71[02 00 00 14 A0 00 00 35 42 1E 01 0A 05 00 32 EC] | rx 06 ACK | rx 03 ETX
+[11:17:05.530][D][nibe:837]: F2025 sensor block (word0..4: 3.9 3.2 14.6 14.0 16.2)
+[11:17:05.535][I][nibe:616]: ex 41C9 @183419130 | rx 06 ACK | rx 000A 65[00] | rx 05 ENQ* | rx 06 ACK | rx 41C9 65[27 00 20 00 92 00 8C 00 A2 00 00 40 08 32 01 80 8A 01 20] | rx 06 ACK | rx 03 ETX
+[11:17:05.550][I][nibe:875]: register 0x11 answer: 00 
+[11:17:05.555][I][nibe:616]: ex 41C9 @183604153 | rx 06 ACK | rx 000A 72[05 11] | rx 05 ENQ* | rx 06 ACK | rx 41C9 72[00] | rx 06 ACK | rx 03 ETX
+[11:17:06.155][I][nibe:588]: ex 00F9 @183627569 | poll, no reply
+[11:17:06.623][I][nibe:588]: ex 00F9 @184156209 | poll, no reply
+[11:17:07.146][I][nibe:588]: ex 00F9 @184684846 | poll, no reply
+[11:17:07.657][I][nibe:588]: ex 00F9 @185213509 | poll, no reply
+[11:17:08.203][I][nibe:588]: ex 00F9 @185734339 | poll, no reply
+[11:17:08.244][I][nibe:616]: ex 00FA @186255199 | tx 06 ACK | rx 000A 50[00 00 80] | tx 06 ACK | rx 03 ETX*
+[11:17:08.250][I][nibe:616]: ex 00F5 @186310241 | rx 06 ACK | rx 000A 55[41 23] | rx 06 ACK | rx 03 ETX*
+[11:17:08.315][S][text_sensor]: 'Compressor state' >> 'off'
+[11:17:08.316][S][text_sensor]: 'Display row 1 (symbols, hex)' >> '00 00 80 '
+[11:17:08.764][I][nibe:588]: ex 00F9 @186319503 | poll, no reply
+[11:17:08.778][I][nibe:616]: ex 00FA @186840343 | tx 06 ACK | rx 03 ETX*
+[11:17:09.316][I][nibe:588]: ex 00F9 @186846241 | poll, no reply
+[11:17:09.335][I][nibe:616]: ex 00F1 @187387013 | rx 06 ACK | rx 000A A1[19] | rx 06 ACK | rx 03 ETX*
+[11:17:09.869][I][nibe:588]: ex 00F9 @187405787 | poll, no reply
+[11:17:10.380][I][nibe:588]: ex 00F9 @187926724 | poll, no reply
+[11:17:10.910][I][nibe:588]: ex 00F9 @188452853 | poll, no reply
+[11:17:11.443][I][nibe:588]: ex 00F9 @188976310 | poll, no reply
+[11:17:11.499][I][nibe:616]: ex 00FA @189508716 | tx 06 ACK | rx 000A 51[-----(18.0).C] | tx 06 ACK | rx 03 ETX*
+[11:17:11.515][I][nibe:616]: ex 00FA @189560495 | tx 06 ACK | rx 03 ETX*
+[11:17:11.572][I][nibe:616]: ex 00FA @189583933 | tx 06 ACK | rx 000A 53[6.0            11:13] | tx 06 ACK | rx 03 ETX*
+[11:17:11.574][S][text_sensor]: 'Display row 2' >> '-----(18.0)°C'
+[11:17:11.574][S][text_sensor]: 'Display row 4' >> '6.0            11:13'
+[11:17:11.707][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[11:17:11.757][I][nibe:616]: ex 00FA @189636121 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[11:17:12.286][I][nibe:588]: ex 00F9 @189830177 | poll, no reply
+[11:17:12.321][I][nibe:616]: ex 41C9 @190358794 | rx 06 ACK | rx 000A 71[00] | rx 05 ENQ* | rx 06 ACK | rx 41C9 71[02 00 00 14 A0 00 00 35 42 1E 01 0A 05 00 32 EC] | rx 06 ACK | rx 03 ETX
+[11:17:12.324][I][nibe:1056]: bus: frames ok=257 bad=0 polls_own=189 other=406 tx=289 txref=31 replydrop=0 gaps=0 echoes=0 anomalies=0 wire_drop=0
+[11:17:12.329][I][nibe:1059]: bus health: frm_err=0 par_err=2867 gl=0 min_rx_delta=547 us
+[11:17:12.356][D][nibe:837]: F2025 sensor block (word0..4: 3.9 3.0 14.6 14.0 16.2)
+[11:17:12.360][I][nibe:616]: ex 41C9 @190391655 | rx 06 ACK | rx 000A 65[00] | rx 05 ENQ* | rx 06 ACK | rx 41C9 65[27 00 1E 00 92 00 8C 00 A2 00 00 40 08 32 01 80 8A 01 20] | rx 06 ACK | rx 03 ETX
+[11:17:12.424][S][sensor]: 'Frames OK' >> 257 
+[11:17:12.425][S][sensor]: 'Frames bad checksum' >> 0 
+[11:17:12.425][S][sensor]: 'Polls to display' >> 189 
+[11:17:12.425][S][sensor]: 'Anomalies' >> 0 
+[11:17:12.523][I][nibe:875]: register 0x11 answer: 00 
+[11:17:12.528][I][nibe:616]: ex 41C9 @190429469 | rx 06 ACK | rx 000A 72[05 11] | rx 05 ENQ* | rx 06 ACK | rx 41C9 72[00] | rx 06 ACK | rx 03 ETX
+[11:17:13.057][I][nibe:588]: ex 00F9 @190598065 | poll, no reply
+[11:17:13.583][I][nibe:588]: ex 00F9 @191126705 | poll, no reply
+[11:17:14.115][I][nibe:588]: ex 00F9 @191655342 | poll, no reply
+[11:17:14.156][D][main:977]: RE10 probe tick: id 0x11 (10 s dwell; temp/cmd per the probe numbers)
+[11:17:14.263][S][number]: 'Temp probe ID' >> 17.00
+[11:17:14.633][I][nibe:588]: ex 00F9 @192184005 | poll, no reply
+[11:17:15.164][I][nibe:588]: ex 00F9 @192704835 | poll, no reply
+[11:17:15.194][I][nibe:616]: ex 00FA @193225694 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[40 67 00 00] | rx 06 ACK | tx 03 ETX
+[11:17:15.213][I][nibe:616]: ex 00FA @193258188 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[40 67 00 00] | rx 06 ACK | tx 03 ETX
+[11:17:15.268][I][nibe:616]: ex 00FA @193289123 | tx 06 ACK | rx 000A 50[00 00 80] | tx 06 ACK | rx 03 ETX*
+[11:17:15.273][I][nibe:616]: ex 00F5 @193334242 | rx 06 ACK | rx 000A 55[41 23] | rx 06 ACK | rx 03 ETX*
+[11:17:15.337][S][text_sensor]: 'Compressor state' >> 'off'
+[11:17:15.338][S][text_sensor]: 'Display row 1 (symbols, hex)' >> '00 00 80 '
+[11:17:15.804][I][nibe:588]: ex 00F9 @193343980 | poll, no reply
+[11:17:15.823][I][nibe:616]: ex 00FA @193864820 | tx 06 ACK | rx 03 ETX*
+[11:17:16.358][I][nibe:588]: ex 00F9 @193885959 | poll, no reply
+[11:17:16.376][I][nibe:616]: ex 00F1 @194426729 | rx 06 ACK | rx 000A A1[19] | rx 06 ACK | rx 03 ETX*
+[11:17:16.892][I][nibe:588]: ex 00F9 @194445589 | poll, no reply
+[11:17:17.418][I][nibe:588]: ex 00F9 @194966526 | poll, no reply
+[11:17:17.949][I][nibe:588]: ex 00F9 @195492652 | poll, no reply
+[11:17:18.481][I][nibe:588]: ex 00F9 @196016110 | poll, no reply
+[11:17:18.512][I][nibe:616]: ex 00FA @196548516 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[40 67 00 00] | rx 06 ACK | tx 03 ETX
+[11:17:18.531][I][nibe:616]: ex 00FA @196575208 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[40 67 00 00] | rx 06 ACK | tx 03 ETX
+[11:17:18.550][I][nibe:788]: first content row (row 2) received: request pump off
+[11:17:18.586][I][nibe:616]: ex 00FA @196607190 | tx 06 ACK | rx 000A 51[-----(18.0).C] | tx 06 ACK | rx 03 ETX*
+[11:17:18.605][I][nibe:616]: ex 00FA @196650489 | tx 06 ACK | rx 03 ETX*
+[11:17:18.659][I][nibe:616]: ex 00FA @196674343 | tx 06 ACK | rx 000A 53[6.0            11:13] | tx 06 ACK | rx 03 ETX*
+[11:17:18.663][S][text_sensor]: 'Display row 2' >> '-----(18.0)°C'
+[11:17:18.663][S][text_sensor]: 'Display row 4' >> '6.0            11:13'
+[11:17:18.798][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[11:17:18.847][I][nibe:616]: ex 00FA @196726073 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[11:17:19.378][I][nibe:588]: ex 00F9 @196920016 | poll, no reply
+[11:17:19.526][I][nibe:616]: ex 41C9 @197448634 | rx 06 ACK | rx 000A 71[00] | rx 05 ENQ* | rx 06 ACK | rx 41C9 71[02 00 00 14 A0 00 00 35 42 1E 01 0A 05 00 32 EC] | rx 06 ACK | rx 03 ETX
+[11:17:19.559][D][nibe:837]: F2025 sensor block (word0..4: 3.9 3.0 14.6 14.0 16.2)
+[11:17:19.566][I][nibe:616]: ex 41C9 @197590460 | rx 06 ACK | rx 000A 65[00] | rx 05 ENQ* | rx 06 ACK | rx 41C9 65[27 00 1E 00 92 00 8C 00 A2 00 00 40 08 31 01 80 8A 01 20] | rx 06 ACK | rx 03 ETX
+[11:17:19.580][I][nibe:875]: register 0x11 answer: 00 
+[11:17:19.586][I][nibe:616]: ex 41C9 @197627695 | rx 06 ACK | rx 000A 72[05 11] | rx 05 ENQ* | rx 06 ACK | rx 41C9 72[00] | rx 06 ACK | rx 03 ETX
+[11:17:20.114][I][nibe:588]: ex 00F9 @197651092 | poll, no reply
+[11:17:20.644][I][nibe:588]: ex 00F9 @198179732 | poll, no reply
+[11:17:21.174][I][nibe:588]: ex 00F9 @198708362 | poll, no reply
+[11:17:21.685][I][nibe:588]: ex 00F9 @199237024 | poll, no reply
+[11:17:22.213][I][nibe:588]: ex 00F9 @199757855 | poll, no reply
+[11:17:22.267][I][nibe:616]: ex 00FA @200278715 | tx 06 ACK | rx 000A 50[00 00 80] | tx 06 ACK | rx 03 ETX*
+[11:17:22.271][I][nibe:616]: ex 00F5 @200333255 | rx 06 ACK | rx 000A 55[41 23] | rx 06 ACK | rx 03 ETX*
+[11:17:22.336][I][nibe:1056]: bus: frames ok=275 bad=0 polls_own=200 other=431 tx=313 txref=34 replydrop=0 gaps=0 echoes=0 anomalies=0 wire_drop=0
+[11:17:22.337][I][nibe:1059]: bus health: frm_err=0 par_err=3051 gl=0 min_rx_delta=515 us
+[11:17:22.353][S][text_sensor]: 'Compressor state' >> 'off'
+[11:17:22.353][S][text_sensor]: 'Display row 1 (symbols, hex)' >> '00 00 80 '
+[11:17:22.354][S][sensor]: 'Frames OK' >> 275 
+[11:17:22.354][S][sensor]: 'Frames bad checksum' >> 0 
+[11:17:22.354][S][sensor]: 'Polls to display' >> 200 
+[11:17:22.355][S][sensor]: 'Anomalies' >> 0 
+[11:17:22.799][I][nibe:588]: ex 00F9 @200342478 | poll, no reply
+[11:17:22.810][I][nibe:616]: ex 00FA @200863319 | tx 06 ACK | rx 03 ETX*
+[11:17:23.349][I][nibe:588]: ex 00F9 @200883080 | poll, no reply
+[11:17:23.367][I][nibe:616]: ex 00F1 @201423850 | rx 06 ACK | rx 000A A1[19] | rx 06 ACK | rx 03 ETX*
+[11:17:23.899][I][nibe:588]: ex 00F9 @201442621 | poll, no reply
+[11:17:24.157][D][main:977]: RE10 probe tick: id 0x12 (10 s dwell; temp/cmd per the probe numbers)
+[11:17:24.255][S][number]: 'Temp probe ID' >> 18.00
+[11:17:24.420][I][nibe:588]: ex 00F9 @201963557 | poll, no reply
+[11:17:24.949][I][nibe:588]: ex 00F9 @202489686 | poll, no reply
+[11:17:25.478][I][nibe:588]: ex 00F9 @203013143 | poll, no reply
+[11:17:25.496][I][nibe:616]: ex 00FA @203545540 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[40 67 00 00] | rx 06 ACK | tx 03 ETX
+[11:17:25.517][I][nibe:616]: ex 00FA @203571891 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[40 67 00 00] | rx 06 ACK | tx 03 ETX
+[11:17:25.535][I][nibe:788]: first content row (row 2) received: request pump off
+[11:17:25.572][I][nibe:616]: ex 00FA @203591405 | tx 06 ACK | rx 000A 51[-----(18.0).C] | tx 06 ACK | rx 03 ETX*
+[11:17:25.590][I][nibe:616]: ex 00FA @203635510 | tx 06 ACK | rx 03 ETX*
+[11:17:25.644][I][nibe:616]: ex 00FA @203659460 | tx 06 ACK | rx 000A 53[6.0            11:13] | tx 06 ACK | rx 03 ETX*
+[11:17:25.648][S][text_sensor]: 'Display row 2' >> '-----(18.0)°C'
+[11:17:25.648][S][text_sensor]: 'Display row 4' >> '6.0            11:13'
+[11:17:25.769][I][nibe:616]: ex 00FA @203711052 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[11:17:25.769][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[11:17:26.366][I][nibe:588]: ex 00F9 @203838564 | poll, no reply
+[11:17:26.897][I][nibe:588]: ex 00F9 @204429228 | poll, no reply
+[11:17:27.409][I][nibe:588]: ex 00F9 @204957846 | poll, no reply
+[11:17:27.528][I][nibe:616]: ex 41C9 @205478738 | rx 06 ACK | rx 000A 71[00] | rx 05 ENQ* | rx 06 ACK | rx 41C9 71[02 00 00 14 A0 00 00 35 42 1E 01 0A 05 00 32 EC] | rx 06 ACK | rx 03 ETX
+[11:17:27.561][D][nibe:837]: F2025 sensor block (word0..4: 3.9 3.0 14.6 14.0 16.2)
+[11:17:27.569][I][nibe:616]: ex 41C9 @205596746 | rx 06 ACK | rx 000A 65[00] | rx 05 ENQ* | rx 06 ACK | rx 41C9 65[27 00 1E 00 92 00 8C 00 A2 00 00 40 08 31 01 80 8A 01 20] | rx 06 ACK | rx 03 ETX
+[11:17:27.581][I][nibe:875]: register 0x11 answer: 00 
+[11:17:27.584][I][nibe:616]: ex 41C9 @205634139 | rx 06 ACK | rx 000A 72[05 11] | rx 05 ENQ* | rx 06 ACK | rx 41C9 72[00] | rx 06 ACK | rx 03 ETX
+[11:17:28.117][I][nibe:588]: ex 00F9 @205657390 | poll, no reply
+[11:17:28.647][I][nibe:588]: ex 00F9 @206186030 | poll, no reply
+[11:17:29.180][I][nibe:588]: ex 00F9 @206714667 | poll, no reply
+[11:17:29.693][I][nibe:588]: ex 00F9 @207243330 | poll, no reply
+[11:17:30.210][I][nibe:588]: ex 00F9 @207764160 | poll, no reply
+[11:17:30.267][I][nibe:616]: ex 00FA @208285026 | tx 06 ACK | rx 000A 50[00 00 80] | tx 06 ACK | rx 03 ETX*
+[11:17:30.275][I][nibe:616]: ex 00F5 @208330235 | rx 06 ACK | rx 000A 55[41 23] | rx 06 ACK | rx 03 ETX*
+[11:17:30.334][S][text_sensor]: 'Compressor state' >> 'off'
+[11:17:30.334][S][text_sensor]: 'Display row 1 (symbols, hex)' >> '00 00 80 '
+[11:17:30.792][I][nibe:588]: ex 00F9 @208339589 | poll, no reply
+[11:17:30.814][I][nibe:616]: ex 00FA @208860430 | tx 06 ACK | rx 03 ETX*
+[11:17:31.345][I][nibe:588]: ex 00F9 @208871101 | poll, no reply
+[11:17:31.745][I][nibe:616]: ex 41C9 @209412009 | rx 06 ACK | rx 000A C4[] | rx 06 ACK | rx 03 ETX*
+[11:17:31.765][I][nibe:616]: ex 00F1 @209816109 | rx 06 ACK | rx 000A A1[19] | rx 06 ACK | rx 03 ETX*
+[11:17:32.294][I][nibe:588]: ex 00F9 @209834966 | poll, no reply
+[11:17:32.345][I][nibe:1056]: bus: frames ok=289 bad=0 polls_own=209 other=455 tx=330 txref=35 replydrop=0 gaps=0 echoes=0 anomalies=0 wire_drop=0
+[11:17:32.349][I][nibe:1059]: bus health: frm_err=0 par_err=3209 gl=0 min_rx_delta=515 us
+[11:17:32.451][S][sensor]: 'Frames OK' >> 289 
+[11:17:32.452][S][sensor]: 'Frames bad checksum' >> 0 
+[11:17:32.452][S][sensor]: 'Polls to display' >> 209 
+[11:17:32.452][S][sensor]: 'Anomalies' >> 0 
+[11:17:32.821][I][nibe:588]: ex 00F9 @210355903 | poll, no reply
+[11:17:33.338][I][nibe:588]: ex 00F9 @210882029 | poll, no reply
+[11:17:33.867][I][nibe:588]: ex 00F9 @211405487 | poll, no reply
+[11:17:33.917][I][nibe:616]: ex 00FA @211937893 | tx 06 ACK | rx 000A 51[-----(18.0).C] | tx 06 ACK | rx 03 ETX*
+[11:17:33.936][I][nibe:616]: ex 00FA @211981505 | tx 06 ACK | rx 03 ETX*
+[11:17:33.991][I][nibe:616]: ex 00FA @212005297 | tx 06 ACK | rx 000A 53[6.0            11:13] | tx 06 ACK | rx 03 ETX*
+[11:17:33.995][S][text_sensor]: 'Display row 2' >> '-----(18.0)°C'
+[11:17:33.996][S][text_sensor]: 'Display row 4' >> '6.0            11:13'
+[11:17:34.114][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[11:17:34.158][D][main:977]: RE10 probe tick: id 0x13 (10 s dwell; temp/cmd per the probe numbers)
+[11:17:34.180][I][nibe:616]: ex 00FA @212057140 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[11:17:34.268][S][number]: 'Temp probe ID' >> 19.00
+[11:17:34.724][I][nibe:588]: ex 00F9 @212251010 | poll, no reply
+[11:17:34.735][I][nibe:616]: ex 41C9 @212779624 | rx 06 ACK | rx 000A 71[00] | rx 05 ENQ* | rx 06 ACK | rx 41C9 71[02 00 00 14 A0 00 00 35 42 1E 01 0A 05 00 32 EC] | rx 06 ACK | rx 03 ETX
+[11:17:34.773][D][nibe:837]: F2025 sensor block (word0..4: 3.9 3.0 14.6 13.9 16.2)
+[11:17:34.789][I][nibe:616]: ex 41C9 @212811415 | rx 06 ACK | rx 000A 65[00] | rx 05 ENQ* | rx 06 ACK | rx 41C9 65[27 00 1E 00 92 00 8B 00 A2 00 00 40 08 31 01 80 8A 01 20] | rx 06 ACK | rx 03 ETX
+[11:17:34.808][I][nibe:875]: register 0x11 answer: 00 
+[11:17:34.813][I][nibe:616]: ex 41C9 @212848631 | rx 06 ACK | rx 000A 72[05 11] | rx 05 ENQ* | rx 06 ACK | rx 41C9 72[00] | rx 06 ACK | rx 03 ETX
+[11:17:35.338][I][nibe:588]: ex 00F9 @212872063 | poll, no reply
+[11:17:35.854][I][nibe:588]: ex 00F9 @213400703 | poll, no reply
+[11:17:36.385][I][nibe:588]: ex 00F9 @213929340 | poll, no reply
+[11:17:36.916][I][nibe:588]: ex 00F9 @214458003 | poll, no reply
+[11:17:37.428][I][nibe:588]: ex 00F9 @214978833 | poll, no reply
+[11:17:37.446][I][nibe:616]: ex 00FA @215499692 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[40 67 00 00] | rx 06 ACK | tx 03 ETX
+[11:17:37.470][I][nibe:616]: ex 00FA @215521908 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[40 67 00 00] | rx 06 ACK | tx 03 ETX
+[11:17:37.524][I][nibe:616]: ex 00FA @215541460 | tx 06 ACK | rx 000A 50[00 00 80] | tx 06 ACK | rx 03 ETX*
+[11:17:37.529][I][nibe:616]: ex 00F5 @215586234 | rx 05 ENQ | rx 06 ACK | rx 00F5 45[01] | rx 06 ACK | rx 03 ETX
+[11:17:37.544][I][nibe:616]: ex 00F5 @215595573 | rx 06 ACK | rx 000A 55[41 23] | rx 06 ACK | rx 03 ETX*
+[11:17:37.593][S][text_sensor]: 'Compressor state' >> 'off'
+[11:17:37.594][S][text_sensor]: 'Display row 1 (symbols, hex)' >> '00 00 80 '
+[11:17:38.059][I][nibe:588]: ex 00F9 @215604796 | poll, no reply
+[11:17:38.077][I][nibe:616]: ex 00FA @216125636 | tx 06 ACK | rx 03 ETX*
+[11:17:38.604][I][nibe:588]: ex 00F9 @216141265 | poll, no reply
+[11:17:39.119][I][nibe:588]: ex 00F9 @216673127 | poll, no reply
+[11:17:39.650][I][nibe:588]: ex 00F9 @217194064 | poll, no reply
+[11:17:40.182][I][nibe:588]: ex 00F9 @217720190 | poll, no reply
+[11:17:40.715][I][nibe:588]: ex 00F9 @218243647 | poll, no reply
+[11:17:40.765][I][nibe:616]: ex 00FA @218776053 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[40 67 00 00] | rx 06 ACK | tx 03 ETX
+[11:17:40.765][I][nibe:616]: ex 00FA @218807275 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[40 67 00 00] | rx 06 ACK | tx 03 ETX
+[11:17:40.769][I][nibe:788]: first content row (row 2) received: request pump off
+[11:17:40.807][I][nibe:616]: ex 00FA @218825276 | tx 06 ACK | rx 000A 51[-----(18.0).C] | tx 06 ACK | rx 03 ETX*
+[11:17:40.826][I][nibe:616]: ex 00FA @218869510 | tx 06 ACK | rx 03 ETX*
+[11:17:40.878][I][nibe:616]: ex 00FA @218893112 | tx 06 ACK | rx 000A 53[6.0            11:13] | tx 06 ACK | rx 03 ETX*
+[11:17:40.882][S][text_sensor]: 'Display row 2' >> '-----(18.0)°C'
+[11:17:40.882][S][text_sensor]: 'Display row 4' >> '6.0            11:13'
+[11:17:41.018][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[11:17:41.066][I][nibe:616]: ex 00FA @218945090 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[11:17:41.599][I][nibe:588]: ex 00F9 @219139188 | poll, no reply
+[11:17:41.702][I][nibe:616]: ex 41C9 @219667802 | rx 06 ACK | rx 000A 71[00] | rx 05 ENQ* | rx 06 ACK | rx 41C9 71[02 00 00 14 A0 00 00 35 42 1E 01 0A 05 00 32 EC] | rx 06 ACK | rx 03 ETX
+[11:17:41.721][D][nibe:837]: F2025 sensor block (word0..4: 3.9 3.0 14.6 13.9 16.2)
+[11:17:41.743][I][nibe:616]: ex 41C9 @219762485 | rx 06 ACK | rx 000A 65[00] | rx 05 ENQ* | rx 06 ACK | rx 41C9 65[27 00 1E 00 92 00 8B 00 A2 00 00 40 08 31 01 80 8A 01 20] | rx 06 ACK | rx 03 ETX
+[11:17:41.758][I][nibe:875]: register 0x11 answer: 00 
+[11:17:41.763][I][nibe:616]: ex 41C9 @219799720 | rx 06 ACK | rx 000A 72[05 11] | rx 05 ENQ* | rx 06 ACK | rx 41C9 72[00] | rx 06 ACK | rx 03 ETX
+[11:17:42.303][I][nibe:588]: ex 00F9 @219823103 | poll, no reply
+[11:17:42.358][I][nibe:1056]: bus: frames ok=310 bad=0 polls_own=223 other=480 tx=359 txref=42 replydrop=0 gaps=0 echoes=0 anomalies=0 wire_drop=0
+[11:17:42.364][I][nibe:1059]: bus health: frm_err=0 par_err=3444 gl=0 min_rx_delta=515 us
+[11:17:42.465][S][sensor]: 'Frames OK' >> 310 
+[11:17:42.466][S][sensor]: 'Frames bad checksum' >> 0 
+[11:17:42.466][S][sensor]: 'Polls to display' >> 223 
+[11:17:42.466][S][sensor]: 'Anomalies' >> 0 
+[11:17:42.917][I][nibe:588]: ex 00F9 @220351743 | poll, no reply
+[11:17:43.428][I][nibe:588]: ex 00F9 @220880380 | poll, no reply
+[11:17:43.861][I][nibe:588]: ex 00F9 @221409043 | poll, no reply
+[11:17:44.248][D][main:977]: RE10 probe tick: id 0x14 (10 s dwell; temp/cmd per the probe numbers)
+[11:17:44.266][S][number]: 'Temp probe ID' >> 20.00
+[11:17:44.379][I][nibe:588]: ex 00F9 @221929870 | poll, no reply
+[11:17:44.397][I][nibe:616]: ex 00FA @222450730 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[40 67 00 00] | rx 06 ACK | tx 03 ETX
+[11:17:44.416][I][nibe:616]: ex 00FA @222472848 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[40 67 00 00] | rx 06 ACK | tx 03 ETX
+[11:17:44.471][I][nibe:616]: ex 00FA @222492436 | tx 06 ACK | rx 000A 50[00 00 80] | tx 06 ACK | rx 03 ETX*
+[11:17:44.475][I][nibe:616]: ex 00F5 @222537223 | rx 06 ACK | rx 000A 55[41 23] | rx 06 ACK | rx 03 ETX*
+[11:17:44.541][S][text_sensor]: 'Compressor state' >> 'off'
+[11:17:44.542][S][text_sensor]: 'Display row 1 (symbols, hex)' >> '00 00 80 '
+[11:17:44.996][I][nibe:588]: ex 00F9 @222546446 | poll, no reply
+[11:17:45.015][I][nibe:616]: ex 00FA @223067286 | tx 06 ACK | rx 03 ETX*
+[11:17:45.548][I][nibe:588]: ex 00F9 @223078151 | poll, no reply
+[11:17:46.054][I][nibe:588]: ex 00F9 @223610013 | poll, no reply
+[11:17:46.593][I][nibe:588]: ex 00F9 @224130950 | poll, no reply
+[11:17:47.110][I][nibe:588]: ex 00F9 @224657079 | poll, no reply
+[11:17:47.638][I][nibe:588]: ex 00F9 @225180536 | poll, no reply
+[11:17:47.656][I][nibe:616]: ex 00FA @225712942 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[40 67 00 00] | rx 06 ACK | tx 03 ETX
+[11:17:47.676][I][nibe:616]: ex 00FA @225731922 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[40 67 00 00] | rx 06 ACK | tx 03 ETX
+[11:17:47.695][I][nibe:788]: first content row (row 2) received: request pump off
+[11:17:47.730][I][nibe:616]: ex 00FA @225751301 | tx 06 ACK | rx 000A 51[-----(18.0).C] | tx 06 ACK | rx 03 ETX*
+[11:17:47.749][I][nibe:616]: ex 00FA @225794498 | tx 06 ACK | rx 03 ETX*
+[11:17:47.804][I][nibe:616]: ex 00FA @225818277 | tx 06 ACK | rx 000A 53[6.0            11:13] | tx 06 ACK | rx 03 ETX*
+[11:17:47.811][S][text_sensor]: 'Display row 2' >> '-----(18.0)°C'
+[11:17:47.812][S][text_sensor]: 'Display row 4' >> '6.0            11:13'
+[11:17:47.944][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[11:17:47.991][I][nibe:616]: ex 00FA @225870983 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[11:17:48.531][I][nibe:588]: ex 00F9 @226065184 | poll, no reply
+[11:17:48.550][I][nibe:616]: ex 41C9 @226593798 | rx 06 ACK | rx 000A 71[00] | rx 05 ENQ* | rx 06 ACK | rx 41C9 71[02 00 00 14 A0 00 00 35 42 1E 01 0A 05 00 32 EC] | rx 06 ACK | rx 03 ETX
+[11:17:48.586][D][nibe:837]: F2025 sensor block (word0..4: 3.9 3.0 14.6 13.9 16.2)
+[11:17:48.605][I][nibe:616]: ex 41C9 @226626732 | rx 06 ACK | rx 000A 65[00] | rx 05 ENQ* | rx 06 ACK | rx 41C9 65[27 00 1E 00 92 00 8B 00 A2 00 00 40 08 31 01 80 89 01 20] | rx 06 ACK | rx 03 ETX
+[11:17:48.623][I][nibe:875]: register 0x11 answer: 00 
+[11:17:48.630][I][nibe:616]: ex 41C9 @226663951 | rx 06 ACK | rx 000A 72[05 11] | rx 05 ENQ* | rx 06 ACK | rx 41C9 72[00] | rx 06 ACK | rx 03 ETX
+[11:17:49.163][I][nibe:588]: ex 00F9 @226687335 | poll, no reply
+[11:17:49.777][I][nibe:588]: ex 00F9 @227215975 | poll, no reply
+[11:17:50.289][I][nibe:588]: ex 00F9 @227744612 | poll, no reply
+[11:17:50.802][I][nibe:588]: ex 00F9 @228273274 | poll, no reply
+[11:17:51.313][I][nibe:588]: ex 00F9 @228794102 | poll, no reply
+[11:17:51.364][I][nibe:616]: ex 00FA @229314961 | tx 06 ACK | rx 000A 50[00 00 80] | tx 06 ACK | rx 03 ETX*
+[11:17:51.364][I][nibe:616]: ex 00F5 @229361161 | rx 06 ACK | rx 000A 55[41 23] | rx 06 ACK | rx 03 ETX*
+[11:17:51.364][S][text_sensor]: 'Compressor state' >> 'off'
+[11:17:51.365][S][text_sensor]: 'Display row 1 (symbols, hex)' >> '00 00 80 '
+[11:17:51.830][I][nibe:588]: ex 00F9 @229370352 | poll, no reply
+[11:17:51.848][I][nibe:616]: ex 00FA @229891192 | tx 06 ACK | rx 03 ETX*
+[11:17:52.366][I][nibe:1056]: bus: frames ok=323 bad=0 polls_own=235 other=502 tx=384 txref=45 replydrop=0 gaps=0 echoes=0 anomalies=0 wire_drop=0
+[11:17:52.367][I][nibe:1059]: bus health: frm_err=0 par_err=3601 gl=0 min_rx_delta=515 us
+[11:17:52.393][I][nibe:588]: ex 00F9 @229912020 | poll, no reply
+[11:17:52.477][S][sensor]: 'Frames OK' >> 323 
+[11:17:52.478][S][sensor]: 'Frames bad checksum' >> 0 
+[11:17:52.478][S][sensor]: 'Polls to display' >> 235 
+[11:17:52.478][S][sensor]: 'Anomalies' >> 0 
+[11:17:52.900][I][nibe:588]: ex 00F9 @230443882 | poll, no reply
+[11:17:53.463][I][nibe:588]: ex 00F9 @230964819 | poll, no reply
+[11:17:53.975][I][nibe:588]: ex 00F9 @231490945 | poll, no reply
+[11:17:54.181][D][main:977]: RE10 probe tick: id 0x05 (10 s dwell; temp/cmd per the probe numbers)
+[11:17:54.262][S][number]: 'Temp probe ID' >> 5.00
+[11:17:54.590][I][nibe:588]: ex 00F9 @232014402 | poll, no reply
+[11:17:54.590][I][nibe:616]: ex 00FA @232546809 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[40 67 00 00] | rx 06 ACK | tx 03 ETX
+[11:17:54.591][I][nibe:616]: ex 00FA @232564452 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[40 67 00 00] | rx 06 ACK | tx 03 ETX
+[11:17:54.591][I][nibe:788]: first content row (row 2) received: request pump off
+[11:17:54.633][I][nibe:616]: ex 00FA @232582199 | tx 06 ACK | rx 000A 51[-----(18.0).C] | tx 06 ACK | rx 03 ETX*
+[11:17:54.634][I][nibe:616]: ex 00FA @232624504 | tx 06 ACK | rx 03 ETX*
+[11:17:54.634][I][nibe:616]: ex 00FA @232648000 | tx 06 ACK | rx 000A 53[6.0            11:13] | tx 06 ACK | rx 03 ETX*
+[11:17:54.634][S][text_sensor]: 'Display row 2' >> '-----(18.0)°C'
+[11:17:54.635][S][text_sensor]: 'Display row 4' >> '6.0            11:13'
+[11:17:54.876][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[11:17:54.879][I][nibe:616]: ex 00FA @232696399 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[11:17:55.345][I][nibe:588]: ex 00F9 @232889161 | poll, no reply
+[11:17:55.380][I][nibe:616]: ex 41C9 @233417778 | rx 06 ACK | rx 000A 71[00] | rx 05 ENQ* | rx 06 ACK | rx 41C9 71[02 00 00 14 A0 00 00 35 42 1E 01 0A 05 00 32 EC] | rx 06 ACK | rx 03 ETX
+[11:17:55.400][D][nibe:837]: F2025 sensor block (word0..4: 3.9 3.0 14.6 13.9 16.2)
+[11:17:55.419][I][nibe:616]: ex 41C9 @233442752 | rx 06 ACK | rx 000A 65[00] | rx 05 ENQ* | rx 06 ACK | rx 41C9 65[27 00 1E 00 92 00 8B 00 A2 00 00 40 08 31 01 80 89 01 20] | rx 06 ACK | rx 03 ETX
+[11:17:55.613][I][nibe:875]: register 0x11 answer: 00 
+[11:17:55.618][I][nibe:616]: ex 41C9 @233480599 | rx 06 ACK | rx 000A 72[05 11] | rx 05 ENQ* | rx 06 ACK | rx 41C9 72[00] | rx 06 ACK | rx 03 ETX
+[11:17:56.117][I][nibe:588]: ex 00F9 @233651902 | poll, no reply
+[11:17:56.740][I][nibe:588]: ex 00F9 @234180542 | poll, no reply
+[11:17:57.162][I][nibe:588]: ex 00F9 @234709179 | poll, no reply
+[11:17:57.764][I][nibe:588]: ex 00F9 @235237842 | poll, no reply
+[11:17:58.207][I][nibe:588]: ex 00F9 @235758672 | poll, no reply
+[11:17:58.247][I][nibe:616]: ex 00FA @236279531 | tx 06 ACK | rx 000A 50[00 00 80] | tx 06 ACK | rx 03 ETX*
+[11:17:58.256][I][nibe:616]: ex 00F5 @236312585 | rx 06 ACK | rx 000A 55[41 23] | rx 06 ACK | rx 03 ETX*
+[11:17:58.335][S][text_sensor]: 'Compressor state' >> 'off'
+[11:17:58.336][S][text_sensor]: 'Display row 1 (symbols, hex)' >> '00 00 80 '
+[11:17:58.789][I][nibe:588]: ex 00F9 @236322426 | poll, no reply
+[11:17:58.794][I][nibe:616]: ex 00FA @236843260 | tx 06 ACK | rx 03 ETX*
+[11:17:59.320][I][nibe:588]: ex 00F9 @236852057 | poll, no reply
+[11:17:59.915][I][nibe:588]: ex 00F9 @237383919 | poll, no reply
+[11:18:00.365][I][nibe:588]: ex 00F9 @237904856 | poll, no reply
+[11:18:00.891][I][nibe:588]: ex 00F9 @238430982 | poll, no reply
+[11:18:01.423][I][nibe:588]: ex 00F9 @238954440 | poll, no reply
+[11:18:01.477][I][nibe:616]: ex 00FA @239486846 | tx 06 ACK | rx 000A 51[-----(18.0).C] | tx 06 ACK | rx 03 ETX*
+[11:18:01.495][I][nibe:616]: ex 00FA @239540469 | tx 06 ACK | rx 03 ETX*
+[11:18:01.550][I][nibe:616]: ex 00FA @239564339 | tx 06 ACK | rx 000A 53[6.0            11:13] | tx 06 ACK | rx 03 ETX*
+[11:18:01.554][S][text_sensor]: 'Display row 2' >> '-----(18.0)°C'
+[11:18:01.554][S][text_sensor]: 'Display row 4' >> '6.0            11:13'
+[11:18:01.758][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[11:18:01.816][I][nibe:616]: ex 00FA @239616079 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[11:18:02.372][I][nibe:588]: ex 00F9 @239809172 | poll, no reply
+[11:18:02.373][I][nibe:616]: ex 41C9 @240337787 | rx 06 ACK | rx 000A 71[00] | rx 05 ENQ* | rx 06 ACK | rx 41C9 71[02 00 00 14 A0 00 00 35 42 1E 01 0A 05 00 32 EC] | rx 06 ACK | rx 03 ETX
+[11:18:02.373][D][nibe:837]: F2025 sensor block (word0..4: 3.9 3.0 14.6 13.9 16.2)
+[11:18:02.376][I][nibe:616]: ex 41C9 @240362248 | rx 06 ACK | rx 000A 65[00] | rx 05 ENQ* | rx 06 ACK | rx 41C9 65[27 00 1E 00 92 00 8B 00 A2 00 00 40 08 31 01 80 89 01 20] | rx 06 ACK | rx 03 ETX
+[11:18:02.377][I][nibe:875]: register 0x11 answer: 00 
+[11:18:02.377][I][nibe:616]: ex 41C9 @240399467 | rx 06 ACK | rx 000A 72[05 11] | rx 05 ENQ* | rx 06 ACK | rx 41C9 72[00] | rx 06 ACK | rx 03 ETX
+[11:18:02.377][I][nibe:1056]: bus: frames ok=343 bad=0 polls_own=247 other=527 tx=407 txref=45 replydrop=0 gaps=0 echoes=0 anomalies=0 wire_drop=0
+[11:18:02.382][I][nibe:1059]: bus health: frm_err=0 par_err=3826 gl=0 min_rx_delta=515 us
+[11:18:02.489][S][sensor]: 'Frames OK' >> 343 
+[11:18:02.490][S][sensor]: 'Frames bad checksum' >> 0 
+[11:18:02.490][S][sensor]: 'Polls to display' >> 247 
+[11:18:02.490][S][sensor]: 'Anomalies' >> 0 
+[11:18:02.988][I][nibe:588]: ex 00F9 @240422867 | poll, no reply
+[11:18:03.501][I][nibe:588]: ex 00F9 @240951507 | poll, no reply
+[11:18:04.013][I][nibe:588]: ex 00F9 @241480144 | poll, no reply
+[11:18:04.218][D][main:977]: RE10 probe tick: id 0x06 (10 s dwell; temp/cmd per the probe numbers)
+[11:18:04.266][S][number]: 'Temp probe ID' >> 6.00
+[11:18:04.523][I][nibe:588]: ex 00F9 @242008807 | poll, no reply
+[11:18:05.039][I][nibe:588]: ex 00F9 @242529638 | poll, no reply
+[11:18:05.039][I][nibe:616]: ex 00FA @243050497 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[40 67 00 00] | rx 06 ACK | tx 03 ETX
+[11:18:05.039][I][nibe:616]: ex 00FA @243071926 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[40 67 00 00] | rx 06 ACK | tx 03 ETX
+[11:18:05.070][I][nibe:616]: ex 00FA @243090623 | tx 06 ACK | rx 000A 50[00 00 80] | tx 06 ACK | rx 03 ETX*
+[11:18:05.075][I][nibe:616]: ex 00F5 @243134940 | rx 06 ACK | rx 000A 55[41 23] | rx 06 ACK | rx 03 ETX*
+[11:18:05.166][S][text_sensor]: 'Compressor state' >> 'off'
+[11:18:05.167][S][text_sensor]: 'Display row 1 (symbols, hex)' >> '00 00 80 '
+[11:18:05.609][I][nibe:588]: ex 00F9 @243144188 | poll, no reply
+[11:18:05.617][I][nibe:616]: ex 00FA @243665029 | tx 06 ACK | rx 03 ETX*
+[11:18:06.161][I][nibe:588]: ex 00F9 @243671908 | poll, no reply
+[11:18:06.162][I][nibe:616]: ex 00F1 @244212681 | rx 06 ACK | rx 000A A1[19] | rx 06 ACK | rx 03 ETX*
+[11:18:06.686][I][nibe:588]: ex 00F9 @244231509 | poll, no reply
+[11:18:07.288][I][nibe:588]: ex 00F9 @244752446 | poll, no reply
+[11:18:07.742][I][nibe:588]: ex 00F9 @245278565 | poll, no reply
+[11:18:08.312][I][nibe:588]: ex 00F9 @245802023 | poll, no reply
+[11:18:08.316][I][nibe:616]: ex 00FA @246334429 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[40 67 00 00] | rx 06 ACK | tx 03 ETX
+[11:18:08.317][I][nibe:616]: ex 00FA @246364057 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[40 67 00 00] | rx 06 ACK | tx 03 ETX
+[11:18:08.325][I][nibe:788]: first content row (row 2) received: request pump off
+[11:18:08.360][I][nibe:616]: ex 00FA @246382191 | tx 06 ACK | rx 000A 51[-----(18.0).C] | tx 06 ACK | rx 03 ETX*
+[11:18:08.380][I][nibe:616]: ex 00FA @246424492 | tx 06 ACK | rx 03 ETX*
+[11:18:08.435][I][nibe:616]: ex 00FA @246448478 | tx 06 ACK | rx 000A 53[6.0            11:13] | tx 06 ACK | rx 03 ETX*
+[11:18:08.438][S][text_sensor]: 'Display row 2' >> '-----(18.0)°C'
+[11:18:08.439][S][text_sensor]: 'Display row 4' >> '6.0            11:13'
+[11:18:08.619][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[11:18:08.623][I][nibe:616]: ex 00FA @246501003 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[11:18:09.233][I][nibe:588]: ex 00F9 @246694045 | poll, no reply
+[11:18:09.233][I][nibe:616]: ex 41C9 @247222663 | rx 06 ACK | rx 000A 71[00] | rx 05 ENQ* | rx 06 ACK | rx 41C9 71[02 00 00 14 A0 00 00 35 42 1E 01 0A 05 00 32 EC] | rx 06 ACK | rx 03 ETX
+[11:18:09.234][D][nibe:837]: F2025 sensor block (word0..4: 3.9 3.1 14.6 13.9 16.1)
+[11:18:09.238][I][nibe:616]: ex 41C9 @247249362 | rx 06 ACK | rx 000A 65[00] | rx 05 ENQ* | rx 06 ACK | rx 41C9 65[27 00 1F 00 92 00 8B 00 A1 00 00 40 08 31 01 80 89 01 20] | rx 06 ACK | rx 03 ETX
+[11:18:09.239][I][nibe:875]: register 0x11 answer: 00 
+[11:18:09.239][I][nibe:616]: ex 41C9 @247286597 | rx 06 ACK | rx 000A 72[05 11] | rx 05 ENQ* | rx 06 ACK | rx 41C9 72[00] | rx 06 ACK | rx 03 ETX
+[11:18:09.847][I][nibe:588]: ex 00F9 @247310016 | poll, no reply
+[11:18:10.359][I][nibe:588]: ex 00F9 @247838652 | poll, no reply
+[11:18:10.871][I][nibe:588]: ex 00F9 @248367289 | poll, no reply
+[11:18:11.350][I][nibe:588]: ex 00F9 @248895952 | poll, no reply
+[11:18:11.896][I][nibe:588]: ex 00F9 @249416779 | poll, no reply
+[11:18:11.920][I][nibe:616]: ex 00FA @249937639 | tx 06 ACK | rx 000A 50[00 00 80] | tx 06 ACK | rx 03 ETX*
+[11:18:11.926][I][nibe:616]: ex 00F5 @249986263 | rx 06 ACK | rx 000A 55[41 23] | rx 06 ACK | rx 03 ETX*
+[11:18:11.989][S][text_sensor]: 'Compressor state' >> 'off'
+[11:18:11.990][S][text_sensor]: 'Display row 1 (symbols, hex)' >> '00 00 80 '
+[11:18:12.391][I][nibe:1056]: bus: frames ok=357 bad=0 polls_own=258 other=550 tx=431 txref=45 replydrop=0 gaps=0 echoes=0 anomalies=0 wire_drop=0
+[11:18:12.396][I][nibe:1059]: bus health: frm_err=0 par_err=3986 gl=0 min_rx_delta=515 us
+[11:18:12.455][I][nibe:588]: ex 00F9 @249996004 | poll, no reply
+[11:18:12.473][I][nibe:616]: ex 00FA @250516845 | tx 06 ACK | rx 03 ETX*
+[11:18:12.492][S][sensor]: 'Frames OK' >> 357 
+[11:18:12.492][S][sensor]: 'Frames bad checksum' >> 0 
+[11:18:12.492][S][sensor]: 'Polls to display' >> 258 
+[11:18:12.493][S][sensor]: 'Anomalies' >> 0 
+[11:18:13.022][I][nibe:588]: ex 00F9 @250535711 | poll, no reply
+[11:18:13.027][I][nibe:616]: ex 00F1 @251076481 | rx 06 ACK | rx 000A A1[19] | rx 06 ACK | rx 03 ETX*
+[11:18:13.545][I][nibe:588]: ex 00F9 @251095281 | poll, no reply
+[11:18:14.149][I][nibe:588]: ex 00F9 @251616217 | poll, no reply
+[11:18:14.159][D][main:977]: RE10 probe tick: id 0x07 (10 s dwell; temp/cmd per the probe numbers)
+[11:18:14.261][S][number]: 'Temp probe ID' >> 7.00
+[11:18:14.600][I][nibe:588]: ex 00F9 @252142346 | poll, no reply
+[11:18:15.173][I][nibe:588]: ex 00F9 @252665806 | poll, no reply
+[11:18:15.173][I][nibe:616]: ex 00FA @253198207 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[40 67 00 00] | rx 06 ACK | tx 03 ETX
+[11:18:15.173][I][nibe:616]: ex 00FA @253226071 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[40 67 00 00] | rx 06 ACK | tx 03 ETX
+[11:18:15.188][I][nibe:788]: first content row (row 2) received: request pump off
+[11:18:15.228][I][nibe:616]: ex 00FA @253244191 | tx 06 ACK | rx 000A 51[-----(18.0).C] | tx 06 ACK | rx 03 ETX*
+[11:18:15.243][I][nibe:616]: ex 00FA @253288544 | tx 06 ACK | rx 03 ETX*
+[11:18:15.299][I][nibe:616]: ex 00FA @253311966 | tx 06 ACK | rx 000A 53[6.0            11:13] | tx 06 ACK | rx 03 ETX*
+[11:18:15.303][S][text_sensor]: 'Display row 2' >> '-----(18.0)°C'
+[11:18:15.303][S][text_sensor]: 'Display row 4' >> '6.0            11:13'
+[11:18:15.479][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[11:18:15.489][I][nibe:616]: ex 00FA @253364211 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[11:18:16.094][I][nibe:588]: ex 00F9 @253558019 | poll, no reply
+[11:18:16.094][I][nibe:616]: ex 41C9 @254086637 | rx 06 ACK | rx 000A 71[00] | rx 05 ENQ* | rx 06 ACK | rx 41C9 71[02 00 00 14 A0 00 00 35 42 1E 01 0A 05 00 32 EC] | rx 06 ACK | rx 03 ETX
+[11:18:16.095][D][nibe:837]: F2025 sensor block (word0..4: 3.9 3.2 14.6 13.9 16.1)
+[11:18:16.098][I][nibe:616]: ex 41C9 @254111118 | rx 06 ACK | rx 000A 65[00] | rx 05 ENQ* | rx 06 ACK | rx 41C9 65[27 00 20 00 92 00 8B 00 A1 00 00 40 08 31 01 80 89 01 20] | rx 06 ACK | rx 03 ETX
+[11:18:16.099][I][nibe:875]: register 0x11 answer: 00 
+[11:18:16.113][I][nibe:616]: ex 41C9 @254148340 | rx 06 ACK | rx 000A 72[05 11] | rx 05 ENQ* | rx 06 ACK | rx 41C9 72[00] | rx 06 ACK | rx 03 ETX
+[11:18:16.633][I][nibe:588]: ex 00F9 @254171930 | poll, no reply
+[11:18:17.221][I][nibe:588]: ex 00F9 @254700570 | poll, no reply
+[11:18:17.698][I][nibe:588]: ex 00F9 @255229207 | poll, no reply
+[11:18:18.225][I][nibe:588]: ex 00F9 @255757869 | poll, no reply
+[11:18:18.726][I][nibe:588]: ex 00F9 @256278700 | poll, no reply
+[11:18:18.779][I][nibe:616]: ex 00FA @256799559 | tx 06 ACK | rx 000A 50[00 00 80] | tx 06 ACK | rx 03 ETX*
+[11:18:18.784][I][nibe:616]: ex 00F5 @256845077 | rx 06 ACK | rx 000A 55[41 23] | rx 06 ACK | rx 03 ETX*
+[11:18:18.849][S][text_sensor]: 'Compressor state' >> 'off'
+[11:18:18.849][S][text_sensor]: 'Display row 1 (symbols, hex)' >> '00 00 80 '
+[11:18:19.371][I][nibe:588]: ex 00F9 @256854309 | poll, no reply
+[11:18:19.430][I][nibe:616]: ex 00FA @257375149 | tx 06 ACK | rx 03 ETX*
+[11:18:19.846][I][nibe:588]: ex 00F9 @257381002 | poll, no reply
+[11:18:19.873][I][nibe:616]: ex 00F1 @257921774 | rx 06 ACK | rx 000A A1[19] | rx 06 ACK | rx 03 ETX*
+[11:18:20.498][I][nibe:588]: ex 00F9 @257940574 | poll, no reply
+[11:18:20.922][I][nibe:588]: ex 00F9 @258461511 | poll, no reply
+[11:18:21.521][I][nibe:588]: ex 00F9 @258987640 | poll, no reply
+[11:18:21.981][I][nibe:588]: ex 00F9 @259511097 | poll, no reply
+[11:18:22.036][I][nibe:616]: ex 00FA @260043504 | tx 06 ACK | rx 000A 51[-----(18.0).C] | tx 06 ACK | rx 03 ETX*
+[11:18:22.055][I][nibe:616]: ex 00FA @260099522 | tx 06 ACK | rx 03 ETX*
+[11:18:22.110][I][nibe:616]: ex 00FA @260123308 | tx 06 ACK | rx 000A 53[6.0            11:13] | tx 06 ACK | rx 03 ETX*
+[11:18:22.117][S][text_sensor]: 'Display row 2' >> '-----(18.0)°C'
+[11:18:22.117][S][text_sensor]: 'Display row 4' >> '6.0            11:13'
+[11:18:22.340][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[11:18:22.401][I][nibe:616]: ex 00FA @260175251 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[11:18:22.401][I][nibe:1056]: bus: frames ok=373 bad=0 polls_own=271 other=574 tx=455 txref=45 replydrop=0 gaps=0 echoes=0 anomalies=0 wire_drop=0
+[11:18:22.402][I][nibe:1059]: bus health: frm_err=0 par_err=4191 gl=0 min_rx_delta=515 us
+[11:18:22.502][S][sensor]: 'Frames OK' >> 373 
+[11:18:22.502][S][sensor]: 'Frames bad checksum' >> 0 
+[11:18:22.503][S][sensor]: 'Polls to display' >> 271 
+[11:18:22.503][S][sensor]: 'Anomalies' >> 0 
+[11:18:22.852][I][nibe:588]: ex 00F9 @260369026 | poll, no reply
+[11:18:22.860][I][nibe:616]: ex 41C9 @260897644 | rx 06 ACK | rx 000A 71[00] | rx 05 ENQ* | rx 06 ACK | rx 41C9 71[02 00 00 14 A0 00 00 35 42 1E 01 0A 05 00 32 EC] | rx 06 ACK | rx 03 ETX
+[11:18:22.896][D][nibe:837]: F2025 sensor block (word0..4: 3.9 3.2 14.6 13.9 16.1)
+[11:18:22.900][I][nibe:616]: ex 41C9 @260925598 | rx 06 ACK | rx 000A 65[00] | rx 05 ENQ* | rx 06 ACK | rx 41C9 65[27 00 20 00 92 00 8B 00 A1 00 00 40 08 2E 01 80 89 01 20] | rx 06 ACK | rx 03 ETX
+[11:18:22.919][I][nibe:875]: register 0x11 answer: 00 
+[11:18:22.923][I][nibe:616]: ex 41C9 @260962817 | rx 06 ACK | rx 000A 72[05 11] | rx 05 ENQ* | rx 06 ACK | rx 41C9 72[00] | rx 06 ACK | rx 03 ETX
+[11:18:23.442][I][nibe:588]: ex 00F9 @260986233 | poll, no reply
+[11:18:24.081][I][nibe:588]: ex 00F9 @261514870 | poll, no reply
+[11:18:24.156][D][main:977]: RE10 probe tick: id 0x08 (10 s dwell; temp/cmd per the probe numbers)
+[11:18:24.266][S][number]: 'Temp probe ID' >> 8.00
+[11:18:24.593][I][nibe:588]: ex 00F9 @262043507 | poll, no reply
+[11:18:25.105][I][nibe:588]: ex 00F9 @262572169 | poll, no reply
+[11:18:25.618][I][nibe:588]: ex 00F9 @263092990 | poll, no reply
+[11:18:25.618][I][nibe:616]: ex 00FA @263613853 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[40 67 00 00] | rx 06 ACK | tx 03 ETX
+[11:18:25.623][I][nibe:616]: ex 00FA @263645948 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[40 67 00 00] | rx 06 ACK | tx 03 ETX
+[11:18:25.643][I][nibe:616]: ex 00FA @263665832 | tx 06 ACK | rx 000A 50[00 00 80] | tx 06 ACK | rx 03 ETX*
+[11:18:25.647][I][nibe:616]: ex 00F5 @263707834 | rx 06 ACK | rx 000A 55[41 23] | rx 06 ACK | rx 03 ETX*
+[11:18:25.711][S][text_sensor]: 'Compressor state' >> 'off'
+[11:18:25.712][S][text_sensor]: 'Display row 1 (symbols, hex)' >> '00 00 80 '
+[11:18:26.232][I][nibe:588]: ex 00F9 @263717485 | poll, no reply
+[11:18:26.290][I][nibe:616]: ex 00FA @264238325 | tx 06 ACK | rx 03 ETX*
+[11:18:26.744][I][nibe:588]: ex 00F9 @264244001 | poll, no reply
+[11:18:26.744][I][nibe:616]: ex 00F1 @264784771 | rx 06 ACK | rx 000A A1[19] | rx 06 ACK | rx 03 ETX*
+[11:18:27.331][I][nibe:588]: ex 00F9 @264803614 | poll, no reply
+[11:18:27.870][I][nibe:588]: ex 00F9 @265324551 | poll, no reply
+[11:18:28.383][I][nibe:588]: ex 00F9 @265850681 | poll, no reply
+[11:18:28.895][I][nibe:588]: ex 00F9 @266374138 | poll, no reply
+[11:18:28.899][I][nibe:616]: ex 00FA @266906544 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[40 67 00 00] | rx 06 ACK | tx 03 ETX
+[11:18:28.900][I][nibe:616]: ex 00FA @266931035 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[40 67 00 00] | rx 06 ACK | tx 03 ETX
+[11:18:28.900][I][nibe:788]: first content row (row 2) received: request pump off
+[11:18:28.928][I][nibe:616]: ex 00FA @266949271 | tx 06 ACK | rx 000A 51[-----(18.0).C] | tx 06 ACK | rx 03 ETX*
+[11:18:28.950][I][nibe:616]: ex 00FA @266991515 | tx 06 ACK | rx 03 ETX*
+[11:18:29.002][I][nibe:616]: ex 00FA @267015384 | tx 06 ACK | rx 000A 53[6.0            11:13] | tx 06 ACK | rx 03 ETX*
+[11:18:29.006][S][text_sensor]: 'Display row 2' >> '-----(18.0)°C'
+[11:18:29.007][S][text_sensor]: 'Display row 4' >> '6.0            11:13'
+[11:18:29.123][I][nibe:616]: ex 00FA @267067418 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[11:18:29.126][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[11:18:29.816][I][nibe:588]: ex 00F9 @267194555 | poll, no reply
+[11:18:30.327][I][nibe:588]: ex 00F9 @267785220 | poll, no reply
+[11:18:30.764][I][nibe:588]: ex 00F9 @268313835 | poll, no reply
+[11:18:30.800][I][nibe:616]: ex 41C9 @268834727 | rx 06 ACK | rx 000A 71[00] | rx 05 ENQ* | rx 06 ACK | rx 41C9 71[02 00 00 14 A0 00 00 35 42 1E 01 0A 05 00 32 EC] | rx 06 ACK | rx 03 ETX
+[11:18:30.819][D][nibe:837]: F2025 sensor block (word0..4: 3.9 3.3 14.6 13.9 16.0)
+[11:18:30.839][I][nibe:616]: ex 41C9 @268862668 | rx 06 ACK | rx 000A 65[00] | rx 05 ENQ* | rx 06 ACK | rx 41C9 65[27 00 21 00 92 00 8B 00 A0 00 00 40 08 2E 01 80 89 01 20] | rx 06 ACK | rx 03 ETX
+[11:18:30.857][I][nibe:875]: register 0x11 answer: 00 
+[11:18:30.859][I][nibe:616]: ex 41C9 @268899890 | rx 06 ACK | rx 000A 72[05 11] | rx 05 ENQ* | rx 06 ACK | rx 41C9 72[00] | rx 06 ACK | rx 03 ETX
+[11:18:31.454][I][nibe:588]: ex 00F9 @268923303 | poll, no reply
+[11:18:31.913][I][nibe:588]: ex 00F9 @269451943 | poll, no reply
+[11:18:32.408][I][nibe:1056]: bus: frames ok=391 bad=0 polls_own=281 other=599 tx=477 txref=45 replydrop=0 gaps=0 echoes=0 anomalies=0 wire_drop=0
+[11:18:32.413][I][nibe:1059]: bus health: frm_err=0 par_err=4374 gl=0 min_rx_delta=515 us
+[11:18:32.433][I][nibe:588]: ex 00F9 @269980580 | poll, no reply
+[11:18:32.518][S][sensor]: 'Frames OK' >> 391 
+[11:18:32.518][S][sensor]: 'Frames bad checksum' >> 0 
+[11:18:32.518][S][sensor]: 'Polls to display' >> 281 
+[11:18:32.519][S][sensor]: 'Anomalies' >> 0 
+[11:18:32.953][I][nibe:588]: ex 00F9 @270509243 | poll, no reply
+[11:18:33.490][I][nibe:588]: ex 00F9 @271030063 | poll, no reply
+[11:18:33.549][I][nibe:616]: ex 00FA @271550923 | tx 06 ACK | rx 000A 50[00 00 80] | tx 06 ACK | rx 03 ETX*
+[11:18:33.549][I][nibe:616]: ex 00F5 @271610238 | rx 06 ACK | rx 000A 55[41 23] | rx 06 ACK | rx 03 ETX*
+[11:18:33.616][S][text_sensor]: 'Compressor state' >> 'off'
+[11:18:33.616][S][text_sensor]: 'Display row 1 (symbols, hex)' >> '00 00 80 '
+[11:18:34.066][I][nibe:588]: ex 00F9 @271619921 | poll, no reply
+[11:18:34.079][I][nibe:616]: ex 00FA @272140761 | tx 06 ACK | rx 03 ETX*
+[11:18:34.157][D][main:977]: RE10 probe tick: id 0x09 (10 s dwell; temp/cmd per the probe numbers)
+[11:18:34.322][S][number]: 'Temp probe ID' >> 9.00
+[11:18:34.731][I][nibe:588]: ex 00F9 @272147566 | poll, no reply
+[11:18:34.790][I][nibe:616]: ex 41C9 @272688471 | rx 06 ACK | rx 000A C4[] | rx 06 ACK | rx 03 ETX*
+[11:18:34.791][I][nibe:616]: ex 00F1 @272698962 | rx 06 ACK | rx 000A A1[19] | rx 06 ACK | rx 03 ETX*
+[11:18:35.171][I][nibe:588]: ex 00F9 @272717819 | poll, no reply
+[11:18:35.755][I][nibe:588]: ex 00F9 @273238756 | poll, no reply
+[11:18:36.216][I][nibe:588]: ex 00F9 @273764882 | poll, no reply
+[11:18:36.779][I][nibe:588]: ex 00F9 @274288340 | poll, no reply
+[11:18:36.779][I][nibe:616]: ex 00FA @274820746 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[40 67 00 00] | rx 06 ACK | tx 03 ETX
+[11:18:36.798][I][nibe:616]: ex 00FA @274853870 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[40 67 00 00] | rx 06 ACK | tx 03 ETX
+[11:18:36.817][I][nibe:788]: first content row (row 2) received: request pump off
+[11:18:36.853][I][nibe:616]: ex 00FA @274873388 | tx 06 ACK | rx 000A 51[-----(18.0).C] | tx 06 ACK | rx 03 ETX*
+[11:18:36.872][I][nibe:616]: ex 00FA @274916510 | tx 06 ACK | rx 03 ETX*
+[11:18:36.926][I][nibe:616]: ex 00FA @274940216 | tx 06 ACK | rx 000A 53[6.0            11:13] | tx 06 ACK | rx 03 ETX*
+[11:18:36.930][S][text_sensor]: 'Display row 2' >> '-----(18.0)°C'
+[11:18:36.931][S][text_sensor]: 'Display row 4' >> '6.0            11:13'
+[11:18:37.086][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[11:18:37.113][I][nibe:616]: ex 00FA @274992052 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[11:18:37.700][I][nibe:588]: ex 00F9 @275184946 | poll, no reply
+[11:18:37.760][I][nibe:616]: ex 41C9 @275713564 | rx 06 ACK | rx 000A 71[00] | rx 05 ENQ* | rx 06 ACK | rx 41C9 71[02 00 00 14 A0 00 00 35 42 1E 01 0A 05 00 32 EC] | rx 06 ACK | rx 03 ETX
+[11:18:38.315][W][nibe:742]: anomaly: control byte/reply missing somewhere @276275341 (+520264)
+[11:18:38.315][W][rs485_bus:066]: recent wire (bytes, | = >2ms gap): 41^ C9^ 06|71 00 0A 01 00 7A 05^ 06 71 41 C9 10 02 00 00 14 A0 00 00 35 42 1E 01 0A 05 00 32 EC E6 06 03 41^ C9^ 06|65 00 0A 01 00 6E 41^|C9^ 06|72 00 
+[11:18:38.315][I][nibe:616]: ex 41C9 @275741267 | rx 06 ACK | rx 000A 65[00]
+[11:18:38.315][I][nibe:875]: register 0x11 answer: 00 
+[11:18:38.315][I][nibe:616]: ex 41C9 @276275949 | rx 06 ACK | rx 000A 72[05 11] | rx 05 ENQ* | rx 06 ACK | rx 41C9 72[00] | rx 06 ACK | rx 03 ETX
+[11:18:38.827][I][nibe:588]: ex 00F9 @276301223 | poll, no reply
+[11:18:39.339][I][nibe:588]: ex 00F9 @276829862 | poll, no reply
+[11:18:39.851][I][nibe:588]: ex 00F9 @277358499 | poll, no reply
+[11:18:40.363][I][nibe:588]: ex 00F9 @277887162 | poll, no reply
+[11:18:40.875][I][nibe:588]: ex 00F9 @278407989 | poll, no reply
+[11:18:40.933][I][nibe:616]: ex 00FA @278928849 | tx 06 ACK | rx 000A 50[00 00 80] | tx 06 ACK | rx 03 ETX*
+[11:18:40.933][I][nibe:616]: ex 00F5 @278986232 | rx 05 ENQ | rx 06 ACK | rx 00F5 45[01] | rx 06 ACK | rx 03 ETX
+[11:18:40.940][I][nibe:616]: ex 00F5 @278995571 | rx 06 ACK | rx 000A 55[41 23] | rx 06 ACK | rx 03 ETX*
+[11:18:40.991][S][text_sensor]: 'Compressor state' >> 'off'
+[11:18:40.992][S][text_sensor]: 'Display row 1 (symbols, hex)' >> '00 00 80 '
+[11:18:41.490][I][nibe:588]: ex 00F9 @279004810 | poll, no reply
+[11:18:41.497][I][nibe:616]: ex 00FA @279525650 | tx 06 ACK | rx 03 ETX*
+[11:18:42.010][I][nibe:588]: ex 00F9 @279540062 | poll, no reply
+[11:18:42.514][I][nibe:1056]: bus: frames ok=406 bad=0 polls_own=291 other=624 tx=496 txref=47 replydrop=0 gaps=0 echoes=0 anomalies=1 wire_drop=0
+[11:18:42.519][I][nibe:1059]: bus health: frm_err=0 par_err=4529 gl=0 min_rx_delta=515 us
+[11:18:42.519][I][nibe:588]: ex 00F9 @280071924 | poll, no reply
+[11:18:42.519][S][sensor]: 'Frames OK' >> 406 
+[11:18:42.520][S][sensor]: 'Frames bad checksum' >> 0 
+[11:18:42.520][S][sensor]: 'Polls to display' >> 291 
+[11:18:42.520][S][sensor]: 'Anomalies' >> 1 
+[11:18:43.128][I][nibe:588]: ex 00F9 @280592861 | poll, no reply
+[11:18:43.640][I][nibe:588]: ex 00F9 @281118987 | poll, no reply
+[11:18:44.152][I][nibe:588]: ex 00F9 @281642445 | poll, no reply
+[11:18:44.156][D][main:977]: RE10 probe tick: id 0x0A (10 s dwell; temp/cmd per the probe numbers)
+[11:18:44.162][I][nibe:616]: ex 00FA @282174851 | tx 06 ACK | rx 000A 51[-----(18.0).C] | tx 06 ACK | rx 03 ETX*
+[11:18:44.181][I][nibe:616]: ex 00FA @282218434 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[40 67 00 00] | rx 06 ACK | tx 03 ETX
+[11:18:44.200][I][nibe:616]: ex 00FA @282256371 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[40 67 00 00] | rx 06 ACK | tx 03 ETX
+[11:18:44.218][I][nibe:616]: ex 00FA @282275138 | tx 06 ACK | rx 03 ETX*
+[11:18:44.223][S][text_sensor]: 'Display row 2' >> '-----(18.0)°C'
+[11:18:44.224][S][number]: 'Temp probe ID' >> 10.00
+[11:18:44.240][I][nibe:788]: first content row (row 4) received: request pump off
+[11:18:44.277][I][nibe:616]: ex 00FA @282287773 | tx 06 ACK | rx 000A 53[6.0            11:13] | tx 06 ACK | rx 03 ETX*
+[11:18:44.352][S][text_sensor]: 'Display row 4' >> '6.0            11:13'
+[11:18:44.353][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[11:18:44.561][I][nibe:616]: ex 00FA @282343022 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[11:18:44.988][I][nibe:588]: ex 00F9 @282534261 | poll, no reply
+[11:18:45.023][I][nibe:616]: ex 41C9 @283062876 | rx 06 ACK | rx 000A 71[00] | rx 05 ENQ* | rx 06 ACK | rx 41C9 71[02 00 00 14 A0 00 00 35 42 1E 01 0A 05 00 32 EC] | rx 06 ACK | rx 03 ETX
+[11:18:45.059][D][nibe:837]: F2025 sensor block (word0..4: 3.9 3.4 14.6 13.9 16.0)
+[11:18:45.064][I][nibe:616]: ex 41C9 @283088914 | rx 06 ACK | rx 000A 65[00] | rx 05 ENQ* | rx 06 ACK | rx 41C9 65[27 00 22 00 92 00 8B 00 A0 00 00 40 08 2E 01 80 89 01 20] | rx 06 ACK | rx 03 ETX
+[11:18:45.080][I][nibe:875]: register 0x11 answer: 00 
+[11:18:45.085][I][nibe:616]: ex 41C9 @283126133 | rx 06 ACK | rx 000A 72[05 11] | rx 05 ENQ* | rx 06 ACK | rx 41C9 72[00] | rx 06 ACK | rx 03 ETX
+[11:18:45.689][I][nibe:588]: ex 00F9 @283149523 | poll, no reply
+[11:18:46.131][I][nibe:588]: ex 00F9 @283678164 | poll, no reply
+[11:18:46.662][I][nibe:588]: ex 00F9 @284206801 | poll, no reply
+[11:18:47.224][I][nibe:588]: ex 00F9 @284735463 | poll, no reply
+[11:18:47.735][I][nibe:588]: ex 00F9 @285256294 | poll, no reply
+[11:18:47.771][I][nibe:616]: ex 00FA @285777156 | tx 06 ACK | rx 000A 50[00 00 80] | tx 06 ACK | rx 03 ETX*
+[11:18:47.776][I][nibe:616]: ex 00F5 @285837244 | rx 06 ACK | rx 000A 55[41 23] | rx 06 ACK | rx 03 ETX*
+[11:18:47.843][S][text_sensor]: 'Compressor state' >> 'off'
+[11:18:47.843][S][text_sensor]: 'Display row 1 (symbols, hex)' >> '00 00 80 '
+[11:18:48.293][I][nibe:588]: ex 00F9 @285846910 | poll, no reply
+[11:18:48.303][I][nibe:616]: ex 00FA @286367744 | tx 06 ACK | rx 03 ETX*
+[11:18:48.864][I][nibe:588]: ex 00F9 @286373999 | poll, no reply
+[11:18:49.358][I][nibe:588]: ex 00F9 @286905862 | poll, no reply
+[11:18:49.886][I][nibe:588]: ex 00F9 @287426798 | poll, no reply
+[11:18:50.400][I][nibe:588]: ex 00F9 @287952924 | poll, no reply
+[11:18:51.013][I][nibe:588]: ex 00F9 @288476381 | poll, no reply
+[11:18:51.013][I][nibe:616]: ex 00FA @289008788 | tx 06 ACK | rx 000A 51[-----(18.0).C] | tx 06 ACK | rx 03 ETX*
+[11:18:51.018][I][nibe:616]: ex 00FA @289063483 | tx 06 ACK | rx 03 ETX*
+[11:18:51.073][I][nibe:616]: ex 00FA @289087320 | tx 06 ACK | rx 000A 53[6.0            11:13] | tx 06 ACK | rx 03 ETX*
+[11:18:51.077][S][text_sensor]: 'Display row 2' >> '-----(18.0)°C'
+[11:18:51.077][S][text_sensor]: 'Display row 4' >> '6.0            11:13'
+[11:18:51.217][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[11:18:51.259][I][nibe:616]: ex 00FA @289139090 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[11:18:51.832][I][nibe:588]: ex 00F9 @289331925 | poll, no reply
+[11:18:51.837][I][nibe:616]: ex 41C9 @289860536 | rx 06 ACK | rx 000A 71[00] | rx 05 ENQ* | rx 06 ACK | rx 41C9 71[02 00 00 14 A0 00 00 35 42 1E 01 0A 05 00 32 EC] | rx 06 ACK | rx 03 ETX
+[11:18:51.852][D][nibe:837]: F2025 sensor block (word0..4: 3.9 3.4 14.6 13.9 16.0)
+[11:18:51.874][I][nibe:616]: ex 41C9 @289893751 | rx 06 ACK | rx 000A 65[00] | rx 05 ENQ* | rx 06 ACK | rx 41C9 65[27 00 22 00 92 00 8B 00 A0 00 00 40 08 2E 01 80 89 01 20] | rx 06 ACK | rx 03 ETX
+[11:18:51.890][I][nibe:875]: register 0x11 answer: 00 
+[11:18:51.894][I][nibe:616]: ex 41C9 @289930976 | rx 06 ACK | rx 000A 72[05 11] | rx 05 ENQ* | rx 06 ACK | rx 41C9 72[00] | rx 06 ACK | rx 03 ETX
+[11:18:52.422][I][nibe:588]: ex 00F9 @289954386 | poll, no reply
+[11:18:52.428][I][nibe:1056]: bus: frames ok=426 bad=0 polls_own=303 other=649 tx=519 txref=47 replydrop=0 gaps=0 echoes=0 anomalies=1 wire_drop=0
+[11:18:52.429][I][nibe:1059]: bus health: frm_err=0 par_err=4750 gl=0 min_rx_delta=515 us
+[11:18:52.555][S][sensor]: 'Frames OK' >> 426 
+[11:18:52.555][S][sensor]: 'Frames bad checksum' >> 0 
+[11:18:52.555][S][sensor]: 'Polls to display' >> 303 
+[11:18:52.556][S][sensor]: 'Anomalies' >> 1 
+[11:18:52.948][I][nibe:588]: ex 00F9 @290483025 | poll, no reply
+[11:18:53.479][I][nibe:588]: ex 00F9 @291011662 | poll, no reply
+[11:18:54.086][I][nibe:588]: ex 00F9 @291540325 | poll, no reply
+[11:18:54.156][D][main:977]: RE10 probe tick: id 0x0B (10 s dwell; temp/cmd per the probe numbers)
+[11:18:54.289][S][number]: 'Temp probe ID' >> 11.00
+[11:18:54.606][I][nibe:588]: ex 00F9 @292061152 | poll, no reply
+[11:18:54.628][I][nibe:616]: ex 00FA @292582012 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[40 67 00 00] | rx 06 ACK | tx 03 ETX
+[11:18:54.629][I][nibe:616]: ex 00FA @292614930 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[40 67 00 00] | rx 06 ACK | tx 03 ETX
+[11:18:54.629][I][nibe:616]: ex 00FA @292633109 | tx 06 ACK | rx 000A 50[00 00 80] | tx 06 ACK | rx 03 ETX*
+[11:18:54.668][I][nibe:616]: ex 00F5 @292676177 | rx 06 ACK | rx 000A 55[41 23] | rx 06 ACK | rx 03 ETX*
+[11:18:54.679][S][text_sensor]: 'Compressor state' >> 'off'
+[11:18:54.679][S][text_sensor]: 'Display row 1 (symbols, hex)' >> '00 00 80 '
+[11:18:55.211][I][nibe:588]: ex 00F9 @292685412 | poll, no reply
+[11:18:55.270][I][nibe:616]: ex 00FA @293206253 | tx 06 ACK | rx 03 ETX*
+[11:18:55.695][I][nibe:588]: ex 00F9 @293216979 | poll, no reply
+[11:18:55.703][I][nibe:616]: ex 00F1 @293757752 | rx 06 ACK | rx 000A A1[19] | rx 06 ACK | rx 03 ETX*
+[11:18:56.235][I][nibe:588]: ex 00F9 @293776567 | poll, no reply
+[11:18:56.747][I][nibe:588]: ex 00F9 @294297497 | poll, no reply
+[11:18:57.363][I][nibe:588]: ex 00F9 @294823623 | poll, no reply
+[11:18:57.808][I][nibe:588]: ex 00F9 @295347081 | poll, no reply
+[11:18:57.838][I][nibe:616]: ex 00FA @295879487 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[40 67 00 00] | rx 06 ACK | tx 03 ETX
+[11:18:57.857][I][nibe:616]: ex 00FA @295901228 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[40 67 00 00] | rx 06 ACK | tx 03 ETX
+[11:18:57.876][I][nibe:788]: first content row (row 2) received: request pump off
+[11:18:57.912][I][nibe:616]: ex 00FA @295932212 | tx 06 ACK | rx 000A 51[-----(18.0).C] | tx 06 ACK | rx 03 ETX*
+[11:18:57.931][I][nibe:616]: ex 00FA @295975499 | tx 06 ACK | rx 03 ETX*
+[11:18:57.986][I][nibe:616]: ex 00FA @295999292 | tx 06 ACK | rx 000A 53[6.0            11:13] | tx 06 ACK | rx 03 ETX*
+[11:18:57.988][S][text_sensor]: 'Display row 2' >> '-----(18.0)°C'
+[11:18:57.988][S][text_sensor]: 'Display row 4' >> '6.0            11:13'
+[11:18:58.107][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[11:18:58.173][I][nibe:616]: ex 00FA @296051061 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[11:18:58.795][I][nibe:588]: ex 00F9 @296243903 | poll, no reply
+[11:18:58.796][I][nibe:616]: ex 41C9 @296772691 | rx 06 ACK | rx 000A 71[00] | rx 05 ENQ* | rx 06 ACK | rx 41C9 71[02 00 00 14 A0 00 00 35 42 1E 01 0A 05 00 32 EC] | rx 06 ACK | rx 03 ETX
+[11:18:58.796][D][nibe:837]: F2025 sensor block (word0..4: 3.9 3.5 14.6 13.9 16.0)
+[11:18:58.800][I][nibe:616]: ex 41C9 @296800739 | rx 06 ACK | rx 000A 65[00] | rx 05 ENQ* | rx 06 ACK | rx 41C9 65[27 00 23 00 92 00 8B 00 A0 00 00 40 08 2E 01 80 89 01 20] | rx 06 ACK | rx 03 ETX
+[11:18:58.800][I][nibe:875]: register 0x11 answer: 00 
+[11:18:58.800][I][nibe:616]: ex 41C9 @296837958 | rx 06 ACK | rx 000A 72[05 11] | rx 05 ENQ* | rx 06 ACK | rx 41C9 72[00] | rx 06 ACK | rx 03 ETX
+[11:18:59.411][I][nibe:588]: ex 00F9 @296861338 | poll, no reply
+[11:18:59.869][I][nibe:588]: ex 00F9 @297389978 | poll, no reply
+[11:19:00.434][I][nibe:588]: ex 00F9 @297918617 | poll, no reply
+[11:19:00.901][I][nibe:588]: ex 00F9 @298447278 | poll, no reply
+[11:19:01.458][I][nibe:588]: ex 00F9 @298968108 | poll, no reply
+[11:19:01.469][I][nibe:616]: ex 00FA @299488968 | tx 06 ACK | rx 000A 50[00 00 80] | tx 06 ACK | rx 03 ETX*
+[11:19:01.473][I][nibe:616]: ex 00F5 @299534161 | rx 06 ACK | rx 000A 55[41 23] | rx 06 ACK | rx 03 ETX*
+[11:19:01.540][S][text_sensor]: 'Compressor state' >> 'off'
+[11:19:01.541][S][text_sensor]: 'Display row 1 (symbols, hex)' >> '00 00 80 '
+[11:19:01.991][I][nibe:588]: ex 00F9 @299543769 | poll, no reply
+[11:19:02.002][I][nibe:616]: ex 00FA @300064610 | tx 06 ACK | rx 03 ETX*
+[11:19:02.427][I][nibe:1056]: bus: frames ok=440 bad=0 polls_own=315 other=672 tx=544 txref=49 replydrop=0 gaps=0 echoes=0 anomalies=1 wire_drop=0
+[11:19:02.429][I][nibe:1059]: bus health: frm_err=0 par_err=4911 gl=0 min_rx_delta=515 us
+[11:19:02.538][S][sensor]: 'Frames OK' >> 440 
+[11:19:02.538][S][sensor]: 'Frames bad checksum' >> 0 
+[11:19:02.538][S][sensor]: 'Polls to display' >> 315 
+[11:19:02.539][S][sensor]: 'Anomalies' >> 1 
+[11:19:02.552][I][nibe:588]: ex 00F9 @300073018 | poll, no reply
+[11:19:02.571][I][nibe:616]: ex 00F1 @300613791 | rx 06 ACK | rx 000A A1[19] | rx 06 ACK | rx 03 ETX*
+[11:19:03.080][I][nibe:588]: ex 00F9 @300632648 | poll, no reply
+[11:19:03.710][I][nibe:588]: ex 00F9 @301153585 | poll, no reply
+[11:19:04.128][I][nibe:588]: ex 00F9 @301679714 | poll, no reply
+[11:19:04.156][D][main:977]: RE10 probe tick: id 0x0C (10 s dwell; temp/cmd per the probe numbers)
+[11:19:04.257][S][number]: 'Temp probe ID' >> 12.00
+[11:19:04.735][I][nibe:588]: ex 00F9 @302203171 | poll, no reply
+[11:19:04.735][I][nibe:616]: ex 00FA @302735568 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[40 67 00 00] | rx 06 ACK | tx 03 ETX
+[11:19:04.735][I][nibe:616]: ex 00FA @302752938 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[40 67 00 00] | rx 06 ACK | tx 03 ETX
+[11:19:04.735][I][nibe:788]: first content row (row 2) received: request pump off
+[11:19:04.751][I][nibe:616]: ex 00FA @302771175 | tx 06 ACK | rx 000A 51[-----(18.0).C] | tx 06 ACK | rx 03 ETX*
+[11:19:04.770][I][nibe:616]: ex 00FA @302814442 | tx 06 ACK | rx 03 ETX*
+[11:19:04.840][I][nibe:616]: ex 00FA @302838370 | tx 06 ACK | rx 000A 53[6.0            11:13] | tx 06 ACK | rx 03 ETX*
+[11:19:04.840][S][text_sensor]: 'Display row 2' >> '-----(18.0)°C'
+[11:19:04.841][S][text_sensor]: 'Display row 4' >> '6.0            11:13'
+[11:19:05.041][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[11:19:05.100][I][nibe:616]: ex 00FA @302890135 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[11:19:05.657][I][nibe:588]: ex 00F9 @303084945 | poll, no reply
+[11:19:05.686][I][nibe:616]: ex 41C9 @303613552 | rx 06 ACK | rx 000A 71[00] | rx 05 ENQ* | rx 06 ACK | rx 41C9 71[02 00 00 14 A0 00 00 35 42 1E 01 0A 05 00 32 EC] | rx 06 ACK | rx 03 ETX
+[11:19:05.687][D][nibe:837]: F2025 sensor block (word0..4: 3.9 3.5 14.6 13.9 16.0)
+[11:19:05.704][I][nibe:616]: ex 41C9 @303724601 | rx 06 ACK | rx 000A 65[00] | rx 05 ENQ* | rx 06 ACK | rx 41C9 65[27 00 23 00 92 00 8B 00 A0 00 00 40 08 2E 01 80 88 01 20] | rx 06 ACK | rx 03 ETX
+[11:19:05.723][I][nibe:875]: register 0x11 answer: 00 
+[11:19:05.727][I][nibe:616]: ex 41C9 @303761820 | rx 06 ACK | rx 000A 72[05 11] | rx 05 ENQ* | rx 06 ACK | rx 41C9 72[00] | rx 06 ACK | rx 03 ETX
+[11:19:06.240][D][wifi:2598]: Roam scan (-61 dBm, attempt 1/3)
+[11:19:06.251][I][nibe:588]: ex 00F9 @303785216 | poll, no reply
+[11:19:06.885][I][nibe:588]: ex 00F9 @304313856 | poll, no reply
+[11:19:07.369][I][nibe:588]: ex 00F9 @304842494 | poll, no reply
+[11:19:08.160][I][nibe:588]: ex 00F9 @305371157 | poll, no reply
+[11:19:08.626][I][nibe:588]: ex 00F9 @305891988 | poll, no reply
+[11:19:08.626][I][nibe:616]: ex 00FA @306412848 | tx 06 ACK | rx 000A 50[00 00 80] | tx 06 ACK | rx 03 ETX*
+[11:19:08.627][I][nibe:616]: ex 00F5 @306468148 | rx 06 ACK | rx 000A 55[41 23] | rx 06 ACK | rx 03 ETX*
+[11:19:08.627][S][text_sensor]: 'Compressor state' >> 'off'
+[11:19:08.627][S][text_sensor]: 'Display row 1 (symbols, hex)' >> '00 00 80 '
+[11:19:09.035][I][nibe:588]: ex 00F9 @306477371 | poll, no reply
+[11:19:09.095][I][nibe:616]: ex 00FA @306998211 | tx 06 ACK | rx 03 ETX*
+[11:19:09.547][I][nibe:588]: ex 00F9 @307017584 | poll, no reply
+[11:19:09.548][I][nibe:616]: ex 00F1 @307558357 | rx 06 ACK | rx 000A A1[19] | rx 06 ACK | rx 03 ETX*
+[11:19:10.054][I][nibe:588]: ex 00F9 @307577156 | poll, no reply
+[11:19:10.572][I][nibe:588]: ex 00F9 @308098093 | poll, no reply
+[11:19:11.086][I][nibe:588]: ex 00F9 @308624219 | poll, no reply
+[11:19:11.697][I][nibe:588]: ex 00F9 @309147850 | poll, no reply
+[11:19:11.733][I][nibe:616]: ex 00FA @309680253 | tx 06 ACK | rx 000A 51[-----(18.0).C] | tx 06 ACK | rx 03 ETX*
+[11:19:11.733][I][nibe:616]: ex 00FA @309724431 | tx 06 ACK | rx 03 ETX*
+[11:19:11.733][I][nibe:616]: ex 00FA @309747377 | tx 06 ACK | rx 000A 53[6.0            11:13] | tx 06 ACK | rx 03 ETX*
+[11:19:11.733][S][text_sensor]: 'Display row 2' >> '-----(18.0)°C'
+[11:19:11.733][S][text_sensor]: 'Display row 4' >> '6.0            11:13'
+[11:19:11.903][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[11:19:11.918][I][nibe:616]: ex 00FA @309796519 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[11:19:12.518][I][nibe:1056]: bus: frames ok=456 bad=0 polls_own=327 other=695 tx=567 txref=49 replydrop=0 gaps=0 echoes=0 anomalies=1 wire_drop=0
+[11:19:12.518][I][nibe:1059]: bus health: frm_err=0 par_err=5109 gl=0 min_rx_delta=515 us
+[11:19:12.519][I][nibe:588]: ex 00F9 @309988949 | poll, no reply
+[11:19:12.526][I][nibe:616]: ex 41C9 @310517567 | rx 06 ACK | rx 000A 71[00] | rx 05 ENQ* | rx 06 ACK | rx 41C9 71[02 00 00 14 A0 00 00 35 42 1E 01 0A 05 00 32 EC] | rx 06 ACK | rx 03 ETX
+[11:19:12.527][D][nibe:837]: F2025 sensor block (word0..4: 3.9 3.7 14.6 13.9 16.0)
+[11:19:12.527][I][nibe:616]: ex 41C9 @310548824 | rx 06 ACK | rx 000A 65[00] | rx 05 ENQ* | rx 06 ACK | rx 41C9 65[27 00 25 00 92 00 8B 00 A0 00 00 40 08 2E 01 80 88 01 20] | rx 06 ACK | rx 03 ETX
+[11:19:12.547][S][sensor]: 'Frames OK' >> 456 
+[11:19:12.548][S][sensor]: 'Frames bad checksum' >> 0 
+[11:19:12.548][S][sensor]: 'Polls to display' >> 327 
+[11:19:12.548][S][sensor]: 'Anomalies' >> 1 
+[11:19:12.723][I][nibe:875]: register 0x11 answer: 00 
+[11:19:12.729][I][nibe:616]: ex 41C9 @310586652 | rx 06 ACK | rx 000A 72[05 11] | rx 05 ENQ* | rx 06 ACK | rx 41C9 72[00] | rx 06 ACK | rx 03 ETX
+[11:19:13.224][I][nibe:588]: ex 00F9 @310755167 | poll, no reply
+[11:19:13.848][I][nibe:588]: ex 00F9 @311283808 | poll, no reply
+[11:19:14.157][D][main:977]: RE10 probe tick: id 0x0D (10 s dwell; temp/cmd per the probe numbers)
+[11:19:14.266][I][nibe:588]: ex 00F9 @311812444 | poll, no reply
+[11:19:14.270][S][number]: 'Temp probe ID' >> 13.00
+[11:19:14.873][I][nibe:588]: ex 00F9 @312341107 | poll, no reply
+[11:19:15.324][I][nibe:588]: ex 00F9 @312861937 | poll, no reply
+[11:19:15.368][I][nibe:616]: ex 00FA @313382797 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[40 67 00 00] | rx 06 ACK | tx 03 ETX
+[11:19:15.369][I][nibe:616]: ex 00FA @313405923 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[40 67 00 00] | rx 06 ACK | tx 03 ETX
+[11:19:15.629][I][nibe:616]: ex 00FA @313424548 | tx 06 ACK | rx 000A 50[00 00 80] | tx 06 ACK | rx 03 ETX*
+[11:19:15.629][I][nibe:616]: ex 00F5 @313468160 | rx 06 ACK | rx 000A 55[41 23] | rx 06 ACK | rx 03 ETX*
+[11:19:15.629][S][text_sensor]: 'Compressor state' >> 'off'
+[11:19:15.629][S][text_sensor]: 'Display row 1 (symbols, hex)' >> '00 00 80 '
+[11:19:15.998][I][nibe:588]: ex 00F9 @313477573 | poll, no reply
+[11:19:16.059][I][nibe:616]: ex 00FA @313998413 | tx 06 ACK | rx 03 ETX*
+[11:19:16.511][I][nibe:588]: ex 00F9 @314019093 | poll, no reply
+[11:19:16.511][I][nibe:616]: ex 00F1 @314559866 | rx 06 ACK | rx 000A A1[19] | rx 06 ACK | rx 03 ETX*
+[11:19:17.125][I][nibe:588]: ex 00F9 @314578684 | poll, no reply
+[11:19:17.637][I][nibe:588]: ex 00F9 @315099617 | poll, no reply
+[11:19:18.084][I][nibe:588]: ex 00F9 @315625741 | poll, no reply
+[11:19:18.661][I][nibe:588]: ex 00F9 @316149198 | poll, no reply
+[11:19:18.665][I][nibe:616]: ex 00FA @316681604 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[40 67 00 00] | rx 06 ACK | tx 03 ETX
+[11:19:18.665][I][nibe:616]: ex 00FA @316707447 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[40 67 00 00] | rx 06 ACK | tx 03 ETX
+[11:19:18.671][I][nibe:788]: first content row (row 2) received: request pump off
+[11:19:18.705][I][nibe:616]: ex 00FA @316725207 | tx 06 ACK | rx 000A 51[-----(18.0).C] | tx 06 ACK | rx 03 ETX*
+[11:19:18.724][I][nibe:616]: ex 00FA @316768491 | tx 06 ACK | rx 03 ETX*
+[11:19:18.778][I][nibe:616]: ex 00FA @316792405 | tx 06 ACK | rx 000A 53[6.0            11:13] | tx 06 ACK | rx 03 ETX*
+[11:19:18.781][S][text_sensor]: 'Display row 2' >> '-----(18.0)°C'
+[11:19:18.781][S][text_sensor]: 'Display row 4' >> '6.0            11:13'
+[11:19:18.968][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[11:19:19.028][I][nibe:616]: ex 00FA @316844103 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[11:19:19.503][I][nibe:588]: ex 00F9 @317036949 | poll, no reply
+[11:19:19.522][I][nibe:616]: ex 41C9 @317565567 | rx 06 ACK | rx 000A 71[00] | rx 05 ENQ* | rx 06 ACK | rx 41C9 71[02 00 00 14 A0 00 00 35 42 1E 01 0A 05 00 32 EC] | rx 06 ACK | rx 03 ETX
+[11:19:19.788][D][nibe:837]: F2025 sensor block (word0..4: 3.9 3.7 14.6 13.9 16.0)
+[11:19:19.847][I][nibe:616]: ex 41C9 @317591290 | rx 06 ACK | rx 000A 65[00] | rx 05 ENQ* | rx 06 ACK | rx 41C9 65[27 00 25 00 92 00 8B 00 A0 00 00 40 08 2E 01 80 88 01 20] | rx 06 ACK | rx 03 ETX
+[11:19:19.847][I][nibe:875]: register 0x11 answer: 00 
+[11:19:19.847][I][nibe:616]: ex 41C9 @317773621 | rx 06 ACK | rx 000A 72[05 11] | rx 05 ENQ* | rx 06 ACK | rx 41C9 72[00] | rx 06 ACK | rx 03 ETX
+[11:19:20.263][I][nibe:588]: ex 00F9 @317797008 | poll, no reply
+[11:19:20.812][I][nibe:588]: ex 00F9 @318325649 | poll, no reply
+[11:19:21.306][I][nibe:588]: ex 00F9 @318854286 | poll, no reply
+[11:19:21.839][I][nibe:588]: ex 00F9 @319382948 | poll, no reply
+[11:19:22.360][I][nibe:588]: ex 00F9 @319903778 | poll, no reply
+[11:19:22.385][I][nibe:616]: ex 00FA @320424638 | tx 06 ACK | rx 000A 50[00 00 80] | tx 06 ACK | rx 03 ETX*
+[11:19:22.408][I][nibe:616]: ex 00F5 @320459031 | rx 06 ACK | rx 000A 55[41 23] | rx 06 ACK | rx 03 ETX*
+[11:19:22.442][I][nibe:1056]: bus: frames ok=476 bad=0 polls_own=338 other=722 tx=591 txref=49 replydrop=0 gaps=0 echoes=0 anomalies=1 wire_drop=0
+[11:19:22.446][I][nibe:1059]: bus health: frm_err=0 par_err=5302 gl=0 min_rx_delta=515 us
+[11:19:22.485][S][text_sensor]: 'Compressor state' >> 'off'
+[11:19:22.485][S][text_sensor]: 'Display row 1 (symbols, hex)' >> '00 00 80 '
+[11:19:22.485][S][sensor]: 'Frames OK' >> 476 
+[11:19:22.485][S][sensor]: 'Frames bad checksum' >> 0 
+[11:19:22.485][S][sensor]: 'Polls to display' >> 338 
+[11:19:22.486][S][sensor]: 'Anomalies' >> 1 
+[11:19:22.921][I][nibe:588]: ex 00F9 @320468240 | poll, no reply
+[11:19:22.941][I][nibe:616]: ex 00FA @320989075 | tx 06 ACK | rx 03 ETX*
+[11:19:23.474][I][nibe:588]: ex 00F9 @321001613 | poll, no reply
+[11:19:23.493][I][nibe:616]: ex 00F1 @321542556 | rx 06 ACK | rx 000A A1[19] | rx 06 ACK | rx 03 ETX*
+[11:19:24.010][I][nibe:588]: ex 00F9 @321561371 | poll, no reply
+[11:19:24.195][D][main:977]: RE10 probe tick: id 0x0E (10 s dwell; temp/cmd per the probe numbers)
+[11:19:24.256][S][number]: 'Temp probe ID' >> 14.00
+[11:19:24.547][I][nibe:588]: ex 00F9 @322082308 | poll, no reply
+[11:19:25.060][I][nibe:588]: ex 00F9 @322608438 | poll, no reply
+[11:19:25.594][I][nibe:588]: ex 00F9 @323131895 | poll, no reply
+[11:19:25.613][I][nibe:616]: ex 00FA @323664301 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[40 67 00 00] | rx 06 ACK | tx 03 ETX
+[11:19:25.634][I][nibe:616]: ex 00FA @323686445 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[40 67 00 00] | rx 06 ACK | tx 03 ETX
+[11:19:25.651][I][nibe:788]: first content row (row 2) received: request pump off
+[11:19:25.687][I][nibe:616]: ex 00FA @323705911 | tx 06 ACK | rx 000A 51[-----(18.0).C] | tx 06 ACK | rx 03 ETX*
+[11:19:25.706][I][nibe:616]: ex 00FA @323750502 | tx 06 ACK | rx 03 ETX*
+[11:19:25.760][I][nibe:616]: ex 00FA @323774429 | tx 06 ACK | rx 000A 53[6.0            11:13] | tx 06 ACK | rx 03 ETX*
+[11:19:25.764][S][text_sensor]: 'Display row 2' >> '-----(18.0)°C'
+[11:19:25.764][S][text_sensor]: 'Display row 4' >> '6.0            11:13'
+[11:19:25.881][I][nibe:616]: ex 00FA @323826067 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[11:19:25.886][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[11:19:26.480][I][nibe:588]: ex 00F9 @323952538 | poll, no reply
+[11:19:27.058][I][nibe:588]: ex 00F9 @324543312 | poll, no reply
+[11:19:27.572][I][nibe:588]: ex 00F9 @325071927 | poll, no reply
+[11:19:27.734][I][nibe:616]: ex 41C9 @325592819 | rx 06 ACK | rx 000A 71[00] | rx 05 ENQ* | rx 06 ACK | rx 41C9 71[02 00 00 14 A0 00 00 35 42 1E 01 0A 05 00 32 EC] | rx 06 ACK | rx 03 ETX
+[11:19:27.740][D][nibe:837]: F2025 sensor block (word0..4: 3.9 3.7 14.6 13.9 16.0)
+[11:19:27.741][I][nibe:616]: ex 41C9 @325752189 | rx 06 ACK | rx 000A 65[00] | rx 05 ENQ* | rx 06 ACK | rx 41C9 65[27 00 25 00 92 00 8B 00 A0 00 00 40 08 2E 01 80 88 01 20] | rx 06 ACK | rx 03 ETX
+[11:19:27.744][I][nibe:875]: register 0x11 answer: 00 
+[11:19:27.745][I][nibe:616]: ex 41C9 @325789411 | rx 06 ACK | rx 000A 72[05 11] | rx 05 ENQ* | rx 06 ACK | rx 41C9 72[00] | rx 06 ACK | rx 03 ETX
+[11:19:28.287][I][nibe:588]: ex 00F9 @325812826 | poll, no reply
+[11:19:28.800][I][nibe:588]: ex 00F9 @326341467 | poll, no reply
+[11:19:29.326][I][nibe:588]: ex 00F9 @326870103 | poll, no reply
+[11:19:29.858][I][nibe:588]: ex 00F9 @327398766 | poll, no reply
+[11:19:30.370][I][nibe:588]: ex 00F9 @327919593 | poll, no reply
+[11:19:30.423][I][nibe:616]: ex 00FA @328440456 | tx 06 ACK | rx 000A 50[00 00 80] | tx 06 ACK | rx 03 ETX*
+[11:19:30.427][I][nibe:616]: ex 00F5 @328488240 | rx 06 ACK | rx 000A 55[41 23] | rx 06 ACK | rx 03 ETX*
+[11:19:30.493][S][text_sensor]: 'Compressor state' >> 'off'
+[11:19:30.494][S][text_sensor]: 'Display row 1 (symbols, hex)' >> '00 00 80 '
+[11:19:30.952][I][nibe:588]: ex 00F9 @328497431 | poll, no reply
+[11:19:30.971][I][nibe:616]: ex 00FA @329018274 | tx 06 ACK | rx 03 ETX*
+[11:19:31.504][I][nibe:588]: ex 00F9 @329033771 | poll, no reply
+[11:19:32.021][I][nibe:588]: ex 00F9 @329565633 | poll, no reply
+[11:19:32.460][I][nibe:1056]: bus: frames ok=488 bad=0 polls_own=347 other=744 tx=608 txref=55 replydrop=0 gaps=0 echoes=0 anomalies=1 wire_drop=0
+[11:19:32.468][I][nibe:1059]: bus health: frm_err=0 par_err=5447 gl=0 min_rx_delta=515 us
+[11:19:32.546][I][nibe:588]: ex 00F9 @330086570 | poll, no reply
+[11:19:32.569][S][sensor]: 'Frames OK' >> 488 
+[11:19:32.569][S][sensor]: 'Frames bad checksum' >> 0 
+[11:19:32.569][S][sensor]: 'Polls to display' >> 347 
+[11:19:32.570][S][sensor]: 'Anomalies' >> 1 
+[11:19:33.064][I][nibe:588]: ex 00F9 @330612699 | poll, no reply
+[11:19:33.607][I][nibe:588]: ex 00F9 @331136157 | poll, no reply
+[11:19:33.659][I][nibe:616]: ex 00FA @331668563 | tx 06 ACK | rx 000A 51[-----(18.0).C] | tx 06 ACK | rx 03 ETX*
+[11:19:33.678][I][nibe:616]: ex 00FA @331722502 | tx 06 ACK | rx 03 ETX*
+[11:19:33.732][I][nibe:616]: ex 00FA @331746236 | tx 06 ACK | rx 000A 53[6.0            11:13] | tx 06 ACK | rx 03 ETX*
+[11:19:33.736][S][text_sensor]: 'Display row 2' >> '-----(18.0)°C'
+[11:19:33.736][S][text_sensor]: 'Display row 4' >> '6.0            11:13'
+[11:19:33.873][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[11:19:33.919][I][nibe:616]: ex 00FA @331798092 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[11:19:34.159][D][main:977]: RE10 probe tick: id 0x0F (10 s dwell; temp/cmd per the probe numbers)
+[11:19:34.270][S][number]: 'Temp probe ID' >> 15.00
+[11:19:34.447][I][nibe:588]: ex 00F9 @331991134 | poll, no reply
+[11:19:34.482][I][nibe:616]: ex 41C9 @332519748 | rx 06 ACK | rx 000A 71[00] | rx 05 ENQ* | rx 06 ACK | rx 41C9 71[02 00 00 14 A0 00 00 35 42 1E 01 0A 05 00 32 EC] | rx 06 ACK | rx 03 ETX
+[11:19:34.584][D][nibe:837]: F2025 sensor block (word0..4: 3.9 3.7 14.6 13.9 16.0)
+[11:19:34.591][I][nibe:616]: ex 41C9 @332553945 | rx 06 ACK | rx 000A 65[00] | rx 05 ENQ* | rx 06 ACK | rx 41C9 65[27 00 25 00 92 00 8B 00 A0 00 00 40 08 2E 01 80 88 01 20] | rx 06 ACK | rx 03 ETX
+[11:19:34.841][I][nibe:875]: register 0x11 answer: 00 
+[11:19:34.899][I][nibe:616]: ex 41C9 @332656112 | rx 06 ACK | rx 000A 72[05 11] | rx 05 ENQ* | rx 06 ACK | rx 41C9 72[00] | rx 06 ACK | rx 03 ETX
+[11:19:35.284][I][nibe:588]: ex 00F9 @332824646 | poll, no reply
+[11:19:35.818][I][nibe:588]: ex 00F9 @333353287 | poll, no reply
+[11:19:36.349][I][nibe:588]: ex 00F9 @333881924 | poll, no reply
+[11:19:36.862][I][nibe:588]: ex 00F9 @334410773 | poll, no reply
+[11:19:37.388][I][nibe:588]: ex 00F9 @334931603 | poll, no reply
+[11:19:37.397][I][nibe:616]: ex 00FA @335452463 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[40 67 00 00] | rx 06 ACK | tx 03 ETX
+[11:19:37.424][I][nibe:616]: ex 00FA @335471977 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[40 67 00 00] | rx 06 ACK | tx 03 ETX
+[11:19:37.482][I][nibe:616]: ex 00FA @335492901 | tx 06 ACK | rx 000A 50[00 00 80] | tx 06 ACK | rx 03 ETX*
+[11:19:37.487][I][nibe:616]: ex 00F5 @335544232 | rx 06 ACK | rx 000A 55[41 23] | rx 06 ACK | rx 03 ETX*
+[11:19:37.549][S][text_sensor]: 'Compressor state' >> 'off'
+[11:19:37.550][S][text_sensor]: 'Display row 1 (symbols, hex)' >> '00 00 80 '
+[11:19:38.014][I][nibe:588]: ex 00F9 @335553426 | poll, no reply
+[11:19:38.019][I][nibe:616]: ex 00FA @336074266 | tx 06 ACK | rx 03 ETX*
+[11:19:38.543][I][nibe:588]: ex 00F9 @336080032 | poll, no reply
+[11:19:39.059][I][nibe:588]: ex 00F9 @336611895 | poll, no reply
+[11:19:39.591][I][nibe:588]: ex 00F9 @337132831 | poll, no reply
+[11:19:40.121][I][nibe:588]: ex 00F9 @337658960 | poll, no reply
+[11:19:40.645][I][nibe:588]: ex 00F9 @338182418 | poll, no reply
+[11:19:40.692][I][nibe:616]: ex 00FA @338714824 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[40 67 00 00] | rx 06 ACK | tx 03 ETX
+[11:19:40.692][I][nibe:616]: ex 00FA @338738320 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[40 67 00 00] | rx 06 ACK | tx 03 ETX
+[11:19:40.701][I][nibe:788]: first content row (row 2) received: request pump off
+[11:19:40.738][I][nibe:616]: ex 00FA @338757966 | tx 06 ACK | rx 000A 51[-----(18.0).C] | tx 06 ACK | rx 03 ETX*
+[11:19:40.759][I][nibe:616]: ex 00FA @338801501 | tx 06 ACK | rx 03 ETX*
+[11:19:40.811][I][nibe:616]: ex 00FA @338825293 | tx 06 ACK | rx 000A 53[6.0            11:13] | tx 06 ACK | rx 03 ETX*
+[11:19:40.815][S][text_sensor]: 'Display row 2' >> '-----(18.0)°C'
+[11:19:40.815][S][text_sensor]: 'Display row 4' >> '6.0            11:13'
+[11:19:40.948][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[11:19:40.998][I][nibe:616]: ex 00FA @338877046 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[11:19:41.599][I][nibe:588]: ex 00F9 @339069966 | poll, no reply
+[11:19:41.706][I][nibe:616]: ex 41C9 @339598580 | rx 06 ACK | rx 000A 71[00] | rx 05 ENQ* | rx 06 ACK | rx 41C9 71[02 00 00 14 A0 00 00 35 42 1E 01 0A 05 00 32 EC] | rx 06 ACK | rx 03 ETX
+[11:19:41.732][D][nibe:837]: F2025 sensor block (word0..4: 3.9 3.9 14.6 13.9 16.0)
+[11:19:41.750][I][nibe:616]: ex 41C9 @339773283 | rx 06 ACK | rx 000A 65[00] | rx 05 ENQ* | rx 06 ACK | rx 41C9 65[27 00 27 00 92 00 8B 00 A0 00 00 40 08 2E 01 80 88 01 20] | rx 06 ACK | rx 03 ETX
+[11:19:41.769][I][nibe:875]: register 0x11 answer: 00 
+[11:19:41.773][I][nibe:616]: ex 41C9 @339810518 | rx 06 ACK | rx 000A 72[05 11] | rx 05 ENQ* | rx 06 ACK | rx 41C9 72[00] | rx 06 ACK | rx 03 ETX
+[11:19:42.316][I][nibe:588]: ex 00F9 @339833917 | poll, no reply
+[11:19:42.467][I][nibe:1056]: bus: frames ok=508 bad=0 polls_own=361 other=768 tx=637 txref=55 replydrop=0 gaps=0 echoes=0 anomalies=1 wire_drop=0
+[11:19:42.477][I][nibe:1059]: bus health: frm_err=0 par_err=5670 gl=0 min_rx_delta=515 us
+[11:19:42.571][S][sensor]: 'Frames OK' >> 508 
+[11:19:42.571][S][sensor]: 'Frames bad checksum' >> 0 
+[11:19:42.572][S][sensor]: 'Polls to display' >> 361 
+[11:19:42.572][S][sensor]: 'Anomalies' >> 1 
+[11:19:42.828][I][nibe:588]: ex 00F9 @340362548 | poll, no reply
+[11:19:43.361][I][nibe:588]: ex 00F9 @340891185 | poll, no reply
+[11:19:43.876][I][nibe:588]: ex 00F9 @341419847 | poll, no reply
+[11:19:44.158][D][main:977]: RE10 probe tick: id 0x10 (10 s dwell; temp/cmd per the probe numbers)
+[11:19:44.259][S][number]: 'Temp probe ID' >> 16.00
+[11:19:44.466][I][nibe:588]: ex 00F9 @341940678 | poll, no reply
+[11:19:44.474][I][nibe:616]: ex 00FA @342461538 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[40 67 00 00] | rx 06 ACK | tx 03 ETX
+[11:19:44.475][I][nibe:616]: ex 00FA @342481947 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[40 67 00 00] | rx 06 ACK | tx 03 ETX
+[11:19:44.478][I][nibe:616]: ex 00FA @342500183 | tx 06 ACK | rx 000A 50[00 00 80] | tx 06 ACK | rx 03 ETX*
+[11:19:44.483][I][nibe:616]: ex 00F5 @342543164 | rx 05 ENQ | rx 06 ACK | rx 00F5 45[01] | rx 06 ACK | rx 03 ETX
+[11:19:44.501][I][nibe:616]: ex 00F5 @342552709 | rx 06 ACK | rx 000A 55[41 23] | rx 06 ACK | rx 03 ETX*
+[11:19:44.552][S][text_sensor]: 'Compressor state' >> 'off'
+[11:19:44.553][S][text_sensor]: 'Display row 1 (symbols, hex)' >> '00 00 80 '
+[11:19:45.012][I][nibe:588]: ex 00F9 @342562256 | poll, no reply
+[11:19:45.030][I][nibe:616]: ex 00FA @343083097 | tx 06 ACK | rx 03 ETX*
+[11:19:45.564][I][nibe:588]: ex 00F9 @343093124 | poll, no reply
+[11:19:46.069][I][nibe:588]: ex 00F9 @343624986 | poll, no reply
+[11:19:46.608][I][nibe:588]: ex 00F9 @344145923 | poll, no reply
+[11:19:47.124][I][nibe:588]: ex 00F9 @344672049 | poll, no reply
+[11:19:47.661][I][nibe:588]: ex 00F9 @345195507 | poll, no reply
+[11:19:47.679][I][nibe:616]: ex 00FA @345727913 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[40 67 00 00] | rx 06 ACK | tx 03 ETX
+[11:19:47.698][I][nibe:616]: ex 00FA @345753814 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[40 67 00 00] | rx 06 ACK | tx 03 ETX
+[11:19:47.717][I][nibe:788]: first content row (row 2) received: request pump off
+[11:19:47.753][I][nibe:616]: ex 00FA @345773344 | tx 06 ACK | rx 000A 51[-----(18.0).C] | tx 06 ACK | rx 03 ETX*
+[11:19:47.773][I][nibe:616]: ex 00FA @345816486 | tx 06 ACK | rx 03 ETX*
+[11:19:47.827][I][nibe:616]: ex 00FA @345840220 | tx 06 ACK | rx 000A 53[6.0            11:13] | tx 06 ACK | rx 03 ETX*
+[11:19:47.831][S][text_sensor]: 'Display row 2' >> '-----(18.0)°C'
+[11:19:47.831][S][text_sensor]: 'Display row 4' >> '6.0            11:13'
+[11:19:48.050][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[11:19:48.109][I][nibe:616]: ex 00FA @345892183 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[11:19:48.551][I][nibe:588]: ex 00F9 @346085968 | poll, no reply
+[11:19:48.715][I][nibe:616]: ex 41C9 @346614586 | rx 06 ACK | rx 000A 71[00] | rx 05 ENQ* | rx 06 ACK | rx 41C9 71[02 00 00 14 A0 00 00 35 42 1E 01 0A 05 00 32 EC] | rx 06 ACK | rx 03 ETX
+[11:19:48.750][D][nibe:837]: F2025 sensor block (word0..4: 3.9 3.9 14.6 14.0 16.0)
+[11:19:48.755][I][nibe:616]: ex 41C9 @346783346 | rx 06 ACK | rx 000A 65[00] | rx 05 ENQ* | rx 06 ACK | rx 41C9 65[27 00 27 00 92 00 8C 00 A0 00 00 40 08 2E 01 80 88 01 20] | rx 06 ACK | rx 03 ETX
+[11:19:48.771][I][nibe:875]: register 0x11 answer: 00 
+[11:19:48.777][I][nibe:616]: ex 41C9 @346820558 | rx 06 ACK | rx 000A 72[05 11] | rx 05 ENQ* | rx 06 ACK | rx 41C9 72[00] | rx 06 ACK | rx 03 ETX
+[11:19:49.298][I][nibe:588]: ex 00F9 @346843948 | poll, no reply
+[11:19:49.829][I][nibe:588]: ex 00F9 @347372588 | poll, no reply
+[11:19:50.379][I][nibe:588]: ex 00F9 @347901225 | poll, no reply
+[11:19:50.918][I][nibe:588]: ex 00F9 @348429888 | poll, no reply
+[11:19:51.415][I][nibe:588]: ex 00F9 @348950718 | poll, no reply
+[11:19:51.450][I][nibe:616]: ex 00FA @349471578 | tx 06 ACK | rx 000A 50[00 00 80] | tx 06 ACK | rx 03 ETX*
+[11:19:51.456][I][nibe:616]: ex 00F5 @349514601 | rx 06 ACK | rx 000A 55[41 23] | rx 06 ACK | rx 03 ETX*
+[11:19:51.536][S][text_sensor]: 'Compressor state' >> 'off'
+[11:19:51.536][S][text_sensor]: 'Display row 1 (symbols, hex)' >> '00 00 80 '
+[11:19:52.048][I][nibe:588]: ex 00F9 @349523833 | poll, no reply
+[11:19:52.234][I][nibe:616]: ex 00FA @350044674 | tx 06 ACK | rx 03 ETX*
+[11:19:52.475][I][nibe:1056]: bus: frames ok=522 bad=0 polls_own=373 other=791 tx=662 txref=56 replydrop=0 gaps=0 echoes=0 anomalies=1 wire_drop=0
+[11:19:52.477][I][nibe:1059]: bus health: frm_err=0 par_err=5831 gl=0 min_rx_delta=515 us
+[11:19:52.515][I][nibe:588]: ex 00F9 @350052029 | poll, no reply
+[11:19:52.583][S][sensor]: 'Frames OK' >> 522 
+[11:19:52.584][S][sensor]: 'Frames bad checksum' >> 0 
+[11:19:52.584][S][sensor]: 'Polls to display' >> 373 
+[11:19:52.584][S][sensor]: 'Anomalies' >> 1 
+[11:19:53.068][I][nibe:588]: ex 00F9 @350583892 | poll, no reply
+[11:19:53.580][I][nibe:588]: ex 00F9 @351104829 | poll, no reply
+[11:19:54.091][I][nibe:588]: ex 00F9 @351630955 | poll, no reply
+[11:19:54.157][D][main:977]: RE10 probe tick: id 0x11 (10 s dwell; temp/cmd per the probe numbers)
+[11:19:54.258][S][number]: 'Temp probe ID' >> 17.00
+[11:19:54.618][I][nibe:588]: ex 00F9 @352154412 | poll, no reply
+[11:19:54.653][I][nibe:616]: ex 00FA @352686819 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[40 67 00 00] | rx 06 ACK | tx 03 ETX
+[11:19:54.654][I][nibe:616]: ex 00FA @352705335 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[40 67 00 00] | rx 06 ACK | tx 03 ETX
+[11:19:54.712][I][nibe:788]: first content row (row 2) received: request pump off
+[11:19:54.718][I][nibe:616]: ex 00FA @352723114 | tx 06 ACK | rx 000A 51[-----(18.0).C] | tx 06 ACK | rx 03 ETX*
+[11:19:54.725][I][nibe:616]: ex 00FA @352773483 | tx 06 ACK | rx 03 ETX*
+[11:19:54.818][I][nibe:616]: ex 00FA @352796296 | tx 06 ACK | rx 000A 53[6.0            11:13] | tx 06 ACK | rx 03 ETX*
+[11:19:54.877][S][text_sensor]: 'Display row 2' >> '-----(18.0)°C'
+[11:19:54.877][S][text_sensor]: 'Display row 4' >> '6.0            11:13'
+[11:19:54.945][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[11:19:54.967][I][nibe:616]: ex 00FA @352844158 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[11:19:55.500][I][nibe:588]: ex 00F9 @353036942 | poll, no reply
+[11:19:55.537][I][nibe:616]: ex 41C9 @353565550 | rx 06 ACK | rx 000A 71[00] | rx 05 ENQ* | rx 06 ACK | rx 41C9 71[02 00 00 14 A0 00 00 35 42 1E 01 0A 05 00 32 EC] | rx 06 ACK | rx 03 ETX
+[11:19:55.573][D][nibe:837]: F2025 sensor block (word0..4: 3.9 3.9 14.6 14.0 16.0)
+[11:19:55.584][I][nibe:616]: ex 41C9 @353599421 | rx 06 ACK | rx 000A 65[00] | rx 05 ENQ* | rx 06 ACK | rx 41C9 65[27 00 27 00 92 00 8C 00 A0 00 00 40 08 2E 01 80 88 01 20] | rx 06 ACK | rx 03 ETX
+[11:19:55.740][I][nibe:875]: register 0x11 answer: 00 
+[11:19:55.744][I][nibe:616]: ex 41C9 @353637248 | rx 06 ACK | rx 000A 72[05 11] | rx 05 ENQ* | rx 06 ACK | rx 41C9 72[00] | rx 06 ACK | rx 03 ETX
+[11:19:56.268][I][nibe:588]: ex 00F9 @353808603 | poll, no reply
+[11:19:56.799][I][nibe:588]: ex 00F9 @354337240 | poll, no reply
+[11:19:57.333][I][nibe:588]: ex 00F9 @354865877 | poll, no reply
+[11:19:57.848][I][nibe:588]: ex 00F9 @355394539 | poll, no reply
+[11:19:58.393][I][nibe:588]: ex 00F9 @355915370 | poll, no reply
+[11:19:58.417][I][nibe:616]: ex 00FA @356436230 | tx 06 ACK | rx 000A 50[00 00 80] | tx 06 ACK | rx 03 ETX*
+[11:19:58.425][I][nibe:616]: ex 00F5 @356481764 | rx 06 ACK | rx 000A 55[41 23] | rx 06 ACK | rx 03 ETX*
+[11:19:58.486][S][text_sensor]: 'Compressor state' >> 'off'
+[11:19:58.486][S][text_sensor]: 'Display row 1 (symbols, hex)' >> '00 00 80 '
+[11:19:58.938][I][nibe:588]: ex 00F9 @356491331 | poll, no reply
+[11:19:58.953][I][nibe:616]: ex 00FA @357012171 | tx 06 ACK | rx 03 ETX*
+[11:19:59.490][I][nibe:588]: ex 00F9 @357017982 | poll, no reply
+[11:20:00.005][I][nibe:588]: ex 00F9 @357549844 | poll, no reply
+[11:20:00.542][I][nibe:588]: ex 00F9 @358070781 | poll, no reply
+[11:20:01.051][I][nibe:588]: ex 00F9 @358596910 | poll, no reply
+[11:20:01.669][I][nibe:588]: ex 00F9 @359120368 | poll, no reply
+[11:20:01.670][I][nibe:616]: ex 00FA @359652774 | tx 06 ACK | rx 000A 51[-----(18.0).C] | tx 06 ACK | rx 03 ETX*
+[11:20:01.674][I][nibe:616]: ex 00FA @359698437 | tx 06 ACK | rx 03 ETX*
+[11:20:01.707][I][nibe:616]: ex 00FA @359722422 | tx 06 ACK | rx 000A 53[6.0            11:13] | tx 06 ACK | rx 03 ETX*
+[11:20:01.711][S][text_sensor]: 'Display row 2' >> '-----(18.0)°C'
+[11:20:01.711][S][text_sensor]: 'Display row 4' >> '6.0            11:13'
+[11:20:01.874][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[11:20:01.893][I][nibe:616]: ex 00FA @359772379 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[11:20:02.433][I][nibe:588]: ex 00F9 @359965984 | poll, no reply
+[11:20:02.462][I][nibe:616]: ex 41C9 @360494599 | rx 06 ACK | rx 000A 71[00] | rx 05 ENQ* | rx 06 ACK | rx 41C9 71[02 00 00 14 A0 00 00 35 42 1E 01 0A 05 00 32 EC] | rx 06 ACK | rx 03 ETX
+[11:20:02.480][I][nibe:1056]: bus: frames ok=539 bad=0 polls_own=385 other=814 tx=685 txref=57 replydrop=0 gaps=0 echoes=0 anomalies=1 wire_drop=0
+[11:20:02.488][I][nibe:1059]: bus health: frm_err=0 par_err=6038 gl=0 min_rx_delta=515 us
+[11:20:02.509][D][nibe:837]: F2025 sensor block (word0..4: 3.9 4.0 14.5 14.0 16.0)
+[11:20:02.515][I][nibe:616]: ex 41C9 @360529361 | rx 06 ACK | rx 000A 65[00] | rx 05 ENQ* | rx 06 ACK | rx 41C9 65[27 00 28 00 91 00 8C 00 A0 00 00 40 08 2E 01 80 88 01 20] | rx 06 ACK | rx 03 ETX
+[11:20:02.532][I][nibe:875]: register 0x11 answer: 00 
+[11:20:02.536][I][nibe:616]: ex 41C9 @360566564 | rx 06 ACK | rx 000A 72[05 11] | rx 05 ENQ* | rx 06 ACK | rx 41C9 72[00] | rx 06 ACK | rx 03 ETX
+[11:20:02.587][S][sensor]: 'Frames OK' >> 539 
+[11:20:02.587][S][sensor]: 'Frames bad checksum' >> 0 
+[11:20:02.588][S][sensor]: 'Polls to display' >> 385 
+[11:20:02.588][S][sensor]: 'Anomalies' >> 1 
+[11:20:03.056][I][nibe:588]: ex 00F9 @360589948 | poll, no reply
+[11:20:03.587][I][nibe:588]: ex 00F9 @361118588 | poll, no reply
+[11:20:04.102][I][nibe:588]: ex 00F9 @361647411 | poll, no reply
+[11:20:04.157][D][main:977]: RE10 probe tick: id 0x12 (10 s dwell; temp/cmd per the probe numbers)
+[11:20:04.265][S][number]: 'Temp probe ID' >> 18.00
+[11:20:04.639][I][nibe:588]: ex 00F9 @362176074 | poll, no reply
+[11:20:05.151][I][nibe:588]: ex 00F9 @362696905 | poll, no reply
+[11:20:05.164][I][nibe:616]: ex 00FA @363217765 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[40 67 00 00] | rx 06 ACK | tx 03 ETX
+[11:20:05.183][I][nibe:616]: ex 00FA @363238930 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[40 67 00 00] | rx 06 ACK | tx 03 ETX
+[11:20:05.238][I][nibe:616]: ex 00FA @363258264 | tx 06 ACK | rx 000A 50[00 00 80] | tx 06 ACK | rx 03 ETX*
+[11:20:05.242][I][nibe:616]: ex 00F5 @363303238 | rx 06 ACK | rx 000A 55[41 23] | rx 06 ACK | rx 03 ETX*
+[11:20:05.316][S][text_sensor]: 'Compressor state' >> 'off'
+[11:20:05.316][S][text_sensor]: 'Display row 1 (symbols, hex)' >> '00 00 80 '
+[11:20:05.771][I][nibe:588]: ex 00F9 @363312486 | poll, no reply
+[11:20:05.789][I][nibe:616]: ex 00FA @363833326 | tx 06 ACK | rx 03 ETX*
+[11:20:06.354][I][nibe:588]: ex 00F9 @363851971 | poll, no reply
+[11:20:06.838][I][nibe:588]: ex 00F9 @364383833 | poll, no reply
+[11:20:07.362][I][nibe:588]: ex 00F9 @364904771 | poll, no reply
+[11:20:07.881][I][nibe:588]: ex 00F9 @365430897 | poll, no reply
+[11:20:08.413][I][nibe:588]: ex 00F9 @365954354 | poll, no reply
+[11:20:08.433][I][nibe:616]: ex 00FA @366486760 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[40 67 00 00] | rx 06 ACK | tx 03 ETX
+[11:20:08.458][I][nibe:616]: ex 00FA @366505843 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[40 67 00 00] | rx 06 ACK | tx 03 ETX
+[11:20:08.477][I][nibe:788]: first content row (row 2) received: request pump off
+[11:20:08.514][I][nibe:616]: ex 00FA @366527005 | tx 06 ACK | rx 000A 51[-----(18.0).C] | tx 06 ACK | rx 03 ETX*
+[11:20:08.533][I][nibe:616]: ex 00FA @366577510 | tx 06 ACK | rx 03 ETX*
+[11:20:08.587][I][nibe:616]: ex 00FA @366601443 | tx 06 ACK | rx 000A 53[6.0            11:13] | tx 06 ACK | rx 03 ETX*
+[11:20:08.591][S][text_sensor]: 'Display row 2' >> '-----(18.0)°C'
+[11:20:08.591][S][text_sensor]: 'Display row 4' >> '6.0            11:13'
+[11:20:08.710][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[11:20:08.778][I][nibe:616]: ex 00FA @366653052 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[11:20:09.350][I][nibe:588]: ex 00F9 @366846995 | poll, no reply
+[11:20:09.354][I][nibe:616]: ex 41C9 @367375612 | rx 06 ACK | rx 000A 71[00] | rx 05 ENQ* | rx 06 ACK | rx 41C9 71[02 00 00 14 A0 00 00 35 42 1E 01 0A 05 00 32 EC] | rx 06 ACK | rx 03 ETX
+[11:20:09.362][D][nibe:837]: F2025 sensor block (word0..4: 3.9 4.1 14.5 14.0 16.0)
+[11:20:09.382][I][nibe:616]: ex 41C9 @367404265 | rx 06 ACK | rx 000A 65[00] | rx 05 ENQ* | rx 06 ACK | rx 41C9 65[27 00 29 00 91 00 8C 00 A0 00 00 40 08 2E 01 80 88 01 20] | rx 06 ACK | rx 03 ETX
+[11:20:09.400][I][nibe:875]: register 0x11 answer: 00 
+[11:20:09.411][I][nibe:616]: ex 41C9 @367441488 | rx 06 ACK | rx 000A 72[05 11] | rx 05 ENQ* | rx 06 ACK | rx 41C9 72[00] | rx 06 ACK | rx 03 ETX
+[11:20:09.933][I][nibe:588]: ex 00F9 @367464887 | poll, no reply
+[11:20:10.451][I][nibe:588]: ex 00F9 @367993527 | poll, no reply
+[11:20:10.978][I][nibe:588]: ex 00F9 @368522164 | poll, no reply
+[11:20:11.511][I][nibe:588]: ex 00F9 @369050827 | poll, no reply
+[11:20:12.115][I][nibe:588]: ex 00F9 @369571767 | poll, no reply
+[11:20:12.121][I][nibe:616]: ex 00FA @370092627 | tx 06 ACK | rx 000A 50[00 00 80] | tx 06 ACK | rx 03 ETX*
+[11:20:12.121][I][nibe:616]: ex 00F5 @370144180 | rx 06 ACK | rx 000A 55[41 23] | rx 06 ACK | rx 03 ETX*
+[11:20:12.150][S][text_sensor]: 'Compressor state' >> 'off'
+[11:20:12.150][S][text_sensor]: 'Display row 1 (symbols, hex)' >> '00 00 80 '
+[11:20:12.489][I][nibe:1056]: bus: frames ok=555 bad=0 polls_own=396 other=838 tx=709 txref=68 replydrop=0 gaps=0 echoes=0 anomalies=1 wire_drop=0
+[11:20:12.494][I][nibe:1059]: bus health: frm_err=0 par_err=6204 gl=0 min_rx_delta=515 us
+[11:20:12.599][I][nibe:588]: ex 00F9 @370153715 | poll, no reply
+[11:20:12.605][S][sensor]: 'Frames OK' >> 555 
+[11:20:12.606][S][sensor]: 'Frames bad checksum' >> 0 
+[11:20:12.606][S][sensor]: 'Polls to display' >> 396 
+[11:20:12.606][S][sensor]: 'Anomalies' >> 1 
+[11:20:12.622][I][nibe:616]: ex 00FA @370674556 | tx 06 ACK | rx 03 ETX*
+[11:20:13.244][I][nibe:588]: ex 00F9 @370680830 | poll, no reply
+[11:20:13.686][I][nibe:588]: ex 00F9 @371212693 | poll, no reply
+[11:20:14.486][D][main:977]: RE10 probe tick: id 0x13 (10 s dwell; temp/cmd per the probe numbers)
+[11:20:14.487][I][nibe:588]: ex 00F9 @371733630 | poll, no reply
+[11:20:14.487][S][number]: 'Temp probe ID' >> 19.00
+[11:20:14.711][I][nibe:588]: ex 00F9 @372259758 | poll, no reply
+[11:20:15.304][I][nibe:588]: ex 00F9 @372783216 | poll, no reply
+[11:20:15.308][I][nibe:616]: ex 00FA @373315622 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[40 67 00 00] | rx 06 ACK | tx 03 ETX
+[11:20:15.308][I][nibe:616]: ex 00FA @373346010 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[40 67 00 00] | rx 06 ACK | tx 03 ETX
+[11:20:15.318][I][nibe:788]: first content row (row 2) received: request pump off
+[11:20:15.355][I][nibe:616]: ex 00FA @373364250 | tx 06 ACK | rx 000A 51[-----(18.0).C] | tx 06 ACK | rx 03 ETX*
+[11:20:15.364][I][nibe:616]: ex 00FA @373408531 | tx 06 ACK | rx 03 ETX*
+[11:20:15.540][I][nibe:616]: ex 00FA @373432665 | tx 06 ACK | rx 000A 53[6.0            11:13] | tx 06 ACK | rx 03 ETX*
+[11:20:15.540][S][text_sensor]: 'Display row 2' >> '-----(18.0)°C'
+[11:20:15.541][S][text_sensor]: 'Display row 4' >> '6.0            11:13'
+[11:20:15.565][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[11:20:15.714][I][nibe:616]: ex 00FA @373485310 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[11:20:16.140][I][nibe:588]: ex 00F9 @373678944 | poll, no reply
+[11:20:16.157][I][nibe:616]: ex 41C9 @374207561 | rx 06 ACK | rx 000A 71[00] | rx 05 ENQ* | rx 06 ACK | rx 41C9 71[02 00 00 14 A0 00 00 35 42 1E 01 0A 05 00 32 EC] | rx 06 ACK | rx 03 ETX
+[11:20:16.193][D][nibe:837]: F2025 sensor block (word0..4: 3.9 4.1 14.5 14.0 16.0)
+[11:20:16.238][I][nibe:616]: ex 41C9 @374233452 | rx 06 ACK | rx 000A 65[00] | rx 05 ENQ* | rx 06 ACK | rx 41C9 65[27 00 29 00 91 00 8C 00 A0 00 00 40 08 2E 01 80 88 01 20] | rx 06 ACK | rx 03 ETX
+[11:20:16.244][I][nibe:875]: register 0x11 answer: 00 
+[11:20:16.244][I][nibe:616]: ex 41C9 @374270675 | rx 06 ACK | rx 000A 72[05 11] | rx 05 ENQ* | rx 06 ACK | rx 41C9 72[00] | rx 06 ACK | rx 03 ETX
+[11:20:16.749][I][nibe:588]: ex 00F9 @374294093 | poll, no reply
+[11:20:17.339][I][nibe:588]: ex 00F9 @374822734 | poll, no reply
+[11:20:17.806][I][nibe:588]: ex 00F9 @375351371 | poll, no reply
+[11:20:18.396][I][nibe:588]: ex 00F9 @375880033 | poll, no reply
+[11:20:18.852][I][nibe:588]: ex 00F9 @376400864 | poll, no reply
+[11:20:18.990][I][nibe:616]: ex 00FA @376921723 | tx 06 ACK | rx 000A 50[00 00 80] | tx 06 ACK | rx 03 ETX*
+[11:20:18.991][I][nibe:616]: ex 00F5 @376966243 | rx 06 ACK | rx 000A 55[41 23] | rx 06 ACK | rx 03 ETX*
+[11:20:18.991][S][text_sensor]: 'Compressor state' >> 'off'
+[11:20:18.992][S][text_sensor]: 'Display row 1 (symbols, hex)' >> '00 00 80 '
+[11:20:19.421][I][nibe:588]: ex 00F9 @376975511 | poll, no reply
+[11:20:19.440][I][nibe:616]: ex 00FA @377496345 | tx 06 ACK | rx 03 ETX*
+[11:20:19.962][I][nibe:588]: ex 00F9 @377502065 | poll, no reply
+[11:20:20.511][I][nibe:588]: ex 00F9 @378033928 | poll, no reply
+[11:20:21.019][I][nibe:588]: ex 00F9 @378554865 | poll, no reply
+[11:20:21.531][I][nibe:588]: ex 00F9 @379080990 | poll, no reply
+[11:20:22.062][I][nibe:588]: ex 00F9 @379604448 | poll, no reply
+[11:20:22.110][I][nibe:616]: ex 00FA @380136854 | tx 06 ACK | rx 000A 51[-----(18.0).C] | tx 06 ACK | rx 03 ETX*
+[11:20:22.129][I][nibe:616]: ex 00FA @380172770 | tx 06 ACK | rx 03 ETX*
+[11:20:22.183][I][nibe:616]: ex 00FA @380197338 | tx 06 ACK | rx 000A 53[6.0            11:13] | tx 06 ACK | rx 03 ETX*
+[11:20:22.206][S][text_sensor]: 'Display row 2' >> '-----(18.0)°C'
+[11:20:22.206][S][text_sensor]: 'Display row 4' >> '6.0            11:13'
+[11:20:22.322][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[11:20:22.372][I][nibe:616]: ex 00FA @380249097 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[11:20:22.489][I][nibe:1056]: bus: frames ok=569 bad=0 polls_own=409 other=860 tx=733 txref=68 replydrop=0 gaps=0 echoes=0 anomalies=1 wire_drop=0
+[11:20:22.494][I][nibe:1059]: bus health: frm_err=0 par_err=6395 gl=0 min_rx_delta=515 us
+[11:20:22.597][S][sensor]: 'Frames OK' >> 569 
+[11:20:22.597][S][sensor]: 'Frames bad checksum' >> 0 
+[11:20:22.597][S][sensor]: 'Polls to display' >> 409 
+[11:20:22.598][S][sensor]: 'Anomalies' >> 1 
+[11:20:22.971][I][nibe:588]: ex 00F9 @380442342 | poll, no reply
+[11:20:22.975][I][nibe:616]: ex 41C9 @380971011 | rx 06 ACK | rx 000A 71[00] | rx 05 ENQ* | rx 06 ACK | rx 41C9 71[02 00 00 14 A0 00 00 35 42 1E 01 0A 05 00 32 EC] | rx 06 ACK | rx 03 ETX
+[11:20:22.976][D][nibe:837]: F2025 sensor block (word0..4: 3.9 4.1 14.5 14.0 16.0)
+[11:20:22.976][I][nibe:616]: ex 41C9 @381004644 | rx 06 ACK | rx 000A 65[00] | rx 05 ENQ* | rx 06 ACK | rx 41C9 65[27 00 29 00 91 00 8C 00 A0 00 00 40 08 2E 01 80 88 01 20] | rx 06 ACK | rx 03 ETX
+[11:20:23.023][I][nibe:875]: register 0x11 answer: 00 
+[11:20:23.023][I][nibe:616]: ex 41C9 @381041850 | rx 06 ACK | rx 000A 72[05 11] | rx 05 ENQ* | rx 06 ACK | rx 41C9 72[00] | rx 06 ACK | rx 03 ETX
+[11:20:23.519][I][nibe:588]: ex 00F9 @381065246 | poll, no reply
+[11:20:24.050][I][nibe:588]: ex 00F9 @381593886 | poll, no reply
+[11:20:24.157][D][main:977]: RE10 probe tick: id 0x14 (10 s dwell; temp/cmd per the probe numbers)
+[11:20:24.261][S][number]: 'Temp probe ID' >> 20.00
+[11:20:24.579][I][nibe:588]: ex 00F9 @382122523 | poll, no reply
+[11:20:25.116][I][nibe:588]: ex 00F9 @382651186 | poll, no reply
+[11:20:25.632][I][nibe:588]: ex 00F9 @383172013 | poll, no reply
+[11:20:25.641][I][nibe:616]: ex 00FA @383692873 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[40 67 00 00] | rx 06 ACK | tx 03 ETX
+[11:20:25.658][I][nibe:616]: ex 00FA @383713932 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[40 67 00 00] | rx 06 ACK | tx 03 ETX
+[11:20:25.713][I][nibe:616]: ex 00FA @383732780 | tx 06 ACK | rx 000A 50[00 00 80] | tx 06 ACK | rx 03 ETX*
+[11:20:25.719][I][nibe:616]: ex 00F5 @383778230 | rx 06 ACK | rx 000A 55[41 23] | rx 06 ACK | rx 03 ETX*
+[11:20:25.784][S][text_sensor]: 'Compressor state' >> 'off'
+[11:20:25.784][S][text_sensor]: 'Display row 1 (symbols, hex)' >> '00 00 80 '
+[11:20:26.245][I][nibe:588]: ex 00F9 @383787482 | poll, no reply
+[11:20:26.252][I][nibe:616]: ex 00FA @384308322 | tx 06 ACK | rx 03 ETX*
+[11:20:26.782][I][nibe:588]: ex 00F9 @384314014 | poll, no reply
+[11:20:26.800][I][nibe:616]: ex 41C9 @384854925 | rx 06 ACK | rx 000A C4[] | rx 06 ACK | rx 03 ETX*
+[11:20:26.819][I][nibe:616]: ex 00F1 @384867956 | rx 06 ACK | rx 000A A1[19] | rx 06 ACK | rx 03 ETX*
+[11:20:27.374][I][nibe:588]: ex 00F9 @384886755 | poll, no reply
+[11:20:27.884][I][nibe:588]: ex 00F9 @385407692 | poll, no reply
+[11:20:28.392][I][nibe:588]: ex 00F9 @385933812 | poll, no reply
+[11:20:28.920][I][nibe:588]: ex 00F9 @386457269 | poll, no reply
+[11:20:28.940][I][nibe:616]: ex 00FA @386989676 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[40 67 00 00] | rx 06 ACK | tx 03 ETX
+[11:20:28.957][I][nibe:616]: ex 00FA @387012843 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[40 67 00 00] | rx 06 ACK | tx 03 ETX
+[11:20:28.976][I][nibe:788]: first content row (row 2) received: request pump off
+[11:20:29.013][I][nibe:616]: ex 00FA @387032206 | tx 06 ACK | rx 000A 51[-----(18.0).C] | tx 06 ACK | rx 03 ETX*
+[11:20:29.032][I][nibe:616]: ex 00FA @387076517 | tx 06 ACK | rx 03 ETX*
+[11:20:29.087][I][nibe:616]: ex 00FA @387100386 | tx 06 ACK | rx 000A 53[6.0            11:13] | tx 06 ACK | rx 03 ETX*
+[11:20:29.093][S][text_sensor]: 'Display row 2' >> '-----(18.0)°C'
+[11:20:29.094][S][text_sensor]: 'Display row 4' >> '6.0            11:13'
+[11:20:29.211][I][nibe:616]: ex 00FA @387152156 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[11:20:29.211][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[11:20:29.809][I][nibe:588]: ex 00F9 @387279544 | poll, no reply
+[11:20:30.334][I][nibe:588]: ex 00F9 @387870187 | poll, no reply
+[11:20:30.850][I][nibe:588]: ex 00F9 @388398975 | poll, no reply
+[11:20:30.881][I][nibe:616]: ex 41C9 @388919867 | rx 06 ACK | rx 000A 71[00] | rx 05 ENQ* | rx 06 ACK | rx 41C9 71[02 00 00 14 A0 00 00 35 42 1E 01 0A 05 00 32 EC] | rx 06 ACK | rx 03 ETX
+[11:20:30.916][D][nibe:837]: F2025 sensor block (word0..4: 3.9 4.2 14.5 14.0 16.0)
+[11:20:30.921][I][nibe:616]: ex 41C9 @388948050 | rx 06 ACK | rx 000A 65[00] | rx 05 ENQ* | rx 06 ACK | rx 41C9 65[27 00 2A 00 91 00 8C 00 A0 00 00 40 08 2E 01 80 88 01 20] | rx 06 ACK | rx 03 ETX
+[11:20:30.938][I][nibe:875]: register 0x11 answer: 00 
+[11:20:30.940][I][nibe:616]: ex 41C9 @388985269 | rx 06 ACK | rx 000A 72[05 11] | rx 05 ENQ* | rx 06 ACK | rx 41C9 72[00] | rx 06 ACK | rx 03 ETX
+[11:20:31.471][I][nibe:588]: ex 00F9 @389008659 | poll, no reply
+[11:20:31.999][I][nibe:588]: ex 00F9 @389537299 | poll, no reply
+[11:20:32.498][I][nibe:1056]: bus: frames ok=588 bad=0 polls_own=419 other=886 tx=755 txref=69 replydrop=0 gaps=0 echoes=0 anomalies=1 wire_drop=0
+[11:20:32.504][I][nibe:1059]: bus health: frm_err=0 par_err=6581 gl=0 min_rx_delta=515 us
+[11:20:32.524][I][nibe:588]: ex 00F9 @390065936 | poll, no reply
+[11:20:32.608][S][sensor]: 'Frames OK' >> 588 
+[11:20:32.608][S][sensor]: 'Frames bad checksum' >> 0 
+[11:20:32.609][S][sensor]: 'Polls to display' >> 419 
+[11:20:32.609][S][sensor]: 'Anomalies' >> 1 
+[11:20:33.043][I][nibe:588]: ex 00F9 @390594599 | poll, no reply
+[11:20:33.618][I][nibe:588]: ex 00F9 @391115429 | poll, no reply
+[11:20:33.627][I][nibe:616]: ex 00FA @391636289 | tx 06 ACK | rx 000A 50[00 00 80] | tx 06 ACK | rx 03 ETX*
+[11:20:33.629][I][nibe:616]: ex 00F5 @391688136 | rx 06 ACK | rx 000A 55[41 23] | rx 06 ACK | rx 03 ETX*
+[11:20:33.700][S][text_sensor]: 'Compressor state' >> 'off'
+[11:20:33.701][S][text_sensor]: 'Display row 1 (symbols, hex)' >> '00 00 80 '
+[11:20:34.147][I][nibe:588]: ex 00F9 @391697992 | poll, no reply
+[11:20:34.172][D][main:977]: RE10 probe tick: id 0x05 (10 s dwell; temp/cmd per the probe numbers)
+[11:20:34.215][I][nibe:616]: ex 00FA @392218833 | tx 06 ACK | rx 03 ETX*
+[11:20:34.265][S][number]: 'Temp probe ID' >> 5.00
+[11:20:34.702][I][nibe:588]: ex 00F9 @392228831 | poll, no reply
+[11:20:34.752][I][nibe:616]: ex 41C9 @392769752 | rx 06 ACK | rx 000A C4[] | rx 06 ACK | rx 03 ETX*
+[11:20:34.772][I][nibe:616]: ex 00F1 @392825809 | rx 06 ACK | rx 000A A1[19] | rx 06 ACK | rx 03 ETX*
+[11:20:35.290][I][nibe:588]: ex 00F9 @392844667 | poll, no reply
+[11:20:35.872][I][nibe:588]: ex 00F9 @393365597 | poll, no reply
+[11:20:36.350][I][nibe:588]: ex 00F9 @393891723 | poll, no reply
+[11:20:36.874][I][nibe:588]: ex 00F9 @394415181 | poll, no reply
+[11:20:36.891][I][nibe:616]: ex 00FA @394947587 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[40 67 00 00] | rx 06 ACK | tx 03 ETX
+[11:20:36.910][I][nibe:616]: ex 00FA @394966004 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[40 67 00 00] | rx 06 ACK | tx 03 ETX
+[11:20:36.929][I][nibe:788]: first content row (row 2) received: request pump off
+[11:20:36.965][I][nibe:616]: ex 00FA @394985666 | tx 06 ACK | rx 000A 51[-----(18.0).C] | tx 06 ACK | rx 03 ETX*
+[11:20:36.984][I][nibe:616]: ex 00FA @395028502 | tx 06 ACK | rx 03 ETX*
+[11:20:37.038][I][nibe:616]: ex 00FA @395052281 | tx 06 ACK | rx 000A 53[6.0            11:13] | tx 06 ACK | rx 03 ETX*
+[11:20:37.042][S][text_sensor]: 'Display row 2' >> '-----(18.0)°C'
+[11:20:37.042][S][text_sensor]: 'Display row 4' >> '6.0            11:13'
+[11:20:37.174][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[11:20:37.224][I][nibe:616]: ex 00FA @395104079 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[11:20:37.754][I][nibe:588]: ex 00F9 @395296996 | poll, no reply
+[11:20:37.789][I][nibe:616]: ex 41C9 @395825784 | rx 06 ACK | rx 000A 71[00] | rx 05 ENQ* | rx 06 ACK | rx 41C9 71[02 00 00 14 A0 00 00 35 42 1E 01 0A 05 00 32 EC] | rx 06 ACK | rx 03 ETX
+[11:20:37.826][D][nibe:837]: F2025 sensor block (word0..4: 4.0 4.2 14.5 14.0 15.8)
+[11:20:37.831][I][nibe:616]: ex 41C9 @395857843 | rx 06 ACK | rx 000A 65[00] | rx 05 ENQ* | rx 06 ACK | rx 41C9 65[28 00 2A 00 91 00 8C 00 9E 00 00 40 08 2E 01 80 88 01 20] | rx 06 ACK | rx 03 ETX
+[11:20:37.847][I][nibe:875]: register 0x11 answer: 00 
+[11:20:37.853][I][nibe:616]: ex 41C9 @395895062 | rx 06 ACK | rx 000A 72[05 11] | rx 05 ENQ* | rx 06 ACK | rx 41C9 72[00] | rx 06 ACK | rx 03 ETX
+[11:20:38.380][I][nibe:588]: ex 00F9 @395918458 | poll, no reply
+[11:20:38.909][I][nibe:588]: ex 00F9 @396447098 | poll, no reply
+[11:20:39.458][I][nibe:588]: ex 00F9 @396975735 | poll, no reply
+[11:20:39.968][I][nibe:588]: ex 00F9 @397504398 | poll, no reply
+[11:20:40.472][I][nibe:588]: ex 00F9 @398025225 | poll, no reply
+[11:20:40.528][I][nibe:616]: ex 00FA @398546085 | tx 06 ACK | rx 000A 50[00 00 80] | tx 06 ACK | rx 03 ETX*
+[11:20:40.536][I][nibe:616]: ex 00F5 @398590244 | rx 06 ACK | rx 000A 55[41 23] | rx 06 ACK | rx 03 ETX*
+[11:20:40.596][S][text_sensor]: 'Compressor state' >> 'off'
+[11:20:40.596][S][text_sensor]: 'Display row 1 (symbols, hex)' >> '00 00 80 '
+[11:20:41.055][I][nibe:588]: ex 00F9 @398599480 | poll, no reply
+[11:20:41.100][I][nibe:616]: ex 00FA @399120321 | tx 06 ACK | rx 03 ETX*
+[11:20:41.603][I][nibe:588]: ex 00F9 @399135103 | poll, no reply
+[11:20:41.622][I][nibe:616]: ex 00F1 @399675875 | rx 06 ACK | rx 000A A1[19] | rx 06 ACK | rx 03 ETX*
+[11:20:42.155][I][nibe:588]: ex 00F9 @399694658 | poll, no reply
+[11:20:42.510][I][nibe:1056]: bus: frames ok=604 bad=0 polls_own=429 other=912 tx=774 txref=70 replydrop=0 gaps=0 echoes=0 anomalies=1 wire_drop=0
+[11:20:42.517][I][nibe:1059]: bus health: frm_err=0 par_err=6751 gl=0 min_rx_delta=515 us
+[11:20:42.619][S][sensor]: 'Frames OK' >> 604 
+[11:20:42.620][S][sensor]: 'Frames bad checksum' >> 0 
+[11:20:42.620][S][sensor]: 'Polls to display' >> 429 
+[11:20:42.621][S][sensor]: 'Anomalies' >> 1 
+[11:20:42.670][I][nibe:588]: ex 00F9 @400215596 | poll, no reply
+[11:20:43.198][I][nibe:588]: ex 00F9 @400741722 | poll, no reply
+[11:20:43.729][I][nibe:588]: ex 00F9 @401265180 | poll, no reply
+[11:20:43.782][I][nibe:616]: ex 00FA @401797579 | tx 06 ACK | rx 000A 51[-----(18.0).C] | tx 06 ACK | rx 03 ETX*
+[11:20:43.803][I][nibe:616]: ex 00FA @401845502 | tx 06 ACK | rx 03 ETX*
+[11:20:43.856][I][nibe:616]: ex 00FA @401869429 | tx 06 ACK | rx 000A 53[6.0            11:13] | tx 06 ACK | rx 03 ETX*
+[11:20:43.860][S][text_sensor]: 'Display row 2' >> '-----(18.0)°C'
+[11:20:43.860][S][text_sensor]: 'Display row 4' >> '6.0            11:13'
+[11:20:43.993][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[11:20:44.043][I][nibe:616]: ex 00FA @401921082 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[11:20:44.157][D][main:977]: RE10 probe tick: id 0x06 (10 s dwell; temp/cmd per the probe numbers)
+[11:20:44.268][S][number]: 'Temp probe ID' >> 6.00
+[11:20:44.573][I][nibe:588]: ex 00F9 @402114005 | poll, no reply
+[11:20:44.610][I][nibe:616]: ex 41C9 @402642623 | rx 06 ACK | rx 000A 71[00] | rx 05 ENQ* | rx 06 ACK | rx 41C9 71[02 00 00 14 A0 00 00 35 42 1E 01 0A 05 00 32 EC] | rx 06 ACK | rx 03 ETX
+[11:20:44.778][D][nibe:837]: F2025 sensor block (word0..4: 3.9 4.3 14.5 14.0 15.8)
+[11:20:44.792][I][nibe:616]: ex 41C9 @402671337 | rx 06 ACK | rx 000A 65[00] | rx 05 ENQ* | rx 06 ACK | rx 41C9 65[27 00 2B 00 91 00 8C 00 9E 00 00 40 08 2E 01 80 88 01 20] | rx 06 ACK | rx 03 ETX
+[11:20:44.811][I][nibe:875]: register 0x11 answer: 00 
+[11:20:44.815][I][nibe:616]: ex 41C9 @402853975 | rx 06 ACK | rx 000A 72[05 11] | rx 05 ENQ* | rx 06 ACK | rx 41C9 72[00] | rx 06 ACK | rx 03 ETX
+[11:20:45.343][I][nibe:588]: ex 00F9 @402877374 | poll, no reply
+[11:20:45.872][I][nibe:588]: ex 00F9 @403406005 | poll, no reply
+[11:20:46.400][I][nibe:588]: ex 00F9 @403934641 | poll, no reply
+[11:20:46.931][I][nibe:588]: ex 00F9 @404463304 | poll, no reply
+[11:20:47.442][I][nibe:588]: ex 00F9 @404984132 | poll, no reply
+[11:20:47.461][I][nibe:616]: ex 00FA @405504992 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[40 67 00 00] | rx 06 ACK | tx 03 ETX
+[11:20:47.480][I][nibe:616]: ex 00FA @405535705 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[40 67 00 00] | rx 06 ACK | tx 03 ETX
+[11:20:47.536][I][nibe:616]: ex 00FA @405555222 | tx 06 ACK | rx 000A 50[00 00 80] | tx 06 ACK | rx 03 ETX*
+[11:20:47.544][I][nibe:616]: ex 00F5 @405601229 | rx 05 ENQ | rx 06 ACK | rx 00F5 45[01] | rx 06 ACK | rx 03 ETX
+[11:20:47.556][I][nibe:616]: ex 00F5 @405610777 | rx 06 ACK | rx 000A 55[41 23] | rx 06 ACK | rx 03 ETX*
+[11:20:47.608][S][text_sensor]: 'Compressor state' >> 'off'
+[11:20:47.609][S][text_sensor]: 'Display row 1 (symbols, hex)' >> '00 00 80 '
+[11:20:48.076][I][nibe:588]: ex 00F9 @405620310 | poll, no reply
+[11:20:48.095][I][nibe:616]: ex 00FA @406141149 | tx 06 ACK | rx 03 ETX*
+[11:20:48.635][I][nibe:588]: ex 00F9 @406157016 | poll, no reply
+[11:20:48.654][I][nibe:616]: ex 00F1 @406697789 | rx 06 ACK | rx 000A A1[19] | rx 06 ACK | rx 03 ETX*
+[11:20:49.185][I][nibe:588]: ex 00F9 @406716650 | poll, no reply
+[11:20:49.698][I][nibe:588]: ex 00F9 @407237587 | poll, no reply
+[11:20:50.213][I][nibe:588]: ex 00F9 @407763716 | poll, no reply
+[11:20:50.746][I][nibe:588]: ex 00F9 @408287173 | poll, no reply
+[11:20:50.776][I][nibe:616]: ex 00FA @408819579 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[40 67 00 00] | rx 06 ACK | tx 03 ETX
+[11:20:50.796][I][nibe:616]: ex 00FA @408838276 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[40 67 00 00] | rx 06 ACK | tx 03 ETX
+[11:20:50.818][I][nibe:788]: first content row (row 2) received: request pump off
+[11:20:50.851][I][nibe:616]: ex 00FA @408870032 | tx 06 ACK | rx 000A 51[-----(18.0).C] | tx 06 ACK | rx 03 ETX*
+[11:20:50.871][I][nibe:616]: ex 00FA @408913512 | tx 06 ACK | rx 03 ETX*
+[11:20:50.924][I][nibe:616]: ex 00FA @408937305 | tx 06 ACK | rx 000A 53[6.0            11:13] | tx 06 ACK | rx 03 ETX*
+[11:20:50.927][S][text_sensor]: 'Display row 2' >> '-----(18.0)°C'
+[11:20:50.927][S][text_sensor]: 'Display row 4' >> '6.0            11:13'
+[11:20:51.130][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[11:20:51.189][I][nibe:616]: ex 00FA @408989074 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[11:20:51.744][I][nibe:588]: ex 00F9 @409182022 | poll, no reply
+[11:20:51.802][I][nibe:616]: ex 41C9 @409710630 | rx 06 ACK | rx 000A 71[00] | rx 05 ENQ* | rx 06 ACK | rx 41C9 71[02 00 00 14 A0 00 00 35 42 1E 01 0A 05 00 32 EC] | rx 06 ACK | rx 03 ETX
+[11:20:51.817][D][nibe:837]: F2025 sensor block (word0..4: 3.9 4.4 14.4 14.0 15.8)
+[11:20:51.838][I][nibe:616]: ex 41C9 @409860266 | rx 06 ACK | rx 000A 65[00] | rx 05 ENQ* | rx 06 ACK | rx 41C9 65[27 00 2C 00 90 00 8C 00 9E 00 00 40 08 2E 01 80 87 01 20] | rx 06 ACK | rx 03 ETX
+[11:20:51.856][I][nibe:875]: register 0x11 answer: 00 
+[11:20:51.863][I][nibe:616]: ex 41C9 @409897488 | rx 06 ACK | rx 000A 72[05 11] | rx 05 ENQ* | rx 06 ACK | rx 41C9 72[00] | rx 06 ACK | rx 03 ETX
+[11:20:52.388][I][nibe:588]: ex 00F9 @409920903 | poll, no reply
+[11:20:52.522][I][nibe:1056]: bus: frames ok=626 bad=0 polls_own=443 other=938 tx=803 txref=71 replydrop=0 gaps=0 echoes=0 anomalies=1 wire_drop=0
+[11:20:52.528][I][nibe:1059]: bus health: frm_err=0 par_err=6988 gl=0 min_rx_delta=515 us
+[11:20:52.629][S][sensor]: 'Frames OK' >> 626 
+[11:20:52.630][S][sensor]: 'Frames bad checksum' >> 0 
+[11:20:52.630][S][sensor]: 'Polls to display' >> 443 
+[11:20:52.630][S][sensor]: 'Anomalies' >> 1 
+[11:20:52.904][I][nibe:588]: ex 00F9 @410449544 | poll, no reply
+[11:20:53.446][I][nibe:588]: ex 00F9 @410978181 | poll, no reply
+[11:20:53.959][I][nibe:588]: ex 00F9 @411506843 | poll, no reply
+[11:20:54.158][D][main:977]: RE10 probe tick: id 0x07 (10 s dwell; temp/cmd per the probe numbers)
+[11:20:54.258][S][number]: 'Temp probe ID' >> 7.00
+[11:20:54.483][I][nibe:588]: ex 00F9 @412027674 | poll, no reply
+[11:20:54.504][I][nibe:616]: ex 00FA @412548534 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[40 67 00 00] | rx 06 ACK | tx 03 ETX
+[11:20:54.520][I][nibe:616]: ex 00FA @412575909 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[40 67 00 00] | rx 06 ACK | tx 03 ETX
+[11:20:54.592][I][nibe:616]: ex 00FA @412594798 | tx 06 ACK | rx 000A 50[00 00 80] | tx 06 ACK | rx 03 ETX*
+[11:20:54.673][I][nibe:616]: ex 00F5 @412640281 | rx 06 ACK | rx 000A 55[41 23] | rx 06 ACK | rx 03 ETX*
+[11:20:54.674][S][text_sensor]: 'Compressor state' >> 'off'
+[11:20:54.674][S][text_sensor]: 'Display row 1 (symbols, hex)' >> '00 00 80 '
+[11:20:55.107][I][nibe:588]: ex 00F9 @412649503 | poll, no reply
+[11:20:55.126][I][nibe:616]: ex 00FA @413170338 | tx 06 ACK | rx 03 ETX*
+[11:20:55.658][I][nibe:588]: ex 00F9 @413188941 | poll, no reply
+[11:20:56.174][I][nibe:588]: ex 00F9 @413720803 | poll, no reply
+[11:20:56.701][I][nibe:588]: ex 00F9 @414241740 | poll, no reply
+[11:20:57.220][I][nibe:588]: ex 00F9 @414767869 | poll, no reply
+[11:20:57.749][I][nibe:588]: ex 00F9 @415291327 | poll, no reply
+[11:20:57.774][I][nibe:616]: ex 00FA @415823733 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[40 67 00 00] | rx 06 ACK | tx 03 ETX
+[11:20:57.791][I][nibe:616]: ex 00FA @415842562 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[40 67 00 00] | rx 06 ACK | tx 03 ETX
+[11:20:57.808][I][nibe:788]: first content row (row 2) received: request pump off
+[11:20:57.844][I][nibe:616]: ex 00FA @415862939 | tx 06 ACK | rx 000A 51[-----(18.0).C] | tx 06 ACK | rx 03 ETX*
+[11:20:57.866][I][nibe:616]: ex 00FA @415906506 | tx 06 ACK | rx 03 ETX*
+[11:20:57.918][I][nibe:616]: ex 00FA @415931547 | tx 06 ACK | rx 000A 53[6.0            11:13] | tx 06 ACK | rx 03 ETX*
+[11:20:57.921][S][text_sensor]: 'Display row 2' >> '-----(18.0)°C'
+[11:20:57.921][S][text_sensor]: 'Display row 4' >> '6.0            11:13'
+[11:20:58.054][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[11:20:58.106][I][nibe:616]: ex 00FA @415983078 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[11:20:58.642][I][nibe:588]: ex 00F9 @416176206 | poll, no reply
+[11:20:58.809][I][nibe:616]: ex 41C9 @416704821 | rx 06 ACK | rx 000A 71[00] | rx 05 ENQ* | rx 06 ACK | rx 41C9 71[02 00 00 14 A0 00 00 35 42 1E 01 0A 05 00 32 EC] | rx 06 ACK | rx 03 ETX
+[11:20:58.828][D][nibe:837]: F2025 sensor block (word0..4: 4.0 4.4 14.4 14.0 15.8)
+[11:20:58.847][I][nibe:616]: ex 41C9 @416869911 | rx 06 ACK | rx 000A 65[00] | rx 05 ENQ* | rx 06 ACK | rx 41C9 65[28 00 2C 00 90 00 8C 00 9E 00 00 40 08 2E 01 80 87 01 20] | rx 06 ACK | rx 03 ETX
+[11:20:58.865][I][nibe:875]: register 0x11 answer: 00 
+[11:20:58.870][I][nibe:616]: ex 41C9 @416907133 | rx 06 ACK | rx 000A 72[05 11] | rx 05 ENQ* | rx 06 ACK | rx 41C9 72[00] | rx 06 ACK | rx 03 ETX
+[11:20:59.398][I][nibe:588]: ex 00F9 @416930549 | poll, no reply
+[11:20:59.936][I][nibe:588]: ex 00F9 @417459190 | poll, no reply
+[11:21:00.444][I][nibe:588]: ex 00F9 @417987826 | poll, no reply
+[11:21:01.062][I][nibe:588]: ex 00F9 @418516489 | poll, no reply
+[11:21:01.491][I][nibe:588]: ex 00F9 @419037320 | poll, no reply
+[11:21:01.547][I][nibe:616]: ex 00FA @419558179 | tx 06 ACK | rx 000A 50[00 00 80] | tx 06 ACK | rx 03 ETX*
+[11:21:01.553][I][nibe:616]: ex 00F5 @419609096 | rx 06 ACK | rx 000A 55[41 23] | rx 06 ACK | rx 03 ETX*
+[11:21:01.613][S][text_sensor]: 'Compressor state' >> 'off'
+[11:21:01.614][S][text_sensor]: 'Display row 1 (symbols, hex)' >> '00 00 80 '
+[11:21:02.065][I][nibe:588]: ex 00F9 @419618318 | poll, no reply
+[11:21:02.083][I][nibe:616]: ex 00FA @420139159 | tx 06 ACK | rx 03 ETX*
+[11:21:02.538][I][nibe:1056]: bus: frames ok=639 bad=0 polls_own=455 other=960 tx=828 txref=74 replydrop=0 gaps=0 echoes=0 anomalies=1 wire_drop=0
+[11:21:02.539][I][nibe:1059]: bus health: frm_err=0 par_err=7143 gl=0 min_rx_delta=515 us
+[11:21:02.604][I][nibe:588]: ex 00F9 @420145459 | poll, no reply
+[11:21:02.639][S][sensor]: 'Frames OK' >> 639 
+[11:21:02.639][S][sensor]: 'Frames bad checksum' >> 0 
+[11:21:02.640][S][sensor]: 'Polls to display' >> 455 
+[11:21:02.640][S][sensor]: 'Anomalies' >> 1 
+[11:21:03.138][I][nibe:588]: ex 00F9 @420677321 | poll, no reply
+[11:21:03.653][I][nibe:588]: ex 00F9 @421198258 | poll, no reply
+[11:21:04.157][D][main:977]: RE10 probe tick: id 0x08 (10 s dwell; temp/cmd per the probe numbers)
+[11:21:04.182][I][nibe:588]: ex 00F9 @421724387 | poll, no reply
+[11:21:04.267][S][number]: 'Temp probe ID' >> 8.00
+[11:21:04.711][I][nibe:588]: ex 00F9 @422247845 | poll, no reply
+[11:21:04.736][I][nibe:616]: ex 00FA @422780251 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[40 67 00 00] | rx 06 ACK | tx 03 ETX
+[11:21:04.755][I][nibe:616]: ex 00FA @422804179 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[40 67 00 00] | rx 06 ACK | tx 03 ETX
+[11:21:04.775][I][nibe:788]: first content row (row 2) received: request pump off
+[11:21:04.811][I][nibe:616]: ex 00FA @422829149 | tx 06 ACK | rx 000A 51[-----(18.0).C] | tx 06 ACK | rx 03 ETX*
+[11:21:04.832][I][nibe:616]: ex 00FA @422873501 | tx 06 ACK | rx 03 ETX*
+[11:21:04.885][I][nibe:616]: ex 00FA @422897339 | tx 06 ACK | rx 000A 53[6.0            11:13] | tx 06 ACK | rx 03 ETX*
+[11:21:04.889][S][text_sensor]: 'Display row 2' >> '-----(18.0)°C'
+[11:21:04.889][S][text_sensor]: 'Display row 4' >> '6.0            11:13'
+[11:21:05.022][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[11:21:05.072][I][nibe:616]: ex 00FA @422951072 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[11:21:05.607][I][nibe:588]: ex 00F9 @423144168 | poll, no reply
+[11:21:05.708][I][nibe:616]: ex 41C9 @423672786 | rx 06 ACK | rx 000A 71[00] | rx 05 ENQ* | rx 06 ACK | rx 41C9 71[02 00 00 14 A0 00 00 35 42 1E 01 0A 05 00 32 EC] | rx 06 ACK | rx 03 ETX
+[11:21:05.883][D][nibe:837]: F2025 sensor block (word0..4: 3.9 4.5 14.4 14.0 15.8)
+[11:21:05.887][I][nibe:616]: ex 41C9 @423771570 | rx 06 ACK | rx 000A 65[00] | rx 05 ENQ* | rx 06 ACK | rx 41C9 65[27 00 2D 00 90 00 8C 00 9E 00 00 40 08 2E 01 80 87 01 20] | rx 06 ACK | rx 03 ETX
+[11:21:05.903][I][nibe:875]: register 0x11 answer: 00 
+[11:21:05.921][I][nibe:616]: ex 41C9 @423956725 | rx 06 ACK | rx 000A 72[05 11] | rx 05 ENQ* | rx 06 ACK | rx 41C9 72[00] | rx 06 ACK | rx 03 ETX
+[11:21:06.438][I][nibe:588]: ex 00F9 @423980143 | poll, no reply
+[11:21:06.970][I][nibe:588]: ex 00F9 @424508780 | poll, no reply
+[11:21:07.514][I][nibe:588]: ex 00F9 @425037417 | poll, no reply
+[11:21:08.026][I][nibe:588]: ex 00F9 @425566074 | poll, no reply
+[11:21:08.542][I][nibe:588]: ex 00F9 @426086905 | poll, no reply
+[11:21:08.596][I][nibe:616]: ex 00FA @426607764 | tx 06 ACK | rx 000A 50[00 00 80] | tx 06 ACK | rx 03 ETX*
+[11:21:08.601][I][nibe:616]: ex 00F5 @426661249 | rx 06 ACK | rx 000A 55[41 23] | rx 06 ACK | rx 03 ETX*
+[11:21:08.666][S][text_sensor]: 'Compressor state' >> 'off'
+[11:21:08.667][S][text_sensor]: 'Display row 1 (symbols, hex)' >> '00 00 80 '
+[11:21:09.116][I][nibe:588]: ex 00F9 @426670440 | poll, no reply
+[11:21:09.126][I][nibe:616]: ex 00FA @427191280 | tx 06 ACK | rx 03 ETX*
+[11:21:09.660][I][nibe:588]: ex 00F9 @427197210 | poll, no reply
+[11:21:10.190][I][nibe:588]: ex 00F9 @427729072 | poll, no reply
+[11:21:10.702][I][nibe:588]: ex 00F9 @428250009 | poll, no reply
+[11:21:11.234][I][nibe:588]: ex 00F9 @428776138 | poll, no reply
+[11:21:11.763][I][nibe:588]: ex 00F9 @429299596 | poll, no reply
+[11:21:11.815][I][nibe:616]: ex 00FA @429832002 | tx 06 ACK | rx 000A 51[-----(18.0).C] | tx 06 ACK | rx 03 ETX*
+[11:21:11.835][I][nibe:616]: ex 00FA @429878486 | tx 06 ACK | rx 03 ETX*
+[11:21:11.890][I][nibe:616]: ex 00FA @429902310 | tx 06 ACK | rx 000A 53[6.0            11:13] | tx 06 ACK | rx 03 ETX*
+[11:21:11.896][S][text_sensor]: 'Display row 2' >> '-----(18.0)°C'
+[11:21:11.896][S][text_sensor]: 'Display row 4' >> '6.0            11:13'
+[11:21:12.121][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[11:21:12.181][I][nibe:616]: ex 00FA @429954243 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*

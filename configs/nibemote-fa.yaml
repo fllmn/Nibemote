@@ -1,0 +1,383 @@
+# nibemote2 — RE 10 TEMPERATURE-RESPONSE PROBE (emulator at 0x00FA, D4 skipped).
+#
+# Phase 1 (done 2026-12-17, capture captures/2026-12-17_00fa-armed.txt): the display
+# RENDERS at 00FA — rows 0x50-0x53 pushed, key/knob frames granted. 00FA is the Nibe
+# RE 10 room unit: panel-identical display hardware + wired temp sensor, reduced
+# function set (owner fact; docs/hypotheses.md §7).
+#
+# Phase 2a (done 2026-12-18, capture captures/2026-12-18_re10-probe-2a-id-sweep.txt):
+#   id sweep 0x05..0x14, temp fixed 21.5 C, elicited by Re-announce — STARVED:
+#   Re-announce does not elicit 0x33 pushes (only the arming event did; 36 ticks,
+#   1 push). The single answer (id 0x05) WAS granted + receipt-ACKed, and row 2
+#   filled "-14.9" with the parenthesized value moving 20.0 -> 18.0 — encoding
+#   unknown, effect not persistent (dashes returned at the next repaint).
+#
+# Phase 2c/2d (done 2026-12-18, captures ...-c-cmd33-echo.txt / ...-2d-cmd40-repeat.txt):
+#   cmd 0x33 echo answers are transport-ACKed but semantically ignored (all dashes) —
+#   the report channel is cmd 0x40. Under cmd 0x40 id 0x05 the decode is DETERMINISTIC
+#   (20.0->-9.0 x3, 21.5->-14.9 x2, -10.0->+6.5 x2, 30.0->dashes x2) and a value is
+#   shown exactly when answer data[2] >= 0x80 — the master reads data[2..3] as
+#   BIG-ENDIAN s16 and accepts negative values only. Repaint model: each room-screen
+#   repaint (~7 s cadence) shows the decode of the most recent report iff one arrived
+#   since the previous room repaint, else dashes. The mapping is NOT linear in any
+#   byte interpretation tried — denser valid-region points needed.
+#
+# Phase 2f (this build) — PIN THE VALIDITY BOUNDARY:
+#   Phase 2e mapped the decode (NTC divider on the BE u16 count) but left the
+#   validity boundary untested: counts u <= 0x80FF render dashes, u >= 0x9CFF
+#   render values. This list sweeps the gap from both sides:
+#   - positive temps 12.8..16.0 C (0.2 C steps) -> u = 0x8000..0xA000 (low byte 00)
+#   - negative temps -12.8..-10.0 C (0.2 C steps) -> u = 0x80FF..0x9CFF (low byte FF)
+#   - anchors/controls: 18.0, 20.0, 21.5, -5.0, 25.5 (known values), 0.0, 30.0 (dashes)
+#   Watch where dashes stop on each side; compare the boundary u* against
+#   candidate rules (fixed count vs temperature cutoff vs setpoint-2 = +16 C).
+#   RUN PROCEDURE: arm, navigate to Rumstemperatur by hand if needed (single Minus
+#   presses via HA, one per ~8 s), then let the sweep run (~6.5 min/rotation).
+#
+# Phase 2g (this build) — SETPOINT-RELATIVITY TEST VIA request_byte:
+#   Discovery (2026-12-18 ~13:05, evidence in captures/...-2g-pre-paren-model.txt):
+#   the parenthesized value on the room screen tracks data[1] of OUR OWN cmd-0x40
+#   frames: paren = 18.0 + (data[1]-0x67)/12 °C (exact at data[1] = 31, 55, 103,
+#   127 across 12-17 and 12-18 captures; owner confirms the knob sets the room
+#   temp setpoint on the room unit). Single knob frames sent today were ignored —
+#   the 5 s volunteer report stream overwrites them before the master's ~6.9 s
+#   cycle samples the latest frame (near-miss verified: 0.13 s). So the reports
+#   themselves must carry the byte: request_byte 0x67 -> 0x97 = paren 22.0
+#   (owner-approved 18->22 and back; 18.0 confirmed as the correct baseline).
+#   Sweep list extended downward (11.0..12.6 C -> u 0x6E00..0x7E00) because a
+#   paren-relative cutoff (~paren-3.2) would move from u~0x8300 to u~0x7737.
+#   Compare the dash boundary against the phase-2f run at paren 18.0.
+#
+# HOW TO RUN:
+#   1. SAFER STAGING: reconnect the physical panel first — it keeps 00F9 and the
+#      VVM300 keeps its display no matter what this probe does. Without the panel
+#      this ESP is the SOLE display: flashing this build silences 00F9 (possible
+#      "display missing" heating response, docs/bring-up.md) until
+#      configs/nibemote.yaml is re-flashed.
+#   2. Flash: make flash CONFIG=configs/nibemote-fa.yaml — boots UNARMED and silent,
+#      safe to sit on the bus next to the panel.
+#   3. Flip "Enable display emulation (00FA)"; the 10 s temperature sweep starts
+#      itself. Watch the logs (make logs CONFIG=configs/nibemote-fa.yaml) and
+#      http://nibemote-fa.local:8080/ (row 2 measured slot).
+#   4. Kill switch: the arm switch off = instant silence at 00FA. Reverting the
+#      display = re-flash configs/nibemote.yaml (00F9) and re-arm.
+#
+# Hardware/safety notes (10k pull-down on GPIO21, OTA display-loss window, unarmed
+# boot): see configs/nibemote.yaml — they apply unchanged here.
+
+substitutions:
+  name: nibemote-fa        # distinct name per config: the esphome config cache
+  friendly_name: "Nibe RE 10 temp probe"  # is keyed by name — sharing it flashed wrong binaries
+
+esphome:
+  name: ${name}
+  friendly_name: ${friendly_name}
+  comment: "Nibe RE 10 temperature-response probe at 0x00FA"
+  # boots UNARMED and silent; arming the switch opens the announce window + the id sweep
+
+esp32:
+  board: esp32-s3-devkitc-1
+  flash_size: 16MB
+  framework:
+    type: esp-idf
+
+external_components:
+  - source:
+      type: local
+      path: ../components
+
+rs485_bus:
+  - id: nibe_rs485
+    uart_num: 2              # UART1 is disabled by something in this build; UART2 proven
+    rx_pin: GPIO18
+    tx_pin: GPIO17
+    en_pin: GPIO21
+    baud_rate: 19200
+    gap_symbols: 4
+    active: true              # <-- this build transmits (arm switch gates it)
+    rx_buffer: 8192
+
+# Clock source kept for entropy/future D4 work; d4_reply is OFF (the RE 10 has no
+# clock role — owner fact, and the phase-1 capture showed no D4 at 00FA).
+time:
+  - platform: sntp
+    id: nibe_time
+    timezone: Europe/Stockholm  # VVM300 site local time
+
+nibe:
+  - id: nibe_bus
+    rs485_bus_id: nibe_rs485
+    # virtual display: http://nibemote-fa.local:8080/ — rows that arrive at 00FA show
+    # up here; row 2's `-----` dashes are the measured-temperature observable
+    display_web_port: 8080
+    # --- system clock (0xD4): SKIPPED for this probe (see header)
+    d4_reply: false
+    d4_tail: 0      # 0 = auto: day-of-week, Sunday=1 (docs/protocol.md);
+                    # nonzero pins the tail for experiments.
+    d4_time_id: nibe_time
+    role: emulator
+    address: 0x00FA        # <-- the poll id: answer 00FA (the RE 10 slot), never 00F9
+    request_byte: 0x67        # byte[1] of our request/key/report frames — the relayed
+                              # system value. PAREN MODEL (hypotheses.md §7, phase 2g
+                              # 2026-12-18): paren = 18.0 + (data[1]-0x67)/12 °C approx
+                              # (0.5 °C display quantization; 0x97 measured -> 21.5).
+                              # Phase 2g ran 0x97 (paren 21.5, owner-approved 18->22
+                              # test): boundary UNCHANGED -> cutoff is FIXED, not
+                              # paren-relative. Restored to 0x67 = 18.0 baseline
+                              # (owner-confirmed correct) after the test.
+    # RE 10 temperature-response probe (hypotheses.md 7): answer each master 0x33 push
+    # IN-WINDOW (receipt-slot ENQ, grant delivers the frame — the register-read path)
+    # with a candidate report frame: cmd <probe cmd>, data [id, request_byte, temp_lo, temp_hi]
+    # (LE s16 tenths in the final two bytes). The id sweeps via the interval below.
+    temp_probe: true
+    # No-key delivery path (phase 2e): volunteer the same report frame on granted polls,
+    # period-gated. Keys navigate the master's menu (Plus walks UP, Minus DOWN — phase 2e
+    # found Plus navigates too), so no key elicitation can keep the room screen current;
+    # volunteered frames leave it untouched and its ~7 s repaints render each report.
+    temp_probe_volunteer: true
+    temp_probe_volunteer_period_ms: 5000
+    # All wire timings (poll reply 2400 us, grant->frame 160 us, byte pacing
+    # 180 us, sender-close 670 us, push-receipt 15.4 ms, announce governor
+    # burst/breath 2/2, no-poll queue timeout 30 s) are FIXED, capture-measured
+    # constants in components/nibe/nibe_bus.h, each with its provenance note.
+    log_level: 1               # 0=summary, 1=line per exchange/frame, 2=+µs ledger
+
+text_sensor:
+  # decoded row-1 state: compressor running/off + fan speed A/B (nibe_codec::describe_symbol_state)
+  - platform: nibe
+    nibe_id: nibe_bus
+    compressor_state: true
+    name: "Compressor state"
+
+  - platform: nibe
+    nibe_id: nibe_bus
+    display_row: 2
+    name: "Display row 2"
+  - platform: nibe
+    nibe_id: nibe_bus
+    display_row: 3
+    name: "Display row 3"
+  - platform: nibe
+    nibe_id: nibe_bus
+    display_row: 4
+    name: "Display row 4"
+  - platform: nibe
+    nibe_id: nibe_bus
+    display_row: 1
+    name: "Display row 1 (symbols, hex)"
+
+sensor:
+  - platform: nibe
+    nibe_id: nibe_bus
+    counter: frames
+    name: "Frames OK"
+  - platform: nibe
+    nibe_id: nibe_bus
+    counter: frames_bad
+    name: "Frames bad checksum"
+  - platform: nibe
+    nibe_id: nibe_bus
+    counter: polls_own
+    name: "Polls to display"
+  - platform: nibe
+    nibe_id: nibe_bus
+    counter: anomalies
+    name: "Anomalies"
+
+binary_sensor:
+  - platform: nibe
+    nibe_id: nibe_bus
+    polled: true
+    name: "Display polled"
+  # decoded row-1 symbol strip (cmd 0x50) — see components/nibe/nibe_codec.cpp SYMBOL_BITS.
+  - platform: nibe
+    nibe_id: nibe_bus
+    symbol: compressor_running
+    name: "Compressor running"
+  - platform: nibe
+    nibe_id: nibe_bus
+    symbol: fan_speed_a
+    name: "Fan speed A"
+  - platform: nibe
+    nibe_id: nibe_bus
+    symbol: fan_speed_b
+    name: "Fan speed B"
+  - platform: nibe
+    nibe_id: nibe_bus
+    symbol: hot_water
+    name: "Hot water"
+  - platform: nibe
+    nibe_id: nibe_bus
+    symbol: hot_water_a
+    name: "Hot water A"
+  - platform: nibe
+    nibe_id: nibe_bus
+    symbol: pump
+    name: "Circulation pump"
+  - platform: nibe
+    nibe_id: nibe_bus
+    symbol: heating
+    name: "Heating system"
+  - platform: nibe
+    nibe_id: nibe_bus
+    symbol: defrost
+    name: "Defrost"
+
+# SAFETY STAGING: the emulator boots UNARMED — it answers nothing (behaves like
+# the passive sniffer). Only when you want the probe live do you flip this
+# switch: the engine arms AND starts the reannounce at 00FA (ENQ + the content
+# request 40 67 00 00, repeated until the first content row arrives, then the
+# panel's idle bare-ACK grammar), and the 10 s id sweep below starts. Turning it
+# off at any time is an instant kill switch; a reboot always returns to unarmed.
+# NOTE: this build never answers 00F9 — with the physical panel unplugged, arming
+# here does NOT restore the 00F9 display; revert by re-flashing configs/nibemote.yaml.
+switch:
+  - platform: nibe
+    nibe_id: nibe_bus
+    restore_mode: ALWAYS_OFF
+    id: arm_switch
+    name: "Enable display emulation (00FA)"
+
+button:
+  - platform: nibe
+    nibe_id: nibe_bus
+    key: plus
+    id: plus_button
+    name: "Display Plus"
+  - platform: nibe
+    nibe_id: nibe_bus
+    key: minus
+    id: minus_button
+    name: "Display Minus"
+  - platform: nibe
+    nibe_id: nibe_bus
+    key: enter
+    name: "Display Enter"
+  - platform: nibe
+    nibe_id: nibe_bus
+    announce: true
+    id: reannounce
+    name: "Re-announce display"
+
+number:
+  # the front-panel knob: value = placement (u8 0-255), queued as one
+  # cmd-0x40 event frame [03, placement, 00, 00] — unverified knob coding
+  # (docs/hypotheses.md).
+  - platform: nibe
+    nibe_id: nibe_bus
+    knob: true
+    name: "Display knob"
+    min_value: 0
+    max_value: 255
+    step: 1
+    icon: "mdi:tune-variant"
+
+  # --- RE 10 temperature probe parameters (hypotheses.md 7) -------------------
+  # Candidate id byte in the 0x33 answer frame — FIXED at 0x05 for the encoding
+  # solve (phase 2b); the id sweep resumes once the temp encoding is known.
+  # Settable by hand here.
+  - platform: nibe
+    nibe_id: nibe_bus
+    probe_id: true
+    id: probe_id_number
+    name: "Temp probe ID"
+    min_value: 0
+    max_value: 255
+    step: 1
+    icon: "mdi:identifier"
+
+  # The known test temperature in the answer frame's final two bytes (LE s16
+  # tenths): default 21.5 C = D7 00. Change it here to test other values.
+  - platform: nibe
+    nibe_id: nibe_bus
+    probe_temp: true
+    id: probe_temp_number
+    name: "Temp probe temperature"
+    min_value: -50
+    max_value: 80
+    step: 0.1
+    unit_of_measurement: "°C"
+    icon: "mdi:thermometer"
+
+  # The candidate report cmd byte (default 0x40 = the key-frame shape; try 0x33
+  # next if 0x40 is refused across the id sweep).
+  - platform: nibe
+    nibe_id: nibe_bus
+    probe_cmd: true
+    id: probe_cmd_number
+    name: "Temp probe cmd"
+    min_value: 0
+    max_value: 255
+    step: 1
+    icon: "mdi:code-braces"
+
+# --- RE 10 probe: BOUNDARY SWEEP (hypotheses.md 7, phases 2f/2g) ---------------
+# Fixed id 0x05, cmd 0x40; report volunteered on granted polls every 5 s
+# (temp_probe_volunteer) — no key presses, master stays on the room screen.
+# Every 10 s while armed: pin the next test temperature (list below). Display
+# model (phase 2e): the repaint at T renders the decode of the latest report
+# frame before T - 6.8 s. Bytes per value (LE s16 tenths -> BE u16 count u):
+#   low side (2g extension): 11.0->u 0x6E00 ... 12.6->u 0x7E00 (step 0x0200)
+#   positive side: 12.8->u 0x8000 ... 16.0->u 0xA000 (step 0x0200)
+#   negative side: -12.8->u 0x80FF ... -10.0->u 0x9CFF (step 0x0200)
+#   anchors: 18.0->B4 00 (-1.3)  20.0->C8 00 (-9.0)  21.5->D7 00 (-14.9)
+#            -5.0->CE FF (-11.6)  25.5->FF 00 (-67.8)  0.0->00 00 (dashes)
+#            30.0->2C 01 (dashes)
+# Phase 2f (request_byte 0x67, paren 18.0): boundary u* in (0x82FF, 0x8400],
+# cutoff ~+14.8 C. Phase 2g (request_byte 0x97, paren 21.5): boundary UNCHANGED
+# on both byte columns (00 and FF) over two full rotations -> cutoff FIXED,
+# not paren-relative. This build restores request_byte 0x67 (paren 18.0,
+# owner-confirmed baseline) and puts three 0x83-column tighteners first in the
+# list (13.1->u 0x8300, -12.5->u 0x83FF, 38.7->u 0x8301) to pin u* exactly.
+globals:
+  - id: probe_temp_counter
+    type: int
+    restore_value: no
+    initial_value: '0'
+
+interval:
+  - interval: 10s
+    then:
+      - if:
+          condition:
+            switch.is_on: arm_switch
+          then:
+            - number.set:
+                id: probe_temp_number
+                value: !lambda |-
+                  static const float vals[] = {
+                    13.1f, -12.5f, 38.7f,   // 2g-restore: 0x83-column boundary tighteners
+                    11.0f, 11.2f, 11.4f, 11.6f, 11.8f, 12.0f, 12.2f, 12.4f, 12.6f,
+                    12.8f, 13.0f, 13.2f, 13.4f, 13.6f, 13.8f, 14.0f, 14.2f, 14.4f,
+                    14.6f, 14.8f, 15.0f, 15.2f, 15.4f, 15.6f, 15.8f, 16.0f,
+                    -12.8f, -12.6f, -12.4f, -12.2f, -12.0f, -11.8f, -11.6f, -11.4f,
+                    -11.2f, -11.0f, -10.8f, -10.6f, -10.4f, -10.2f, -10.0f,
+                    18.0f, 20.0f, 21.5f, -5.0f, 25.5f, 0.0f, 30.0f
+                  };
+                  return vals[id(probe_temp_counter) % 51];
+            - logger.log:
+                format: "RE10 boundary tick: temp index %d of 51 (10 s dwell; id 0x05, cmd 0x40, volunteered)"
+                args: ['id(probe_temp_counter)']
+            - lambda: |-
+                id(probe_temp_counter) = (id(probe_temp_counter) + 1) % 51;
+
+logger:
+  level: DEBUG
+  hardware_uart: USB_CDC
+
+api:
+  reboot_timeout: 0s
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+  ap:
+    ssid: "${name} Fallback"
+
+captive_portal:
+
+web_server:
+  log: false
+
+ota:
+  - platform: esphome

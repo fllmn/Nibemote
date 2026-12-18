@@ -68,6 +68,21 @@ class NibeRegisterNumber : public number::Number, public Component {
  protected:
   NibeBus *hub_{nullptr};
 };
+
+/// Temp-probe number (RE 10 probe, hypotheses.md 7): one class, three modes set from Python —
+/// 0 = candidate id byte, 1 = temperature in C (stored on the hub as LE s16 tenths),
+/// 2 = report cmd byte. control() only records the value on the hub — no wire traffic by itself.
+class NibeProbeNumber : public number::Number, public Component {
+ public:
+  void setup() override;
+  void control(float value) override;
+  void set_hub(NibeBus *hub) { this->hub_ = hub; }
+  void set_probe_mode(uint8_t mode) { this->mode_ = mode; }
+
+ protected:
+  uint8_t mode_{0};
+  NibeBus *hub_{nullptr};
+};
 #endif
 
 #ifdef USE_SWITCH
@@ -224,6 +239,22 @@ class NibeBus : public Component, public ExchangeSink, public QueryContext {
   bool queue_key_number(uint8_t key, uint8_t value);
   /// Pin the probe register for the read button (number entity, task side).
   void set_register_address(uint8_t r) { this->register_addr_ = r; }
+  /// RE 10 temperature probe (hypotheses.md 7): config-time enable; the arm switch still gates all TX.
+  void set_temp_probe(bool on) { this->temp_probe_ = on; }
+  /// Candidate report frame for the 0x33 answer: cmd byte, id byte, temperature in tenths C.
+  void set_probe_cmd(uint8_t c) { this->probe_cmd_ = c; }
+  void set_probe_id(uint8_t id) { this->probe_id_ = id; }
+  void set_probe_temp_tenths(int16_t t) { this->probe_temp_tenths_ = t; }
+  uint8_t get_probe_cmd() const { return this->probe_cmd_; }
+  uint8_t get_probe_id() const { return this->probe_id_; }
+  int16_t get_probe_temp_tenths() const { return this->probe_temp_tenths_; }
+  /// Volunteer the candidate report frame on granted polls, period-gated (hypotheses.md 7):
+  /// the no-key delivery path — keys navigate the master's menu, this leaves the room
+  /// screen current so its ~7 s repaints render each report. Arm switch still gates TX.
+  void set_probe_volunteer(bool on, uint32_t period_ms) {
+    this->probe_report_query_.set_enabled(on);
+    this->probe_report_query_.set_period_ms(period_ms);
+  }
   /// Queue a register read — cmd 0x72, data `05 <reg>`, delivered on our next granted poll (emulator only).
   bool queue_register_read();
   /// Queue the 0x32 menu/state query, empty payload (emulator only; the outcome is the experiment).
@@ -257,6 +288,9 @@ class NibeBus : public Component, public ExchangeSink, public QueryContext {
   bool queue_has_once() override;
   uint32_t queue_used() override;
   uint8_t request_byte() const override { return this->request_byte_; }
+  uint8_t probe_cmd() const override { return this->probe_cmd_; }
+  uint8_t probe_id() const override { return this->probe_id_; }
+  int16_t probe_temp_tenths() const override { return this->probe_temp_tenths_; }
   /// queue tail after skipping expired repeatables (the peek the poll policy uses)
   uint32_t live_tail_();
 
@@ -337,6 +371,13 @@ class NibeBus : public Component, public ExchangeSink, public QueryContext {
   uint8_t request_byte_{0x88};          // relaid system value in cmd-40 frames
   uint8_t register_addr_{0};            // probe target pinned by the register-address number
 
+  // RE 10 temperature probe (hypotheses.md 7): answer master 0x33 pushes in-window with a
+  // candidate report frame — cmd <probe_cmd>, data [id, <relay>, temp_lo, temp_hi] (LE s16 tenths).
+  bool temp_probe_{false};
+  uint8_t probe_cmd_{0x40};             // candidate report cmd (0x40 = the key-frame shape)
+  uint8_t probe_id_{0x05};              // candidate id byte — swept over non-key codes
+  int16_t probe_temp_tenths_{215};      // known test value: 21.5 C
+
   // Delayed replies (mute-turnaround): armed in the RX ISR; fired by the tick (device) or loop (host).
   static constexpr uint8_t RP_NONE = 0, RP_CTRL = 1, RP_FRAME = 2;
   volatile uint32_t reply_fire_at_us_{0};  // 0 = nothing pending (µs since boot)
@@ -406,6 +447,7 @@ class NibeBus : public Component, public ExchangeSink, public QueryContext {
   KeyQuery key_query_;
   RegisterQuery register_query_;
   MenuStateQuery menu_state_query_;
+  ProbeReportQuery probe_report_query_;
   QueryScheduler scheduler_;
 
   // ---- exchange log (task side): one line per transfer window ----

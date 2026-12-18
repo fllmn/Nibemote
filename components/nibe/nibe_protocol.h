@@ -57,6 +57,8 @@ static constexpr uint8_t REG_PREFIX = 0x05;
 
 // one-shot menu/state query, seen master->panel only; the panel can send it as an experiment
 static constexpr uint8_t CMD_STATE_QUERY = 0x32;
+// master one-shot notification (empty payload); the RE 10 temp probe answers these in-window
+static constexpr uint8_t CMD_ONE_SHOT_33 = 0x33;
 
 // XOR-8 over cmd, sender, len and data. Pure/ISR-safe.
 static inline uint8_t checksum8(const uint8_t *data, size_t len) {

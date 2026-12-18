@@ -28,6 +28,11 @@ class QueryContext {
   virtual uint32_t queue_used() = 0;
   /// the relayed system value in cmd-0x40 frames (commands.md)
   virtual uint8_t request_byte() const = 0;
+  /// RE 10 probe report fields (hypotheses.md 7) — read live at pump time so the
+  /// number entities retarget the very next volunteered frame
+  virtual uint8_t probe_cmd() const = 0;
+  virtual uint8_t probe_id() const = 0;
+  virtual int16_t probe_temp_tenths() const = 0;
 };
 
 /// One outbound command: the frame it builds, when it repeats, what it means.
@@ -73,6 +78,26 @@ class MenuStateQuery : public Query {
  public:
   const char *name() const override { return "menu-state-0x32"; }
   bool ask(QueryContext &ctx);
+};
+
+/// RE 10 temperature-report volunteer (hypotheses.md 7): repeats the candidate report
+/// frame `cmd <probe_cmd> data [id, <relay>, lo, hi]` on granted polls, period-gated.
+/// No key press is involved — keys navigate the master's menu (phase 2e), so this is
+/// the only delivery path that leaves the room screen current and its ~7 s repaints
+/// rendering each report. Fields are read live from the context at pump time.
+class ProbeReportQuery : public Query {
+ public:
+  const char *name() const override { return "probe-report"; }
+  void set_enabled(bool on) { this->enabled_ = on; }
+  void set_period_ms(uint32_t ms) { this->period_ms_ = ms; }
+  bool enabled() const { return this->enabled_; }
+  uint32_t period_ms() const { return this->period_ms_; }
+  bool pump(QueryContext &ctx) override;
+
+ private:
+  bool enabled_{false};
+  uint32_t period_ms_{5000};
+  uint32_t last_ms_{0};  // 0 = never sent (millis() is ~0 only at boot)
 };
 
 /// Repeat scheduling and the poll-reply policy: ENQ iff something is deliverable,

@@ -10,6 +10,9 @@ DEPENDENCIES = ["nibe", "number"]
 
 CONF_KNOB = "knob"  # true: the front-panel knob placement number
 CONF_REGISTER_ADDRESS = "register_address"  # true: pins the 0x72 read target for the read button
+CONF_PROBE_ID = "probe_id"  # true: candidate id byte in the 0x33 answer frame (RE 10 probe)
+CONF_PROBE_TEMP = "probe_temp"  # true: known test temperature, degrees C (0.1 step)
+CONF_PROBE_CMD = "probe_cmd"  # true: candidate report cmd byte (default 0x40, the key-frame shape)
 
 # Front-panel knob: value = placement (u8); control() queues [KEY_KNOB, placement, 0, 0] (commands.md).
 # data[1] carries the placement where keys/requests relay the system byte.
@@ -24,11 +27,23 @@ NibeKnobNumber = nibe_ns.class_("NibeKnobNumber", number.Number, cg.Component)
 # a 0x72 `05 <reg>` frame (commands.md "Register scheme"). No wire traffic by itself.
 NibeRegisterNumber = nibe_ns.class_("NibeRegisterNumber", number.Number, cg.Component)
 
+# Temp-probe number (RE 10 probe, hypotheses.md 7): ONE class, three modes set from Python —
+# probe_id (candidate id byte), probe_temp (degrees C, stored as LE s16 tenths), probe_cmd
+# (candidate report cmd byte). control() only records the value on the hub — no wire traffic
+# by itself; the 0x33 answer branch reads them when a push arrives.
+NibeProbeNumber = nibe_ns.class_("NibeProbeNumber", number.Number, cg.Component)
+
 
 def _validate(config):
-    picked = [k for k in (CONF_KNOB, CONF_REGISTER_ADDRESS) if k in config]
+    picked = [
+        k
+        for k in (CONF_KNOB, CONF_REGISTER_ADDRESS, CONF_PROBE_ID, CONF_PROBE_TEMP, CONF_PROBE_CMD)
+        if k in config
+    ]
     if len(picked) != 1:
-        raise cv.Invalid(f"specify exactly one of knob, register_address (got {picked})")
+        raise cv.Invalid(
+            f"specify exactly one of knob, register_address, probe_id, probe_temp, probe_cmd (got {picked})"
+        )
     return config
 
 
@@ -54,6 +69,9 @@ def _schema(cls, mode):
 CONFIG_SCHEMA = cv.Any(
     _schema(NibeKnobNumber, {cv.Required(CONF_KNOB): True}),
     _schema(NibeRegisterNumber, {cv.Required(CONF_REGISTER_ADDRESS): True}),
+    _schema(NibeProbeNumber, {cv.Required(CONF_PROBE_ID): True}),
+    _schema(NibeProbeNumber, {cv.Required(CONF_PROBE_TEMP): True}),
+    _schema(NibeProbeNumber, {cv.Required(CONF_PROBE_CMD): True}),
 )
 
 
@@ -70,3 +88,9 @@ async def to_code(config):
 
     hub = await cg.get_variable(config[CONF_NIBE_ID])
     cg.add(var.set_hub(hub))
+    if CONF_PROBE_ID in config:
+        cg.add(var.set_probe_mode(0))
+    elif CONF_PROBE_TEMP in config:
+        cg.add(var.set_probe_mode(1))
+    elif CONF_PROBE_CMD in config:
+        cg.add(var.set_probe_mode(2))

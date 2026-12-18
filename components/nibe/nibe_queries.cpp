@@ -24,6 +24,20 @@ bool MenuStateQuery::ask(QueryContext &ctx) {
   return ctx.send(CMD_STATE_QUERY, data, sizeof(data), Repeat::NO);
 }
 
+bool ProbeReportQuery::pump(QueryContext &ctx) {
+  if (!this->enabled_)
+    return false;
+  const uint32_t now = millis();
+  if (this->last_ms_ != 0 && now - this->last_ms_ < this->period_ms_)
+    return false;
+  const int16_t t = ctx.probe_temp_tenths();
+  uint8_t data[4] = {ctx.probe_id(), ctx.request_byte(), (uint8_t) (t & 0xFF), (uint8_t) (t >> 8)};
+  if (!ctx.send(ctx.probe_cmd(), data, sizeof(data), Repeat::NO))
+    return false;
+  this->last_ms_ = now;
+  return true;
+}
+
 void QueryScheduler::refill(QueryContext &ctx) {
   if (ctx.queue_has_once())
     return;  // a real answer goes first — requests pause while it is queued

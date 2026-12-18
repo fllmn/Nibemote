@@ -12,7 +12,7 @@ DEVICE  ?= 10.42.0.131             # the Waveshare ESP32-S3 on the bus (network 
 CONFIG  ?= configs/nibemote.yaml  # default flash/logs target: the display emulator
 
 DEVICE_CONFIGS := nibemote nibemote-sniffer
-ALL_CONFIGS    := $(DEVICE_CONFIGS) nibemote-host
+ALL_CONFIGS    := $(DEVICE_CONFIGS) nibemote-host nibemote-fa
 
 .DEFAULT_GOAL := help
 .PHONY: help env validate compile sim gate test iram-audit flash flash-emulator flash-sniffer logs clean distclean

@@ -20,6 +20,9 @@ CONF_D4_REPLY = "d4_reply"
 CONF_D4_TAIL = "d4_tail"
 CONF_D4_TIME_ID = "d4_time_id"
 CONF_REQUEST_BYTE = "request_byte"
+CONF_TEMP_PROBE = "temp_probe"  # RE 10 probe: answer master 0x33 pushes in-window (hypotheses.md 7)
+CONF_TEMP_PROBE_VOLUNTEER = "temp_probe_volunteer"  # ...or volunteer the report on granted polls (no key)
+CONF_TEMP_PROBE_VOLUNTEER_PERIOD_MS = "temp_probe_volunteer_period_ms"
 
 ROLE_PASSIVE = "passive"
 ROLE_EMULATOR = "emulator"
@@ -52,6 +55,13 @@ CONFIG_SCHEMA = cv.All(
             cv.Optional(CONF_D4_TIME_ID): cv.use_id("time.RealTimeClock"),
             # request/key data[1]: the relaid system value (commands.md) — set to the observed byte for probes
             cv.Optional(CONF_REQUEST_BYTE, default=0x88): cv.int_range(min=0, max=0xFF),
+            # RE 10 temperature probe: answer master 0x33 pushes in-window with a candidate
+            # report frame (cmd/id/temp from the probe numbers) — hypotheses.md 7
+            cv.Optional(CONF_TEMP_PROBE, default=False): cv.boolean,
+            # ...or volunteer the same report frame on granted polls, period-gated — the
+            # no-key delivery path (keys navigate the master's menu; hypotheses.md 7)
+            cv.Optional(CONF_TEMP_PROBE_VOLUNTEER, default=False): cv.boolean,
+            cv.Optional(CONF_TEMP_PROBE_VOLUNTEER_PERIOD_MS, default=5000): cv.int_range(min=1000, max=60000),
             # 0 = 10s summary, 1 = + one line per exchange, 2 = + per-event wire detail
             cv.Optional(CONF_NIBE_LOG_LEVEL, default=1): cv.int_range(min=0, max=2),
         }
@@ -77,4 +87,7 @@ async def to_code(config):
         clock = await cg.get_variable(config[CONF_D4_TIME_ID])
         cg.add(var.set_time_source(clock))
     cg.add(var.set_request_byte(config[CONF_REQUEST_BYTE]))
+    cg.add(var.set_temp_probe(config[CONF_TEMP_PROBE]))
+    cg.add(var.set_probe_volunteer(config[CONF_TEMP_PROBE_VOLUNTEER],
+                                   config[CONF_TEMP_PROBE_VOLUNTEER_PERIOD_MS]))
     cg.add(var.set_log_level(config[CONF_NIBE_LOG_LEVEL]))

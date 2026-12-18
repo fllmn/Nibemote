@@ -35,6 +35,14 @@ value.
 | 0x72 / 0x76 | both | `05 <reg>` / `05 <reg> <val>` | register read / write |
 | 0xD4 | master -> panel | empty | clock query (7-byte BCD answer) |
 
+## Room unit slot 0x00FA (RE 10)
+
+| cmd | direction | payload | meaning |
+|---|---|---|---|
+| 0x50 / 0x51 / 0x52 / 0x53 | master -> RE 10 | as panel | rows 1-4 repainted into the RE 10 slot |
+| 0x33 | master -> RE 10 | empty | one-shot notification, receipt-ACKed |
+| 0x40 | RE 10 -> master | `[key, <relay>, 00, 00]` | key / knob events, granted |
+
 ## Row 1 symbol strip (cmd 0x50)
 
 Three bytes, bit 7 = leftmost. `nibe_codec.cpp` `SYMBOL_BITS` is the decode table; the confirmed bits

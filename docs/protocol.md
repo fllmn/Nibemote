@@ -16,7 +16,7 @@ marking table: [hypotheses.md](hypotheses.md).
 | 0x00F9 | display card (this project emulates it) |
 | 0x00F5 | relay board |
 | 0x00F1 | accessory |
-| 0x00FA | boot-scan target |
+| 0x00FA | RE 10 room unit — panel-identical display hardware + wired temp sensor |
 | 0x41C9 | F2025 heat pump |
 
 ## Grammar
@@ -75,9 +75,18 @@ is bus powered.
    within one ~520 ms backoff poll and re-runs the request cycle; the
    master needs no reboot.
 
+## The room unit slot (0x00FA)
+
+The RE 10 room unit: panel-identical display hardware at a different
+address, with a wired temperature sensor and a reduced function set. The
+master polls the slot at boot and in steady state (~0.6 s cadence). A node
+answering there with panel grammar gets the row pushes (0x50-0x53) and 0x33
+one-shot notifications in its slot, and its cmd-0x40 key/knob frames are
+granted; row 2 uses the temperature format `-----(<setpoint>).C`.
+
 ## The clock
 
-The master queries 0xD4 every ~64 s. The panel owns the system clock and
-answers with 7 bytes BCD `yy mm dd hh mm ss <day-of-week>` (Sunday=1);
-row 4 shows this clock. Answering is opt-in in the emulator (see
-`d4_reply`) and uses NTP-synced time.
+The master queries 0xD4 every ~64 s, in the panel slot (0x00F9). The panel
+owns the system clock and answers with 7 bytes BCD `yy mm dd hh mm ss
+<day-of-week>` (Sunday=1); row 4 shows this clock. Answering is opt-in in
+the emulator (see `d4_reply`) and uses NTP-synced time.

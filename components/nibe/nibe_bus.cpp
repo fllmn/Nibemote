@@ -375,6 +375,7 @@ void NibeBus::setup() {
   this->scheduler_.add(&this->key_query_);
   this->scheduler_.add(&this->register_query_);
   this->scheduler_.add(&this->menu_state_query_);
+  this->scheduler_.add(&this->probe_report_query_);
   ESP_LOGCONFIG(TAG, "NibeBus: %s role, address %04X", this->role_name(), this->my_addr_);
 #ifdef USE_ESP32
   if (!this->emulator_intent_ || !this->transmit_capable_())
@@ -943,6 +944,25 @@ void NibeBus::on_frame(uint32_t ts, uint8_t cmd, uint16_t sender, const uint8_t 
       }
     }
   }
+  // RE 10 temperature probe (hypotheses.md 7): a master 0x33 push gets an in-window answer — the
+  // receipt slot ENQs and the grant delivers this candidate report frame (the register-read path):
+  // cmd <probe_cmd>, data [id, <relay>, temp_lo, temp_hi] — LE s16 tenths in the final two bytes.
+  if (!answered && in_our_slot && this->emulating() && this->temp_probe_ && sender == ADDR_VVM300 &&
+      cmd == CMD_ONE_SHOT_33) {
+    const int16_t t = this->probe_temp_tenths_;
+    uint8_t data[4] = {this->probe_id_, this->request_byte_, (uint8_t) (t & 0xFF), (uint8_t) (t >> 8)};
+    uint8_t frame[TX_FRAME_MAX];
+    size_t n = build_frame(frame, sizeof(frame), this->probe_cmd_, this->my_addr_, data, sizeof(data));
+    if (n > 1 && n <= sizeof(this->answer_buf_)) {
+      for (size_t i = 0; i < n; i++)
+        this->answer_buf_[i] = frame[i];
+      this->answer_len_ = (uint8_t) n;
+      __atomic_store_n(&this->answer_pending_, true, __ATOMIC_RELEASE);
+      answered = true;
+      ESP_LOGI(TAG, "master 0x33: answering cmd 0x%02X id 0x%02X temp %d tenths-C data %02X %02X %02X %02X",
+               (unsigned) this->probe_cmd_, (unsigned) this->probe_id_, (int) t, data[0], data[1], data[2], data[3]);
+    }
+  }
   if (in_our_slot && !answered)
     __atomic_store_n(&this->answer_pending_, false, __ATOMIC_RELAXED);  // no answer owed for this push
 
@@ -1091,6 +1111,12 @@ void NibeBus::dump_config() {
   ESP_LOGCONFIG(TAG, "  0xD4 clock answer: %s, tail 0x%02X (0=auto: day-of-week, Sunday=1; "
                 "answers only when the clock is valid)",
                 this->d4_reply_ ? "ENABLED" : "off", (unsigned) this->d4_tail_);
+  ESP_LOGCONFIG(TAG, "  0x33 temp probe: %s, cmd 0x%02X id 0x%02X temp %d tenths-C (hypotheses.md 7)",
+                this->temp_probe_ ? "ENABLED" : "off", (unsigned) this->probe_cmd_,
+                (unsigned) this->probe_id_, (int) this->probe_temp_tenths_);
+  ESP_LOGCONFIG(TAG, "  probe volunteer: %s, period %u ms (no-key delivery path, hypotheses.md 7)",
+                this->probe_report_query_.enabled() ? "ENABLED" : "off",
+                (unsigned) this->probe_report_query_.period_ms());
 }
 
 #ifdef USE_SWITCH
@@ -1150,6 +1176,35 @@ void NibeRegisterNumber::control(float value) {
   uint8_t reg = (uint8_t) (long) lroundf(value);
   this->hub_->set_register_address(reg);
   this->publish_state((float) reg);  // local record; no bus traffic until the read button
+}
+
+void NibeProbeNumber::setup() {
+  // echo the hub's current probe values so HA shows them before the first change
+  if (this->mode_ == 1)
+    this->publish_state(this->hub_->get_probe_temp_tenths() / 10.0f);
+  else if (this->mode_ == 2)
+    this->publish_state((float) this->hub_->get_probe_cmd());
+  else
+    this->publish_state((float) this->hub_->get_probe_id());
+}
+
+void NibeProbeNumber::control(float value) {
+  const float lo = this->traits.get_min_value();
+  const float hi = this->traits.get_max_value();
+  value = value < lo ? lo : (value > hi ? hi : value);
+  if (this->mode_ == 1) {
+    const int16_t tenths = (int16_t) lroundf(value * 10.0f);
+    this->hub_->set_probe_temp_tenths(tenths);
+    this->publish_state(tenths / 10.0f);
+  } else if (this->mode_ == 2) {
+    const uint8_t c = (uint8_t) (long) lroundf(value);
+    this->hub_->set_probe_cmd(c);
+    this->publish_state((float) c);
+  } else {
+    const uint8_t id = (uint8_t) (long) lroundf(value);
+    this->hub_->set_probe_id(id);
+    this->publish_state((float) id);  // local record; the 0x33 answer uses it when a push arrives
+  }
 }
 #endif  // USE_NUMBER
 

@@ -13,6 +13,11 @@ _Avoid_: host, controller, server
 The display unit on the bus that this project impersonates.
 _Avoid_: display card, HMI, handset
 
+**Room unit**:
+The Nibe RE 10 on address 0x00FA: panel-identical display hardware with a
+wired temperature sensor and a reduced function set.
+_Avoid_: second display, remote panel, extra panel
+
 **Emulator**:
 The mode in which this project answers polls and transmits as the panel.
 _Avoid_: active mode, master mode
