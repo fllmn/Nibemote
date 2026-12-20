@@ -1,7 +1,7 @@
 # Nibemote
 
-Vocabulary for the Nibe internal bus as this project works with it: a device that
-impersonates the panel, on a capture path that runs whether or not it is impersonating.
+Vocabulary for the Nibe internal bus as this project works with it: a device that observes
+bus traffic independently and can optionally impersonate one selected node profile.
 
 ## Language
 
@@ -18,12 +18,19 @@ The Nibe RE 10 on address 0x00FA: panel-identical display hardware with a
 wired temperature sensor and a reduced function set.
 _Avoid_: second display, remote panel, extra panel
 
+**Node profile**:
+The identity and behavior associated with one kind of emulated node: the panel or the room unit.
+It does not define which other nodes the sniffer can observe.
+_Avoid_: node type, device mode, firmware variant
+
 **Emulator**:
-The mode in which this project answers polls and transmits as the panel.
+The mode in which this project answers polls and transmits as the selected node profile.
 _Avoid_: active mode, master mode
 
 **Sniffer**:
-The recording of every byte on the bus. It runs whether or not the emulator is on.
+The always-on, profile-independent observation of bus traffic. It records bytes and decodes
+frames from other nodes, including the master, heat pump, relay board, accessory, and physical
+display nodes. It runs whether or not the emulator is on; it is not an unactivated emulator.
 _Avoid_: passive mode, capture mode, tap, monitor
 
 **Exchange**:
@@ -43,14 +50,14 @@ The addressed, length-tagged, checksummed unit of data a node sends inside an ex
 _Avoid_: packet, message
 
 **Query**:
-A command the panel sends to the master, with the payload it carries and the rule for
+A command the emulated node sends to the master, with the payload it carries and the rule for
 sending it again.
 _Avoid_: probe, request (the content request is one query among others), command
 (the command byte is part of a query)
 
 **Answer**:
 The frame a query is met with, when it is met with one. Not every query is answered.
-_Avoid_: reply (the panel's reply to a poll is a different thing), response
+_Avoid_: reply (the node's reply to a poll is a different thing), response
 
 **Outcome**:
 How a query ends: an answer, a NAK, a refusal, or silence.
@@ -66,10 +73,10 @@ understood.
 _Avoid_: error, rejection
 
 **Our slot**:
-The exchanges in which the master polls the panel's address.
+The exchanges in which the master polls the selected node's address.
 _Avoid_: display slot, our turn
 
 **Screen state**:
-What the panel is showing: the three text rows, the row-1 symbol strip, and the knob's
+What the selected node is showing: the three text rows, the row-1 symbol strip, and the knob's
 placement.
 _Avoid_: display state, UI state, snapshot

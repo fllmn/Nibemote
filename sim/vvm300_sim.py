@@ -62,7 +62,7 @@ BOOT_DELAY_S = 3.0   # master boot (real VVM300 is much slower; shrunk for tests
 POLL_PERIOD_S = 0.1   # wire-ish bus cycle while polling through the boot
 
 ADDR_VVM_CPU = 0x000A
-ADDR_DISPLAY = 0x00F9
+ADDR_PANEL = 0x00F9
 ADDR_F2025 = 0x41C9
 ACK, ENQ, ETX = 0x06, 0x05, 0x03
 
@@ -81,7 +81,7 @@ def frame(cmd: int, sender: int, data: bytes) -> bytes:
     return body + bytes([xor8(body)])
 
 
-REQUEST_FRAME = frame(0x40, ADDR_DISPLAY, bytes.fromhex("40 88 00 00"))
+REQUEST_FRAME = frame(0x40, ADDR_PANEL, bytes.fromhex("40 88 00 00"))
 
 
 class Master:
@@ -132,14 +132,14 @@ class Master:
 
 
 def expect_ack(m: Master, label: str) -> int:
-    resp = m.poll(ADDR_DISPLAY)
+    resp = m.poll(ADDR_PANEL)
     m.check(f"{label}: display answers ACK", resp == ACK, hex(resp))
     return resp
 
 
 def expect_enq_frame(m: Master, label: str, expected: bytes) -> int:
     """We polled, the display wants to send: ENQ -> grant -> frame -> receipt ACK -> ETX."""
-    resp = m.poll(ADDR_DISPLAY)
+    resp = m.poll(ADDR_PANEL)
     m.check(f"{label}: display answers ENQ", resp == ENQ, hex(resp))
     if resp != ENQ:
         return resp
@@ -158,7 +158,7 @@ def expect_enq_frame(m: Master, label: str, expected: bytes) -> int:
 def read_panel_register(m: Master, label: str, reg: int, value: int) -> None:
     """Master reads a panel register (its boot sweep does 0x40..0xBF one by one).
     The panel answers in-window: the delayed receipt slot carries ENQ, the grant the frame."""
-    resp = m.poll(ADDR_DISPLAY)
+    resp = m.poll(ADDR_PANEL)
     m.check(f"{label}: display answers bare ACK", resp == ACK, hex(resp))
     if resp != ACK:
         return
@@ -169,7 +169,7 @@ def read_panel_register(m: Master, label: str, reg: int, value: int) -> None:
         return
     m.send(bytes([ACK]))  # grant
     ok, raw = m.read_frame()
-    want = frame(0x72, ADDR_DISPLAY, bytes([0x05, reg, value]))
+    want = frame(0x72, ADDR_PANEL, bytes([0x05, reg, value]))
     m.check(f"{label}: frame checksum ok", ok, raw.hex(" "))
     m.check(f"{label}: frame bytes", raw == want, f"got {raw.hex(' ')}, want {want.hex(' ')}")
     m.send(bytes([ACK]))  # receipt
@@ -183,7 +183,7 @@ def push_after_enq(m: Master, label: str, cmd: int, data: bytes, max_bare: int =
     with the master's ETX. The announce governor breathes: the ENQ may be a
     couple of bare-ACK polls away, so wait for the next request burst."""
     for _ in range(max_bare + 2):
-        resp = m.poll(ADDR_DISPLAY)
+        resp = m.poll(ADDR_PANEL)
         if resp == ENQ:
             break
         m.check(f"{label}: waiting poll answers bare ACK", resp == ACK, hex(resp))
@@ -199,7 +199,7 @@ def push_after_enq(m: Master, label: str, cmd: int, data: bytes, max_bare: int =
 def push_after_ack(m: Master, label: str, cmd: int, data: bytes) -> None:
     """Content pushed into a bare-ACK slot (protocol.md: the remaining rows
     land unprompted once the display has stopped requesting)."""
-    resp = m.poll(ADDR_DISPLAY)
+    resp = m.poll(ADDR_PANEL)
     m.check(f"{label}: display answers bare ACK", resp == ACK, hex(resp))
     m.send(frame(cmd, ADDR_VVM_CPU, data))
     ack = m.recv(1)[0]
@@ -212,7 +212,7 @@ def grant_until_frame(m: Master, label: str, expected: bytes, max_frames: int = 
     surfaces; asserts every intermediate frame is the request frame."""
     requests = 0
     for i in range(max_frames):
-        resp = m.poll(ADDR_DISPLAY)
+        resp = m.poll(ADDR_PANEL)
         if resp != ENQ:
             m.check(f"{label}: display answers ENQ", False, f"got {hex(resp)} at cycle {i}")
             return requests
@@ -237,7 +237,7 @@ def wait_enq_frame(m: Master, label: str, expected: bytes, timeout: float = 30.0
     """Poll until the display wants to send (it may bare-ACK at idle while waiting)."""
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
-        resp = m.poll(ADDR_DISPLAY)
+        resp = m.poll(ADDR_PANEL)
         if resp == ENQ:
             break
     else:
@@ -259,7 +259,7 @@ def clock_report_round(m: Master) -> None:
     decoded time must land within seconds; the tail is the configured byte."""
     resp = None
     for _ in range(30):  # the answer is a REAL frame: ENQ comes at once,
-        resp = m.poll(ADDR_DISPLAY)  # never a governor breath poll
+        resp = m.poll(ADDR_PANEL)  # never a governor breath poll
         if resp == ENQ:
             break
         m.check("clock round: waiting poll answers bare ACK", resp == ACK, hex(resp))
@@ -345,7 +345,7 @@ def queue_overflow_bist(m: Master, queries: int = 12) -> None:
 
     drained = []
     for _ in range(queries + 2):
-        resp = m.poll(ADDR_DISPLAY)
+        resp = m.poll(ADDR_PANEL)
         if resp != ENQ:
             m.check("overflow drain: queue ends bare-ACK empty", resp == ACK, hex(resp))
             break
@@ -413,7 +413,7 @@ def main() -> int:
     #         and pushes the menu request in; the reply surfaces behind the
     #         leftover request frames (granted one by one)
     push_after_enq(m, "menu request 0x62 into the ENQ slot", 0x62, b"")
-    grant_until_frame(m, "menu reply 0F", frame(0x62, ADDR_DISPLAY, b"\x0f"), max_frames=8)
+    grant_until_frame(m, "menu reply 0F", frame(0x62, ADDR_PANEL, b"\x0f"), max_frames=8)
 
     # ---- C. content, wire shape (protocol.md): row 0x50 (symbols)
     #         lands mid-request-phase and must NOT end it; row 2 (0x51) is the
@@ -449,7 +449,7 @@ def main() -> int:
     expect_ack(m, "next own poll answered")
 
     # the firmware's on_boot script presses Enter ~25 s after boot
-    wait_enq_frame(m, "key enter", frame(0x40, ADDR_DISPLAY, bytes([0x04, 0x88, 0x00, 0x00])),
+    wait_enq_frame(m, "key enter", frame(0x40, ADDR_PANEL, bytes([0x04, 0x88, 0x00, 0x00])),
                    timeout=30)  # data[1] = the relaid system byte (commands.md)
 
     # corrupted frame in our slot -> NO receipt ACK (silence), but the parser
@@ -472,7 +472,7 @@ def main() -> int:
     # [03, C8, 00, 00] — the knob event (hypotheses.md); this bench check
     # pins the frame the engine emits
     wait_enq_frame(m, "knob placement 200",
-                   frame(0x40, ADDR_DISPLAY, bytes([0x03, 0xC8, 0x00, 0x00])), timeout=40)
+                   frame(0x40, ADDR_PANEL, bytes([0x03, 0xC8, 0x00, 0x00])), timeout=40)
 
     # ---- E. outbound-queue overflow regression (queue_frame_ full check):
     #         12 clock answers queued with polls paused; exactly the first 8

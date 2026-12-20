@@ -409,13 +409,17 @@ void NibeBus::setup() {
   this->parser_.set_sink(this);
   this->parser_.set_address(this->my_addr_);
   this->scheduler_.set_fill_target(TX_QUEUE_N / 2);
-  this->scheduler_.add(&this->content_query_);
-  this->scheduler_.add(&this->key_query_);
-  this->scheduler_.add(&this->register_query_);
-  this->scheduler_.add(&this->menu_state_query_);
-  this->scheduler_.add(&this->probe_report_query_);
-  ESP_LOGCONFIG(TAG, "NibeBus: %s role, address %04X", this->role_name(),
-                this->my_addr_);
+  if (this->profile_.allow_content_request)
+    this->scheduler_.add(&this->content_query_);
+  if (this->profile_.allow_panel_controls) {
+    this->scheduler_.add(&this->key_query_);
+    this->scheduler_.add(&this->register_query_);
+    this->scheduler_.add(&this->menu_state_query_);
+  }
+  if (this->profile_.allow_temperature_report)
+    this->scheduler_.add(&this->probe_report_query_);
+  ESP_LOGCONFIG(TAG, "NibeBus: profile %s, %s role, address %04X",
+                this->profile_.name, this->role_name(), this->my_addr_);
 #ifdef USE_ESP32
   if (!this->emulator_intent_ || !this->transmit_capable_())
     return;  // sniffer builds never pace replies: skip the 125 us tick entirely
@@ -470,9 +474,16 @@ bool NibeBus::send(uint8_t cmd, const uint8_t* data, size_t len,
 }
 
 bool NibeBus::queue_raw_(const uint8_t* frame, size_t len) {
-  // armed-only escape hatch for experiments (web raw-frame field): bytes go out
-  // as given, checksum included — it is as powerful as a shell on the bus,
-  // which is why the arm gate applies.
+  // Armed-only panel experiment escape hatch. Arbitrary bytes are not part of
+  // the room-unit profile's proven grammar, so that profile never exposes this
+  // path.
+  if (!this->profile_.allow_raw_experiments) {
+    ESP_LOGW(TAG, "profile %s has no raw-frame experiment path",
+             this->profile_.name);
+    return false;
+  }
+  // checksum included — it is as powerful as a shell on the bus, which is why
+  // the arm gate applies.
   if (!this->emulating()) {
     ESP_LOGW(TAG, "role is %s: raw frame not queued (refuses to transmit)",
              this->role_name());
@@ -519,6 +530,12 @@ bool NibeBus::queue_key(uint8_t key) {
 }
 
 bool NibeBus::queue_key_number(uint8_t key, uint8_t value) {
+  if (!this->profile_.allow_panel_controls) {
+    ESP_LOGW(TAG,
+             "profile %s has no panel key/knob control: key 0x%02X not queued",
+             this->profile_.name, key);
+    return false;
+  }
   if (!this->emulating()) {
     ESP_LOGW(
         TAG,
@@ -530,6 +547,11 @@ bool NibeBus::queue_key_number(uint8_t key, uint8_t value) {
 }
 
 bool NibeBus::queue_register_read() {
+  if (!this->profile_.allow_panel_controls) {
+    ESP_LOGW(TAG, "profile %s has no panel register control: read not queued",
+             this->profile_.name);
+    return false;
+  }
   if (!this->emulating()) {
     ESP_LOGW(
         TAG,
@@ -545,6 +567,12 @@ bool NibeBus::queue_register_read() {
 }
 
 bool NibeBus::queue_state_query() {
+  if (!this->profile_.allow_panel_controls) {
+    ESP_LOGW(TAG,
+             "profile %s has no panel menu-state control: query not queued",
+             this->profile_.name);
+    return false;
+  }
   if (!this->emulating()) {
     ESP_LOGW(TAG,
              "role is %s: state query 0x32 not queued (refuses to transmit)",
@@ -558,6 +586,11 @@ bool NibeBus::queue_state_query() {
 }
 
 bool NibeBus::trigger_announce() {
+  if (!this->profile_.allow_content_request) {
+    ESP_LOGW(TAG, "profile %s has no content-request behavior",
+             this->profile_.name);
+    return false;
+  }
   if (!this->emulating()) return false;
   // fresh request cycle after re-arm: the repeat pump re-runs until the first
   // content row
@@ -760,7 +793,7 @@ void NibeBus::on_poll(uint32_t ts, uint16_t addr) {
   this->ex_start_(ts, addr);  // a poll opens a transfer window
   // a poll to another node closes any pending register pairing (the answer
   // stays in its node's turn)
-  this->reg_pairing_.poll(addr);
+  this->observer_.on_poll(addr);
   char tail[28];
   this->tail_(ts, tail, sizeof(tail));
   if (addr != this->my_addr_) {
@@ -838,6 +871,21 @@ void NibeBus::on_frame_bad(uint32_t ts, uint8_t cmd, uint16_t sender,
            tail);
 }
 
+bool NibeBus::stage_answer_(uint8_t cmd, const uint8_t* data, size_t len) {
+  uint8_t frame[TX_FRAME_MAX];
+  const size_t n =
+      build_frame(frame, sizeof(frame), cmd, this->my_addr_, data, len);
+  if (n <= 1 || n > sizeof(this->answer_buf_)) return false;
+  for (size_t i = 0; i < n; i++) this->answer_buf_[i] = frame[i];
+  this->answer_len_ = (uint8_t)n;
+  __atomic_store_n(&this->answer_pending_, true, __ATOMIC_RELEASE);
+  return true;
+}
+
+void NibeBus::clear_answer_() {
+  __atomic_store_n(&this->answer_pending_, false, __ATOMIC_RELAXED);
+}
+
 void NibeBus::on_frame(uint32_t ts, uint8_t cmd, uint16_t sender,
                        const uint8_t* payload, uint8_t len, bool in_our_slot) {
   char tail[28];
@@ -862,17 +910,7 @@ void NibeBus::on_frame(uint32_t ts, uint8_t cmd, uint16_t sender,
     uint8_t row = cmd - CMD_ROW_BASE + 1;
     if (row >= 2) {  // rows 2..4: latin-1 text, NUL padded
       bool first_content = !this->screen_.any();
-      std::string text;
-      text.reserve(n + 4);
-      for (int i = 0; i < n && payload[i] != 0; i++) {
-        uint8_t c = payload[i];
-        if (c < 0x80) {
-          text.push_back((char)c);
-        } else {  // latin-1 -> utf-8
-          text.push_back((char)(0xC0 | (c >> 6)));
-          text.push_back((char)(0x80 | (c & 0x3F)));
-        }
-      }
+      std::string text = latin1_to_utf8(payload, n);
       this->screen_.set_row(row, text.c_str());
       if (first_content) {
         // the repeat phase ends at the FIRST content row (protocol.md "The
@@ -909,13 +947,15 @@ void NibeBus::on_frame(uint32_t ts, uint8_t cmd, uint16_t sender,
     }
   }
 
+  BusObservation observation = this->observer_.observe(view);
+
   // F2025 sensor block: passive decode only, we are not part of that exchange
   // (commands.md)
-  if (sender == ADDR_F2025 && cmd == CMD_SENSOR) {
+  if (observation.f2025_sensor) {
 #ifdef USE_TEXT_SENSOR
     for (const auto& sink : this->f2025_word_hex_sinks_) {
       int16_t raw = 0;
-      if (f2025_word(view, sink.first, &raw)) {
+      if (observation.f2025_word(sink.first, &raw)) {
         char hex[8];
         snprintf(hex, sizeof(hex), "0x%04X", (unsigned)(uint16_t)raw);
         sink.second->publish_state(hex);
@@ -926,7 +966,8 @@ void NibeBus::on_frame(uint32_t ts, uint8_t cmd, uint16_t sender,
       float celsius[5] = {};
       for (uint8_t i = 0; i < 5; i++) {
         int16_t raw = 0;
-        if (f2025_word(view, i, &raw)) celsius[i] = celsius_from_tenths(raw);
+        if (observation.f2025_word(i, &raw))
+          celsius[i] = celsius_from_tenths(raw);
       }
       ESP_LOGD(TAG, "F2025 sensor block (word0..4: %.1f %.1f %.1f %.1f %.1f)",
                celsius[0], celsius[1], celsius[2], celsius[3], celsius[4]);
@@ -936,7 +977,7 @@ void NibeBus::on_frame(uint32_t ts, uint8_t cmd, uint16_t sender,
 #ifdef USE_SENSOR
   // generic F2025 answer register: u16/s16 LE at a byte offset, scaled
   // (commands.md)
-  if (sender == ADDR_F2025) {
+  if (observation.f2025_frame) {
     for (const auto& sink : this->f2025_reg_sinks_) {
       if (sink.first.cmd != cmd) continue;
       float value = 0;
@@ -949,29 +990,19 @@ void NibeBus::on_frame(uint32_t ts, uint8_t cmd, uint16_t sender,
 
 #ifdef USE_TEXT_SENSOR
   // F2025 frame hex for the decoding watch (commands.md)
-  if (sender == ADDR_F2025) {
+  if (observation.f2025_frame) {
     for (const auto& sink : this->f2025_frame_hex_sinks_)
       if (sink.first == cmd) sink.second->publish_state(hexbuf);
   }
 #endif
 
-  // passive register pairing: the master's 0x72 request names the register and
-  // the node it is addressed to (the polled slot); that node's 0x72 before the
-  // master moves on is its answer. The value grammar is still open, so log the
-  // raw bytes.
-  if (cmd == CMD_REG_READ) {
-    uint8_t reg = 0;
-    if (sender == ADDR_VVM300) {
-      if (parse_register_request(view, &reg))
-        this->reg_pairing_.request(reg, this->parser_.polled_addr());
-      else
-        this->reg_pairing_.clear();  // a malformed master 0x72 must not leave
-                                     // an old request armed
-    } else if (this->reg_pairing_.answer(view, &reg)) {
-      ESP_LOGI(TAG, "register 0x%02X answer: %s", reg, hexbuf);
-      this->reg_pairing_.clear();  // one answer per request
-    }
-  }
+  // Passive 0x72 pairing stays at its original dispatch point, after entity
+  // publication.
+  this->observer_.observe_register(view, this->parser_.polled_addr(),
+                                   observation);
+  if (observation.register_answer)
+    ESP_LOGI(TAG, "register 0x%02X answer: %s", observation.register_number,
+             hexbuf);
 
   // -- our address emitting = panel traffic (physical panel, or our own frames
   // echoed) -- key frames: data[0] discriminates; data[1] is the relayed system
@@ -994,8 +1025,8 @@ void NibeBus::on_frame(uint32_t ts, uint8_t cmd, uint16_t sender,
 
   // 0x22 is the master->F2025 boot link check; announces are self-initiated
   // (hypotheses.md)
-  if (this->emulating() && sender == ADDR_VVM300 && in_our_slot &&
-      cmd == CMD_MENU2 && this->menu_reply_) {
+  if (this->emulating() && this->menu_reply_enabled_() &&
+      sender == ADDR_VVM300 && in_our_slot && cmd == CMD_MENU2) {
     ESP_LOGI(TAG, "master 0x62 menu request: queueing reply");
     uint8_t data[1] = {0x0F};
     this->send(CMD_MENU2, data, 1, Repeat::NO);
@@ -1003,8 +1034,8 @@ void NibeBus::on_frame(uint32_t ts, uint8_t cmd, uint16_t sender,
 
   // clock query: 7-byte BCD + day-of-week reply; opt-in — it sets the master's
   // clock (protocol.md)
-  if (this->emulating() && this->d4_reply_ && sender == ADDR_VVM300 &&
-      in_our_slot && cmd == CMD_CLOCK) {
+  if (this->emulating() && this->clock_reply_enabled_() &&
+      sender == ADDR_VVM300 && in_our_slot && cmd == CMD_CLOCK) {
 #ifdef USE_TIME
     esphome::ESPTime t = this->time_source_ != nullptr
                              ? this->time_source_->now()
@@ -1039,53 +1070,46 @@ void NibeBus::on_frame(uint32_t ts, uint8_t cmd, uint16_t sender,
   // Answer in-window the way the real panel does: the delayed reply becomes ENQ
   // and the grant delivers this frame.
   bool answered = false;
-  if (in_our_slot && this->emulating() && sender == ADDR_VVM300 &&
+  if (in_our_slot && this->emulating() &&
+      this->profile_.allow_register_answers && sender == ADDR_VVM300 &&
       cmd == CMD_REG_READ) {
     uint8_t reg = 0;
     uint8_t value = 0;
     if (parse_register_request(view, &reg) &&
         panel_register_value(reg, &value)) {
       uint8_t data[3] = {REG_PREFIX, reg, value};
-      uint8_t frame[TX_FRAME_MAX];
-      size_t n = build_frame(frame, sizeof(frame), CMD_REG_READ, this->my_addr_,
-                             data, sizeof(data));
-      if (n > 1 && n <= sizeof(this->answer_buf_)) {
-        for (size_t i = 0; i < n; i++) this->answer_buf_[i] = frame[i];
-        this->answer_len_ = (uint8_t)n;
-        __atomic_store_n(&this->answer_pending_, true, __ATOMIC_RELEASE);
-        answered = true;
-        if (this->log_level_ >= 2)
-          ESP_LOGD(TAG, "master read reg 0x%02X: answering 0x%02X", reg, value);
-      }
+      answered = this->stage_answer_(CMD_REG_READ, data, sizeof(data));
+      if (answered && this->log_level_ >= 2)
+        ESP_LOGD(TAG, "master read reg 0x%02X: answering 0x%02X", reg, value);
     }
   }
   // RE 10 temperature probe (hypotheses.md 7): a master 0x33 push gets an
-  // in-window answer — the receipt slot ENQs and the grant delivers this
-  // candidate report frame (the register-read path): cmd <probe_cmd>, data [id,
-  // <relay>, temp_lo, temp_hi] — LE s16 tenths in the final two bytes.
-  if (!answered && in_our_slot && this->emulating() && this->temp_probe_ &&
-      sender == ADDR_VVM300 && cmd == CMD_ONE_SHOT_33) {
-    const int16_t t = this->probe_temp_tenths_;
-    uint8_t data[4] = {this->probe_id_, this->request_byte_,
-                       (uint8_t)(t & 0xFF), (uint8_t)(t >> 8)};
-    uint8_t frame[TX_FRAME_MAX];
-    size_t n = build_frame(frame, sizeof(frame), this->probe_cmd_,
-                           this->my_addr_, data, sizeof(data));
-    if (n > 1 && n <= sizeof(this->answer_buf_)) {
-      for (size_t i = 0; i < n; i++) this->answer_buf_[i] = frame[i];
-      this->answer_len_ = (uint8_t)n;
-      __atomic_store_n(&this->answer_pending_, true, __ATOMIC_RELEASE);
-      answered = true;
-      ESP_LOGI(TAG,
-               "master 0x33: answering cmd 0x%02X id 0x%02X temp %d tenths-C "
-               "data %02X %02X %02X %02X",
-               (unsigned)this->probe_cmd_, (unsigned)this->probe_id_, (int)t,
-               data[0], data[1], data[2], data[3]);
+  // in-window answer — the receipt slot ENQs and the grant delivers this report
+  // frame (the register-read path). Both report paths share the empirical
+  // LOWER-BRANCH encoder; invalid/out-of-range temperatures get no answer.
+  if (!answered && in_our_slot && this->emulating() &&
+      this->temperature_answer_enabled_() && sender == ADDR_VVM300 &&
+      cmd == CMD_ONE_SHOT_33) {
+    const Re10ReportState report = this->report_;
+    uint8_t data[4];
+    if (re10_encode_report(report.temp_tenths, report.id, report.setpoint_byte,
+                           data)) {
+      answered = this->stage_answer_(report.cmd, data, sizeof(data));
+      if (answered)
+        ESP_LOGI(TAG,
+                 "master 0x33: answering cmd 0x%02X id 0x%02X temp %d tenths-C "
+                 "data %02X %02X %02X %02X",
+                 (unsigned)report.cmd, (unsigned)report.id,
+                 (int)report.temp_tenths, data[0], data[1], data[2], data[3]);
+    } else {
+      ESP_LOGW(TAG,
+               "master 0x33: temp %d tenths-C outside empirical lower range; "
+               "no answer",
+               (int)report.temp_tenths);
     }
   }
   if (in_our_slot && !answered)
-    __atomic_store_n(&this->answer_pending_, false,
-                     __ATOMIC_RELAXED);  // no answer owed for this push
+    this->clear_answer_();  // no answer owed for this push
 
   // a valid frame in our slot is receipt-ACKed late, when quiet (>=
   // PUSH_ACK_DELAY_US; protocol.md)
@@ -1247,14 +1271,14 @@ void NibeBus::loop() {
 
 void NibeBus::dump_config() {
   ESP_LOGCONFIG(TAG, "NibeBus:");
-  ESP_LOGCONFIG(TAG, "  role: %s, address: %04X", this->role_name(),
-                this->my_addr_);
+  ESP_LOGCONFIG(TAG, "  profile: %s, role: %s, address: %04X",
+                this->profile_.name, this->role_name(), this->my_addr_);
   ESP_LOGCONFIG(TAG,
                 "  rows 2/3/4 seen: %d/%d/%d, request pump: %s, menu_reply: %s",
                 this->screen_.seen(2) ? 1 : 0, this->screen_.seen(3) ? 1 : 0,
                 this->screen_.seen(4) ? 1 : 0,
                 this->content_query_.active() ? "ON" : "OFF",
-                this->menu_reply_ ? "ON" : "OFF");
+                this->menu_reply_enabled_() ? "ON" : "OFF");
   if (this->bus_ != nullptr)
     ESP_LOGCONFIG(TAG,
                   "  9-bit line: TX marks ENQ 1 / data 0; RX carries the slot "
@@ -1282,13 +1306,15 @@ void NibeBus::dump_config() {
       TAG,
       "  0xD4 clock answer: %s, tail 0x%02X (0=auto: day-of-week, Sunday=1; "
       "answers only when the clock is valid)",
-      this->d4_reply_ ? "ENABLED" : "off", (unsigned)this->d4_tail_);
+      this->clock_reply_enabled_() ? "ENABLED" : "off",
+      (unsigned)this->d4_tail_);
   ESP_LOGCONFIG(TAG,
-                "  0x33 temp probe: %s, cmd 0x%02X id 0x%02X temp %d tenths-C "
-                "(hypotheses.md 7)",
-                this->temp_probe_ ? "ENABLED" : "off",
-                (unsigned)this->probe_cmd_, (unsigned)this->probe_id_,
-                (int)this->probe_temp_tenths_);
+                "  0x33 temp report: %s, cmd 0x%02X id 0x%02X setpoint 0x%02X "
+                "temp %d tenths-C",
+                this->temperature_answer_enabled_() ? "ENABLED" : "off",
+                (unsigned)this->report_.cmd, (unsigned)this->report_.id,
+                (unsigned)this->report_.setpoint_byte,
+                (int)this->report_.temp_tenths);
   ESP_LOGCONFIG(TAG,
                 "  probe volunteer: %s, period %u ms (no-key delivery path, "
                 "hypotheses.md 7)",
@@ -1324,6 +1350,10 @@ void NibeButton::press_action() {
 #endif  // USE_BUTTON
 
 void NibeBus::set_knob_placement(uint8_t position) {
+  if (!this->profile_.allow_panel_controls) {
+    ESP_LOGW(TAG, "profile %s has no panel knob control", this->profile_.name);
+    return;
+  }
   this->screen_.set_knob(position);
   // one knob event per placement change; queue_key_number gates on the emulator
   // role like keys
@@ -1360,34 +1390,16 @@ void NibeRegisterNumber::control(float value) {
 }
 
 void NibeProbeNumber::setup() {
-  // echo the hub's current probe values so HA shows them before the first
-  // change
-  if (this->mode_ == 1)
-    this->publish_state(this->hub_->get_probe_temp_tenths() / 10.0f);
-  else if (this->mode_ == 2)
-    this->publish_state((float)this->hub_->get_probe_cmd());
-  else
-    this->publish_state((float)this->hub_->get_probe_id());
+  this->publish_state(this->hub_->get_probe_temp_tenths() / 10.0f);
 }
 
 void NibeProbeNumber::control(float value) {
   const float lo = this->traits.get_min_value();
   const float hi = this->traits.get_max_value();
   value = value < lo ? lo : (value > hi ? hi : value);
-  if (this->mode_ == 1) {
-    const int16_t tenths = (int16_t)lroundf(value * 10.0f);
-    this->hub_->set_probe_temp_tenths(tenths);
-    this->publish_state(tenths / 10.0f);
-  } else if (this->mode_ == 2) {
-    const uint8_t c = (uint8_t)(long)lroundf(value);
-    this->hub_->set_probe_cmd(c);
-    this->publish_state((float)c);
-  } else {
-    const uint8_t id = (uint8_t)(long)lroundf(value);
-    this->hub_->set_probe_id(id);
-    this->publish_state((
-        float)id);  // local record; the 0x33 answer uses it when a push arrives
-  }
+  const int16_t tenths = (int16_t)lroundf(value * 10.0f);
+  this->hub_->set_probe_temp_tenths(tenths);
+  this->publish_state(tenths / 10.0f);
 }
 #endif  // USE_NUMBER
 

@@ -16,6 +16,17 @@ static constexpr uint8_t ANNOUNCE_BREATH = 2;
 /// A frame's repeat rule, as the query that enqueues it declares it.
 enum class Repeat : uint8_t { NO, YES };
 
+/// State owned by the RE 10 report path, not by the panel's request/key relay
+/// byte. Queries take a task-side snapshot at pump time; HA updates never touch
+/// the ISR path.
+struct Re10ReportState {
+  uint8_t cmd{0x40};
+  uint8_t id{0x05};
+  uint8_t setpoint_byte{0x67};
+  int16_t temp_tenths{180};
+  uint32_t temp_version{0};
+};
+
 /// What a query may know about the engine: send a frame, read the state it
 /// decides on. One context, not three — NibeBus is the only implementer and
 /// passes itself once (ADR-0003).
@@ -32,11 +43,9 @@ class QueryContext {
   virtual uint32_t queue_used() = 0;
   /// the relayed system value in cmd-0x40 frames (commands.md)
   virtual uint8_t request_byte() const = 0;
-  /// RE 10 probe report fields (hypotheses.md 7) — read live at pump time so
-  /// the number entities retarget the very next volunteered frame
-  virtual uint8_t probe_cmd() const = 0;
-  virtual uint8_t probe_id() const = 0;
-  virtual int16_t probe_temp_tenths() const = 0;
+  /// RE 10 report-owned state, read as one snapshot at pump time (hypotheses.md
+  /// 7).
+  virtual Re10ReportState re10_report() const = 0;
 };
 
 /// One outbound command: the frame it builds, when it repeats, what it means.
@@ -88,12 +97,15 @@ class MenuStateQuery : public Query {
   bool ask(QueryContext& ctx);
 };
 
-/// RE 10 temperature-report volunteer (hypotheses.md 7): repeats the candidate
-/// report frame `cmd <probe_cmd> data [id, <relay>, lo, hi]` on granted polls,
-/// period-gated. No key press is involved — keys navigate the master's menu
-/// (phase 2e), so this is the only delivery path that leaves the room screen
+/// RE 10 temperature-report volunteer (hypotheses.md 7): repeats the report
+/// frame `cmd <report.cmd> data [report.id, report.setpoint_byte, count_hi,
+/// count_lo]` on granted polls, period-gated. The count comes from the
+/// empirical LOWER-BRANCH inverse in nibe_codec; invalid or out-of-range
+/// temperatures produce no frame. No key press is involved — keys navigate the
+/// master's menu (phase 2e), so this delivery path leaves the room screen
 /// current and its ~7 s repaints rendering each report. Fields are read live
-/// from the context at pump time.
+/// from the context at pump time; a changed temperature version bypasses the
+/// repeat period at the next scheduling opportunity.
 class ProbeReportQuery : public Query {
  public:
   const char* name() const override { return "probe-report"; }
@@ -107,6 +119,7 @@ class ProbeReportQuery : public Query {
   bool enabled_{false};
   uint32_t period_ms_{5000};
   uint32_t last_ms_{0};  // 0 = never sent (millis() is ~0 only at boot)
+  uint32_t last_temp_version_{0};  // last version that was actually queued
 };
 
 /// Repeat scheduling and the poll-reply policy: ENQ iff something is
@@ -115,7 +128,9 @@ class ProbeReportQuery : public Query {
 class QueryScheduler {
  public:
   void add(Query* q) {
-    if (this->count_ < MAX_QUERIES) this->queries_[this->count_++] = q;
+    if (this->count_ < MAX_QUERIES) {
+      this->queries_[this->count_++] = q;
+    }
   }
   /// Registration declares the outbound command surface (dump_config lists it).
   /// One-shot units are triggered directly by the entity that wants them; only

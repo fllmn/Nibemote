@@ -7,17 +7,24 @@
 │   button (keys, re-announce, read register, 0x32 query)   number     │
 │   binary_sensor (polled) — plain HA entities over the sink lists     │
 ├─────────────────────────────────────────────────────────────────────┤
-│ components/nibe — engine (split by ADR-0001)                        │
+│ components/nibe — shared wire/parser + observer + optional emulator  │
+│   nibe_observer BusObserver: always-on foreign-node snapshots +      │
+│                passive 0x72 pairing; no observer TX                  │
+│   selected-node emulator (optional; own slot, profile + TX gates)    │
 │   nibe_wire    ExchangeParser: boundaries, checksum, len-lie rescue  │
 │   nibe_queries Query units + QueryScheduler: repeat refill and the   │
 │                poll-reply policy (ENQ iff deliverable, 2/2 governor) │
 │   nibe_codec   pure decode/encode + passive 0x72 request/answer      │
 │   nibe_screen  ScreenState: rows, symbol strip, knob, content latch  │
-│   nibe_web     virtual display page (reads ScreenState)              │
+│   nibe_display pure JSON/HTML rendering from DisplaySnapshot         │
+│   nibe_display_web DisplayWeb: HTTP transport + callback hooks       │
+│   nibe_display_adapter NibeBus snapshot/action/raw adapter           │
 │   nibe_bus     hub — interrupt side: wire ring capture (byte + ts + ninth │
 │                bit, gaps), slot tracker (poll pair, grant, close, frame    │
 │                end), timed emission. Task: wire-ring drain, sink handlers,│
 │                loop()                                                      │
+│   node profile (ADR-0005): panel 00F9 XOR room unit 00FA; address,     │
+│                capabilities, query/answer registration and defaults    │
 ├─────────────────────────────────────────────────────────────────────┤
 │ components/rs485_bus — generic RS485 transport (protocol-blind)      │
 │   ESP32-S3 ISR: per-byte RX, hw rx-timeout gaps, EN assert/drop      │
@@ -62,13 +69,18 @@ ISR faults with a cache error while OTA disables the flash cache (observed live:
 device rebooted mid-upload and then refused every retry). The ISR surface is an explicit
 list in `tools/iram_audit.py`; `make gate` fails if a listed symbol lands in flash.
 
-## Modes: the sniffer always runs, the emulator is a switch
+## Observation and emulation are independent
 
-Capture and decode are independent of whether we transmit: every build records every
-exchange. The `role:` key records the build's intent, and it is one of three factors,
-not a gate on its own:
+The **bus observer** is not an unactivated panel or room-unit emulator. It consumes captured
+traffic from the other bus nodes — the VVM300 master, F2025 heat pump, relay board, accessory,
+and physical display nodes — and decodes them independently of the selected profile, role, and
+arm state. The selected profile's own-slot display handling is a separate concern: it describes
+the node this firmware may emulate, not the scope of sniffing.
 
-- `role: emulator` — the build intends to impersonate the panel (config intent);
+Every build records every exchange. The `role:` key records the emulator build's intent, and it
+is one of three TX factors, not a gate on observation:
+
+- `role: emulator` — the build intends to impersonate the selected node profile (config intent);
 - `rs485_bus: active: true` — the transport may drive the line (config capability);
 - the arm switch — the operator's permission (`armed`);
 - `emulating()` = intent AND transmit-capable AND armed.
@@ -77,26 +89,67 @@ not a gate on its own:
 The sniffer config (`role: passive`, `active: false`) cannot transmit at all:
 `send_burst` refuses at the transport, independently of the arm switch.
 
+**Implementation status:** foreign-node F2025 snapshots and passive register pairing now live in
+the task-side `BusObserver` module (`nibe_observer.h/.cpp`). `NibeBus` remains the adapter that
+publishes entity sinks and logs in the original order; own-slot row/key handling and every TX
+decision remain in the shared hub. The dedicated sniffer config also still inherits the default
+panel profile for its own-slot display entities; that is existing config coupling, not the
+observer's scope. A separate own-slot `NodeEmulator` module and a general entity-sink adapter are
+still future structural work, not completed seams claimed by this document.
+
 Host builds feed the same engine through a `tcp_uart` stream (stream mode), so
 `make gate` exercises the real parser and query code against `sim/vvm300_sim.py`,
-asserted byte-exact; only byte capture differs.
+asserted byte-exact; only byte capture differs. The host sim covers the panel profile;
+the RE 10 report has plain-C++ byte-exact query tests, and all three device images receive
+an IRAM audit. A dedicated RE 10 host-sim scenario remains future coverage.
+
+## Node profiles: compile-time selection, shared protocol
+
+The boundary in ADR-0005 is implemented. ESPHome codegen instantiates one profile's C++
+type and registration; there is no runtime profile switch, and shared code does not use runtime
+`kind` branches for behavior a profile can supply directly.
+
+Both profiles use the same transport, ISR ingest and emission, slot tracker, exchange parser,
+checksums, frame framing, query scheduler, screen state, and safety gates. The profile supplies
+the node address, capabilities, query/answer registration, and defaults; unknown behavior is off.
+The registered payload-bearing units own the node-specific grammar — a panel key frame and an
+RE 10 measured-temperature report do not have the same layout. Profiles scope emulation only;
+they do not define which foreign nodes the always-on observer can decode.
+
+The virtual display follows the same capability contract. Its passive rows and symbol view are
+available to either profile; panel buttons/knob require `allow_panel_controls`, and the arbitrary
+raw-frame input and handler require the separate `allow_raw_experiments` capability. The room-unit
+profile has both capabilities off, so its web page cannot bypass the RE 10 report grammar.
+
+Display rendering is now separated from HTTP transport. `NibeBus` produces an ESPHome-independent
+`DisplaySnapshot`; pure functions in `nibe_display.cpp` render JSON/HTML; `DisplayWeb` owns sockets
+and calls task-side snapshot/action/raw hooks. `nibe_display_adapter.cpp` is the thin `NibeBus`
+adapter for those hooks. This keeps rendering testable without ESPHome while leaving wire timing,
+profile policy, and transmission in the hub. Answer construction is likewise shared through
+`stage_answer_()`/`clear_answer_()`, and profile reply policy is resolved by the pure helpers in
+`nibe_profile.h`.
+
+One `rs485_bus` engine attachment means one emulated identity per firmware. Concurrent 00F9 and
+00FA emulation would require receive fanout and a single transmit arbiter, which is a separate
+decision (ADR-0005). This limits emulated identities, not passive observation of other nodes.
 
 ## Behaviour layer (as built)
 
-The panel is a listener that answers. Everything it does is one of three verbs:
-sniff never transmits; respond and request speak only through the transport's single
-gate onto the wire.
+There are two logical consumers of received traffic: the always-on **bus observer** and the
+optional **selected-node emulator**. The observer decodes other nodes; the emulator handles the
+selected profile's own slot. Their verbs are distinct:
 
 | verb | when | where | transmits |
 |---|---|---|---|
-| **sniff** | every byte, both directions, always | transport capture → `ExchangeParser` | never |
-| **respond** | inside our own slot, or to a master question | interrupt-side tracker/emitter; answers built in `NibeBus::on_frame` | yes |
-| **request** | when the panel has something to say | `nibe_queries` → outbound queue | yes, on our next granted poll |
+| **sniff** | every byte/frame from all nodes, always; independent of profile and arm state | transport capture → `ExchangeParser` → bus observer | never by the observer |
+| **respond** | inside the selected profile's own slot, or to a master question, and only while emulating | interrupt-side tracker/emitter; answers built in `NibeBus::on_frame` | yes, through the TX gates |
+| **request** | when the selected, armed node has something to say | `nibe_queries` → outbound queue | yes, on our next granted poll |
 
-The split is structural: `ExchangeParser` reports through `ExchangeSink` and has no
-transport pointer; queries send through `QueryContext` and never see a byte;
-`send_burst` is the transport's single gate onto the wire. "Decode cannot touch the
-wire" and "a sniffer cannot transmit" hold by construction.
+`ExchangeParser` reports through `ExchangeSink` and has no transport pointer; queries send through
+`QueryContext` and never see a byte. The extracted `BusObserver` path makes no TX calls, while the
+emulator's `send_burst` remains the transport's single gate onto the wire. A passive transport
+independently refuses transmission. The hub still dispatches own-slot emulation and entity
+publication; the observer extraction does not claim those remaining adapters are separate modules.
 
 Obligatory wire mechanics belong to the responder, whoever asked: the poll reply, the
 receipt ACK after a push, the closing ETX of our own frame and echo rejection are
@@ -109,9 +162,13 @@ timing, not intent.
 | transport | bytes, gaps, bursts, EN, echo mute | `rs485_bus` |
 | slot tracker | poll pair, our slot, grant, close, frame end | `nibe_bus` (ISR) |
 | `ExchangeParser` | boundaries, checksum, len-lie rescue, payload | `nibe_wire` |
+| `BusObserver` | foreign-node snapshots and passive 0x72 pairing, independent of profile and arm state | `nibe_observer` |
 | `QueryScheduler` + `Query` | repeat refill, poll-reply policy, outbound commands | `nibe_queries` |
-| `nibe_codec` | value decode/encode, passive 0x72 pairing | `nibe_codec` |
+| `nibe_codec` | value decode/encode, passive 0x72 request/answer primitives | `nibe_codec` |
 | `ScreenState` | rows, symbol strip, knob, content latch | `nibe_screen` |
+| display renderer | pure JSON/HTML from `DisplaySnapshot` | `nibe_display` |
+| `DisplayWeb` + hub adapter | HTTP sockets, snapshot/action/raw callbacks | `nibe_display_web.h`, `nibe_web.cpp`, `nibe_display_adapter.cpp` |
+| node profile | address, capabilities, query/answer registration, defaults; selects payload-bearing units | `nibe_profile.h` + generated profile type (ADR-0005) |
 
 Queries and answers are different things: an outbound command is a unit (ADR-0003);
 answers to master questions — the 0x62 menu reply and the 0xD4 clock — belong to the

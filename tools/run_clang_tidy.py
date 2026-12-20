@@ -17,6 +17,8 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 PURE_SOURCES = (
     "components/nibe/nibe_codec.cpp",
+    "components/nibe/nibe_display.cpp",
+    "components/nibe/nibe_observer.cpp",
     "components/nibe/nibe_queries.cpp",
     "components/nibe/nibe_screen.cpp",
     "components/nibe/nibe_wire.cpp",

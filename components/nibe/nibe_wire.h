@@ -93,7 +93,7 @@ class ExchangeParser {
   void gap_(uint32_t ts);
 
   ExchangeSink* sink_{nullptr};
-  uint16_t my_addr_{ADDR_DISPLAY};
+  uint16_t my_addr_{ADDR_PANEL};
   State st_{P_BOUNDARY};
   bool slot_ours_{false};
   uint8_t poll_hi_{0};

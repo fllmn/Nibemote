@@ -53,6 +53,7 @@ nibe:
   - id: nibe_bus
     rs485_bus_id: nibe_rs485
     role: emulator
+    profile: panel
     address: 0x00F9
     log_level: 2
     # the linux host has no time: platform — the engine's epoch fallback

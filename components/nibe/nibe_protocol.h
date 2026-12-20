@@ -18,8 +18,9 @@ static constexpr uint8_t CTRL_NAK = 0x15;
 static constexpr uint8_t CTRL_ETX =
     0x03;  // exchange close, sent by the frame's sender
 
-static constexpr uint16_t ADDR_VVM300 = 0x000A;   // bus master
-static constexpr uint16_t ADDR_DISPLAY = 0x00F9;  // panel we replace
+static constexpr uint16_t ADDR_VVM300 = 0x000A;     // bus master
+static constexpr uint16_t ADDR_PANEL = 0x00F9;      // default display panel
+static constexpr uint16_t ADDR_ROOM_UNIT = 0x00FA;  // Nibe RE 10 room unit
 static constexpr uint16_t ADDR_RELAY = 0x00F5;
 static constexpr uint16_t ADDR_ACCESSORY = 0x00F1;
 static constexpr uint16_t ADDR_F2025 = 0x41C9;
@@ -76,7 +77,9 @@ static constexpr uint8_t CMD_ONE_SHOT_33 = 0x33;
 // XOR-8 over cmd, sender, len and data. Pure/ISR-safe.
 static inline uint8_t checksum8(const uint8_t* data, size_t len) {
   uint8_t x = 0;
-  for (size_t i = 0; i < len; i++) x ^= data[i];
+  for (size_t i = 0; i < len; i++) {
+    x ^= data[i];
+  }
   return x;
 }
 
@@ -89,12 +92,16 @@ static inline size_t build_frame(uint8_t* out, size_t out_cap, uint8_t cmd,
                                  uint16_t sender, const uint8_t* data,
                                  size_t data_len) {
   size_t total = 4 + data_len + 1;
-  if (out == nullptr || out_cap < total || data_len > 255) return 0;
+  if (out == nullptr || out_cap < total || data_len > 255) {
+    return 0;
+  }
   out[0] = cmd;
-  out[1] = (uint8_t)(sender >> 8);
-  out[2] = (uint8_t)(sender & 0xFF);
-  out[3] = (uint8_t)data_len;
-  for (size_t i = 0; i < data_len; i++) out[4 + i] = data[i];
+  out[1] = static_cast<uint8_t>(sender >> 8);
+  out[2] = static_cast<uint8_t>(sender & 0xFF);
+  out[3] = static_cast<uint8_t>(data_len);
+  for (size_t i = 0; i < data_len; i++) {
+    out[4 + i] = data[i];
+  }
   out[4 + data_len] = checksum8(out, 4 + data_len);
   return total;
 }

@@ -9,8 +9,11 @@ MULTI_CONF = True
 
 nibe_ns = cg.esphome_ns.namespace("nibe")
 NibeBus = nibe_ns.class_("NibeBus", cg.Component)
+PanelNibeBus = nibe_ns.class_("PanelNibeBus", NibeBus)
+RoomUnitNibeBus = nibe_ns.class_("RoomUnitNibeBus", NibeBus)
 
 CONF_ROLE = "role"
+CONF_PROFILE = "profile"
 CONF_RS485_BUS_ID = "rs485_bus_id"
 CONF_NIBE_ID = "nibe_id"
 CONF_MENU_REPLY = "menu_reply"
@@ -20,12 +23,15 @@ CONF_D4_REPLY = "d4_reply"
 CONF_D4_TAIL = "d4_tail"
 CONF_D4_TIME_ID = "d4_time_id"
 CONF_REQUEST_BYTE = "request_byte"
+CONF_REPORT_SETPOINT_BYTE = "report_setpoint_byte"
 CONF_TEMP_PROBE = "temp_probe"  # RE 10 probe: answer master 0x33 pushes in-window (hypotheses.md 7)
 CONF_TEMP_PROBE_VOLUNTEER = "temp_probe_volunteer"  # ...or volunteer the report on granted polls (no key)
 CONF_TEMP_PROBE_VOLUNTEER_PERIOD_MS = "temp_probe_volunteer_period_ms"
 
 ROLE_PASSIVE = "passive"
 ROLE_EMULATOR = "emulator"
+PROFILE_PANEL = "panel"
+PROFILE_ROOM_UNIT = "room_unit"
 
 
 def _role(value):
@@ -34,6 +40,54 @@ def _role(value):
     if value not in (ROLE_PASSIVE, ROLE_EMULATOR):
         raise cv.Invalid(f"role must be '{ROLE_PASSIVE}' or '{ROLE_EMULATOR}'")
     return value
+
+
+def _profile(value):
+    cv.check_not_templatable(value)
+    value = cv.string(value)
+    if value not in (PROFILE_PANEL, PROFILE_ROOM_UNIT):
+        raise cv.Invalid(f"profile must be '{PROFILE_PANEL}' or '{PROFILE_ROOM_UNIT}'")
+    return value
+
+
+def _validate_node_profile(config):
+    """Select the C++ type and enforce the immutable profile's behavior contract."""
+    profile = config[CONF_PROFILE]
+    if profile == PROFILE_PANEL:
+        config[CONF_ID].type = PanelNibeBus
+        expected_address = 0x00F9
+    else:
+        config[CONF_ID].type = RoomUnitNibeBus
+        expected_address = 0x00FA
+
+    address = config.get(CONF_ADDRESS, expected_address)
+    if address != expected_address:
+        raise cv.Invalid(f"profile '{profile}' requires address 0x{expected_address:04X}")
+    config[CONF_ADDRESS] = address
+
+    if CONF_MENU_REPLY not in config:
+        config[CONF_MENU_REPLY] = profile == PROFILE_PANEL
+    if config[CONF_MENU_REPLY] and profile != PROFILE_PANEL:
+        raise cv.Invalid("menu_reply is a panel-only behavior")
+    if config[CONF_D4_REPLY] and profile != PROFILE_PANEL:
+        raise cv.Invalid("d4_reply is a panel-only behavior")
+
+    answer_path = config[CONF_TEMP_PROBE]
+    volunteer_path = config[CONF_TEMP_PROBE_VOLUNTEER]
+    if answer_path and volunteer_path:
+        raise cv.Invalid("enable at most one RE 10 report path")
+    if answer_path or volunteer_path:
+        if config[CONF_ROLE] != ROLE_EMULATOR:
+            raise cv.Invalid("RE 10 report paths require role: emulator")
+        if profile != PROFILE_ROOM_UNIT:
+            raise cv.Invalid("RE 10 report paths require profile: room_unit")
+
+    if CONF_REPORT_SETPOINT_BYTE in config:
+        if profile != PROFILE_ROOM_UNIT:
+            raise cv.Invalid("report_setpoint_byte requires profile: room_unit")
+    elif profile == PROFILE_ROOM_UNIT:
+        config[CONF_REPORT_SETPOINT_BYTE] = 0x67
+    return config
 
 
 CONFIG_SCHEMA = cv.All(
@@ -45,8 +99,10 @@ CONFIG_SCHEMA = cv.All(
             # 0x62, delivers queued keys (protocol.md) — requires active: true, and a
             # passive transport is refused loudly at setup
             cv.Optional(CONF_ROLE, default=ROLE_PASSIVE): _role,
-            cv.Optional(CONF_ADDRESS, default=0x00F9): cv.int_range(min=0, max=0xFFFF),
-            cv.Optional(CONF_MENU_REPLY, default=True): cv.boolean,
+            # Compile-time profile selection; panel remains the backward-compatible default.
+            cv.Optional(CONF_PROFILE, default=PROFILE_PANEL): _profile,
+            cv.Optional(CONF_ADDRESS): cv.int_range(min=0, max=0xFFFF),
+            cv.Optional(CONF_MENU_REPLY): cv.boolean,
             # NOTE: all emulator timings are FIXED wire-measured C++ constants (nibe_bus.h):
             # poll 2400us, grant 160us, gap 180us, close 670us, push_ack 15.4ms, burst/breath 2/2, no-poll 30s
             cv.Optional(CONF_DISPLAY_WEB_PORT, default=0): cv.int_range(min=0, max=65535),
@@ -55,6 +111,8 @@ CONFIG_SCHEMA = cv.All(
             cv.Optional(CONF_D4_TIME_ID): cv.use_id("time.RealTimeClock"),
             # request/key data[1]: the relaid system value (commands.md) — set to the observed byte for probes
             cv.Optional(CONF_REQUEST_BYTE, default=0x88): cv.int_range(min=0, max=0xFF),
+            # RE 10 report-owned setpoint byte; independent of the panel request/key relay byte.
+            cv.Optional(CONF_REPORT_SETPOINT_BYTE): cv.int_range(min=0, max=0xFF),
             # RE 10 temperature probe: answer master 0x33 pushes in-window with a candidate
             # report frame (cmd/id/temp from the probe numbers) — hypotheses.md 7
             cv.Optional(CONF_TEMP_PROBE, default=False): cv.boolean,
@@ -66,6 +124,7 @@ CONFIG_SCHEMA = cv.All(
             cv.Optional(CONF_NIBE_LOG_LEVEL, default=1): cv.int_range(min=0, max=2),
         }
     ).extend(cv.COMPONENT_SCHEMA),
+    _validate_node_profile,
 )
 
 
@@ -75,7 +134,6 @@ async def to_code(config):
     await cg.register_component(var, config)
     bus = await cg.get_variable(config[CONF_RS485_BUS_ID])
     cg.add(var.attach_to(bus))
-    cg.add(var.set_address(config[CONF_ADDRESS]))
     cg.add(var.set_emulator_role(config[CONF_ROLE] == ROLE_EMULATOR))
     cg.add(var.set_menu_reply(config[CONF_MENU_REPLY]))
     if config[CONF_DISPLAY_WEB_PORT]:
@@ -87,6 +145,8 @@ async def to_code(config):
         clock = await cg.get_variable(config[CONF_D4_TIME_ID])
         cg.add(var.set_time_source(clock))
     cg.add(var.set_request_byte(config[CONF_REQUEST_BYTE]))
+    if CONF_REPORT_SETPOINT_BYTE in config:
+        cg.add(var.set_report_setpoint_byte(config[CONF_REPORT_SETPOINT_BYTE]))
     cg.add(var.set_temp_probe(config[CONF_TEMP_PROBE]))
     cg.add(var.set_probe_volunteer(config[CONF_TEMP_PROBE_VOLUNTEER],
                                    config[CONF_TEMP_PROBE_VOLUNTEER_PERIOD_MS]))

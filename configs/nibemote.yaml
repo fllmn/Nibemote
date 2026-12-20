@@ -88,6 +88,7 @@ nibe:
                     # nonzero pins the tail for experiments.
     d4_time_id: nibe_time
     role: emulator
+    profile: panel
     address: 0x00F9
     request_byte: 0x67        # byte[1] of our request/key frames — the relayed
                               # system value the panel echoes (0x67 = value on

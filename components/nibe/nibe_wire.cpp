@@ -23,7 +23,9 @@ void ExchangeParser::byte_(uint8_t b, uint32_t ts) {
   // gap belongs to the exchange
   if (this->st_ >= P_F_SENDER_HI && this->st_ <= P_F_CHK) {
     uint32_t d = ts - this->last_byte_ts_;
-    if (d > this->f_max_gap_us_) this->f_max_gap_us_ = d;
+    if (d > this->f_max_gap_us_) {
+      this->f_max_gap_us_ = d;
+    }
   }
   this->last_byte_ts_ = ts;
 
@@ -38,7 +40,7 @@ void ExchangeParser::byte_(uint8_t b, uint32_t ts) {
       this->ctrl_(b, ts);
       break;
     case P_F_SENDER_HI:
-      this->sender_ = ((uint16_t)b) << 8;
+      this->sender_ = (static_cast<uint16_t>(b)) << 8;
       this->xor_run_ ^= b;
       this->st_ = P_F_SENDER_LO;
       break;
@@ -62,10 +64,14 @@ void ExchangeParser::byte_(uint8_t b, uint32_t ts) {
       }
       break;
     case P_F_DATA:
-      if (this->f_idx_ < FRAME_MAX_DATA) this->f_data_[this->f_idx_] = b;
+      if (this->f_idx_ < FRAME_MAX_DATA) {
+        this->f_data_[this->f_idx_] = b;
+      }
       this->f_idx_++;
       this->xor_run_ ^= b;
-      if (this->f_idx_ >= this->f_len_) this->st_ = P_F_CHK;
+      if (this->f_idx_ >= this->f_len_) {
+        this->st_ = P_F_CHK;
+      }
       break;
     case P_F_CHK:
       this->chk_(b, ts);
@@ -98,7 +104,7 @@ void ExchangeParser::boundary_(uint8_t b, uint32_t ts) {
 
 /// Second byte of a poll pair: the polled slot opens.
 void ExchangeParser::poll_lo_(uint8_t b, uint32_t ts) {
-  uint16_t addr = ((uint16_t)this->poll_hi_ << 8) | b;
+  uint16_t addr = (static_cast<uint16_t>(this->poll_hi_) << 8) | b;
   this->polled_addr_ = addr;
   this->slot_ours_ = (addr == this->my_addr_);
   this->sink_->on_poll(ts, addr);

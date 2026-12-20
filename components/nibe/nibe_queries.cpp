@@ -1,9 +1,12 @@
 #include "nibe_queries.h"
+#include "nibe_codec.h"
 
 namespace esphome::nibe {
 
 bool ContentRequestQuery::pump(QueryContext& ctx) {
-  if (!this->active_ || ctx.content_complete()) return false;
+  if (!this->active_ || ctx.content_complete()) {
+    return false;
+  }
   uint8_t data[4] = {0x40, ctx.request_byte(), 0x00,
                      0x00};  // data[0] = content-request id (commands.md)
   return ctx.send(CMD_ANNOUNCE, data, sizeof(data), Repeat::YES);
@@ -28,28 +31,46 @@ bool MenuStateQuery::ask(QueryContext& ctx) {
 }
 
 bool ProbeReportQuery::pump(QueryContext& ctx) {
-  if (!this->enabled_) return false;
-  const uint32_t now = millis();
-  if (this->last_ms_ != 0 && now - this->last_ms_ < this->period_ms_)
+  if (!this->enabled_) {
     return false;
-  const int16_t t = ctx.probe_temp_tenths();
-  uint8_t data[4] = {ctx.probe_id(), ctx.request_byte(), (uint8_t)(t & 0xFF),
-                     (uint8_t)(t >> 8)};
-  if (!ctx.send(ctx.probe_cmd(), data, sizeof(data), Repeat::NO)) return false;
+  }
+  const uint32_t now = millis();
+  const Re10ReportState report = ctx.re10_report();
+  if (this->last_ms_ != 0 && report.temp_version == this->last_temp_version_ &&
+      now - this->last_ms_ < this->period_ms_) {
+    return false;
+  }
+  uint8_t data[4];
+  if (!re10_encode_report(report.temp_tenths, report.id, report.setpoint_byte,
+                          data)) {
+    return false;  // outside the empirical lower range: never clamp into a
+                   // misleading count
+  }
+  if (!ctx.send(report.cmd, data, sizeof(data), Repeat::NO)) {
+    return false;
+  }
   this->last_ms_ = now;
+  this->last_temp_version_ = report.temp_version;
   return true;
 }
 
 void QueryScheduler::refill(QueryContext& ctx) {
-  if (ctx.queue_has_once())
+  if (ctx.queue_has_once()) {
     return;  // a real answer goes first — requests pause while it is queued
+  }
   for (;;) {
-    if (ctx.queue_used() >= this->fill_target_)
+    if (ctx.queue_used() >= this->fill_target_) {
       return;  // fill to half: slots stay free for keys and replies
+    }
     bool queued = false;
-    for (size_t i = 0; i < this->count_; i++)
-      if (this->queries_[i]->pump(ctx)) queued = true;
-    if (!queued) return;
+    for (size_t i = 0; i < this->count_; i++) {
+      if (this->queries_[i]->pump(ctx)) {
+        queued = true;
+      }
+    }
+    if (!queued) {
+      return;
+    }
   }
 }
 

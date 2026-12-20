@@ -23,7 +23,7 @@ int main() {
   {
     const uint8_t data[2] = {0x05, 0x11};
     uint8_t out[16];
-    size_t n = build_frame(out, sizeof(out), CMD_REG_READ, ADDR_DISPLAY, data,
+    size_t n = build_frame(out, sizeof(out), CMD_REG_READ, ADDR_PANEL, data,
                            sizeof(data));
     CHECK(n == 7);
     CHECK(out[0] == 0x72);

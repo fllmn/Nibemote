@@ -9,6 +9,8 @@
 #include "esphome/core/log.h"
 #include "nibe_codec.h"
 #include "nibe_frame.h"
+#include "nibe_observer.h"
+#include "nibe_profile.h"
 #include "nibe_queries.h"
 #include "nibe_screen.h"
 #include "nibe_wire.h"
@@ -35,7 +37,7 @@
 #include "esp_timer.h"
 #endif
 #ifdef USE_NIBE_DISPLAY_WEB
-#include "esphome/components/socket/socket.h"
+#include "nibe_display_web.h"
 #endif
 #ifdef USE_TIME
 #include "esphome/components/time/real_time_clock.h"
@@ -71,19 +73,16 @@ class NibeRegisterNumber : public number::Number, public Component {
   NibeBus* hub_{nullptr};
 };
 
-/// Temp-probe number (RE 10 probe, hypotheses.md 7): one class, three modes set
-/// from Python — 0 = candidate id byte, 1 = temperature in C (stored on the hub
-/// as LE s16 tenths), 2 = report cmd byte. control() only records the value on
-/// the hub — no wire traffic by itself.
+/// Room-unit temperature number (RE 10, hypotheses.md 7). control() records
+/// integer tenths on the hub; the selected report query performs all encoding
+/// and wire traffic.
 class NibeProbeNumber : public number::Number, public Component {
  public:
   void setup() override;
   void control(float value) override;
   void set_hub(NibeBus* hub) { this->hub_ = hub; }
-  void set_probe_mode(uint8_t mode) { this->mode_ = mode; }
 
  protected:
-  uint8_t mode_{0};
   NibeBus* hub_{nullptr};
 };
 #endif
@@ -175,25 +174,28 @@ class NibeBus : public Component, public ExchangeSink, public QueryContext {
   /// cmd-0x40 data[1] in request AND key frames: a relaid system value, no
   /// protocol meaning (commands.md).
   void set_request_byte(uint8_t b) { this->request_byte_ = b; }
-  void set_address(uint16_t address) {
-    this->my_addr_ = address;
-    this->parser_.set_address(address);
-  }
   void set_bus(rs485_bus::RS485Bus* bus) { this->bus_ = bus; }
-  void set_menu_reply(bool enable) { this->menu_reply_ = enable; }
+  const NodeProfile& profile() const { return this->profile_; }
+  void set_menu_reply(bool enable) {
+    this->menu_reply_ = resolve_menu_reply(this->profile_, enable);
+  }
 #ifdef USE_TIME
   /// D4 clock reply source: answering a 0xD4 sets the SYSTEM CLOCK — opt-in,
   /// silenced unless synced/valid.
   void set_time_source(time::RealTimeClock* t) { this->time_source_ = t; }
 #endif
-  void set_d4_reply(bool enable) { this->d4_reply_ = enable; }
+  void set_d4_reply(bool enable) {
+    this->d4_reply_ = resolve_clock_reply(this->profile_, enable);
+  }
   /// tail byte of the D4 clock answer (0 = auto: day-of-week; see
   /// hypotheses.md)
   void set_d4_tail(uint8_t tail) { this->d4_tail_ = tail; }
 #ifdef USE_NIBE_DISPLAY_WEB
   /// Virtual-display web page: port 0 disables; served from loop() so rendering
   /// never touches wire timing.
-  void set_display_web_port(uint16_t port) { this->web_port_ = port; }
+  void set_display_web_port(uint16_t port) {
+    this->display_web_.set_port(port);
+  }
   void serve_display_web();
 #endif
   /// Knob placement (0-255, 127 = vertical): sends [KEY_KNOB, pos, 00, 00] on
@@ -271,23 +273,37 @@ class NibeBus : public Component, public ExchangeSink, public QueryContext {
   bool queue_key_number(uint8_t key, uint8_t value);
   /// Pin the probe register for the read button (number entity, task side).
   void set_register_address(uint8_t r) { this->register_addr_ = r; }
-  /// RE 10 temperature probe (hypotheses.md 7): config-time enable; the arm
-  /// switch still gates all TX.
-  void set_temp_probe(bool on) { this->temp_probe_ = on; }
-  /// Candidate report frame for the 0x33 answer: cmd byte, id byte, temperature
-  /// in tenths C.
-  void set_probe_cmd(uint8_t c) { this->probe_cmd_ = c; }
-  void set_probe_id(uint8_t id) { this->probe_id_ = id; }
-  void set_probe_temp_tenths(int16_t t) { this->probe_temp_tenths_ = t; }
-  uint8_t get_probe_cmd() const { return this->probe_cmd_; }
-  uint8_t get_probe_id() const { return this->probe_id_; }
-  int16_t get_probe_temp_tenths() const { return this->probe_temp_tenths_; }
-  /// Volunteer the candidate report frame on granted polls, period-gated
-  /// (hypotheses.md 7): the no-key delivery path — keys navigate the master's
-  /// menu, this leaves the room screen current so its ~7 s repaints render each
-  /// report. Arm switch still gates TX.
+  /// RE 10 temperature report (hypotheses.md 7): config-time enable; the arm
+  /// switch still gates TX.
+  void set_temp_probe(bool on) {
+    this->temp_probe_ = resolve_temperature_report(this->profile_, on);
+  }
+  /// Report-owned fields. These are deliberately independent of the panel
+  /// request/key relay byte.
+  void set_report_setpoint_byte(uint8_t b) {
+    if (this->profile_.allow_temperature_report)
+      this->report_.setpoint_byte = b;
+  }
+  /// Task-side HA/config update. A real change increments the version read by
+  /// the report query.
+  void set_probe_temp_tenths(int16_t t) {
+    if (!this->profile_.allow_temperature_report ||
+        this->report_.temp_tenths == t)
+      return;
+    this->report_.temp_tenths = t;
+    this->report_.temp_version++;
+  }
+  int16_t get_probe_temp_tenths() const {
+    return this->profile_.allow_temperature_report ? this->report_.temp_tenths
+                                                   : 0;
+  }
+  /// Volunteer the report frame on granted polls, period-gated (hypotheses.md
+  /// 7): the no-key delivery path — keys navigate the master's menu, this
+  /// leaves the room screen current so its ~7 s repaints render each report.
+  /// Arm switch still gates TX.
   void set_probe_volunteer(bool on, uint32_t period_ms) {
-    this->probe_report_query_.set_enabled(on);
+    this->probe_report_query_.set_enabled(
+        resolve_temperature_report(this->profile_, on));
     this->probe_report_query_.set_period_ms(period_ms);
   }
   /// Queue a register read — cmd 0x72, data `05 <reg>`, delivered on our next
@@ -312,10 +328,28 @@ class NibeBus : public Component, public ExchangeSink, public QueryContext {
   }
 
  protected:
+  /// Only the generated profile classes construct the shared engine; address
+  /// and identity are fixed.
+  explicit NibeBus(const NodeProfile& profile)
+      : profile_(profile), my_addr_(profile.address) {
+    this->parser_.set_address(profile.address);
+  }
+
   /// the transport may drive the line (config `active: true`, resolved in the
   /// transport's setup)
   bool IRAM_ATTR transmit_capable_() const {
     return this->bus_ != nullptr && this->bus_->bus_active();
+  }
+
+  // Task-side resolved policy only; none of these helpers is ISR-reachable.
+  bool menu_reply_enabled_() const {
+    return resolve_menu_reply(this->profile_, this->menu_reply_);
+  }
+  bool clock_reply_enabled_() const {
+    return resolve_clock_reply(this->profile_, this->d4_reply_);
+  }
+  bool temperature_answer_enabled_() const {
+    return resolve_temperature_report(this->profile_, this->temp_probe_);
   }
 
   // ---- queries (task side): the engine as a QueryContext
@@ -331,11 +365,7 @@ class NibeBus : public Component, public ExchangeSink, public QueryContext {
   bool queue_has_once() override;
   uint32_t queue_used() override;
   uint8_t request_byte() const override { return this->request_byte_; }
-  uint8_t probe_cmd() const override { return this->probe_cmd_; }
-  uint8_t probe_id() const override { return this->probe_id_; }
-  int16_t probe_temp_tenths() const override {
-    return this->probe_temp_tenths_;
-  }
+  Re10ReportState re10_report() const override { return this->report_; }
   /// queue tail after skipping expired repeatables (the peek the poll policy
   /// uses)
   uint32_t live_tail_();
@@ -361,6 +391,10 @@ class NibeBus : public Component, public ExchangeSink, public QueryContext {
   volatile uint8_t answer_buf_[TX_FRAME_MAX];
   volatile uint8_t answer_len_{0};
   volatile bool answer_pending_{false};
+  /// Task-side answer production; the ISR only reads the published slot in
+  /// deliver_frame_().
+  bool stage_answer_(uint8_t cmd, const uint8_t* data, size_t len);
+  void clear_answer_();
 
   bool IRAM_ATTR start_paced_(const uint8_t* buf, uint8_t n, uint32_t ts);
   bool IRAM_ATTR reply_to_poll_(
@@ -416,13 +450,14 @@ class NibeBus : public Component, public ExchangeSink, public QueryContext {
   uint8_t ws_skip_{0};
   uint16_t ws_cnt_{0};
 
-  bool emulator_intent_{
-      false};  // config intent: this build impersonates the panel
-  volatile bool armed_{false};  // staged: only the arm switch (or switchless
+  const NodeProfile profile_;
+  bool emulator_intent_{false};  // config intent: this build impersonates the
+                                 // selected node profile
+  volatile bool armed_{false};   // staged: only the arm switch (or switchless
                                 // host builds, armed in setup()) can raise this
-  uint16_t my_addr_{ADDR_DISPLAY};
+  uint16_t my_addr_;
   rs485_bus::RS485Bus* bus_{nullptr};
-  bool menu_reply_{true};
+  bool menu_reply_{false};
   int log_level_{1};
 
   // Push receipts: a loop-only ring — the parser arms, emulator_push_ack_tick_
@@ -434,14 +469,11 @@ class NibeBus : public Component, public ExchangeSink, public QueryContext {
   uint8_t register_addr_{
       0};  // probe target pinned by the register-address number
 
-  // RE 10 temperature probe (hypotheses.md 7): answer master 0x33 pushes
-  // in-window with a candidate report frame — cmd <probe_cmd>, data [id,
-  // <relay>, temp_lo, temp_hi] (LE s16 tenths).
+  // RE 10 report state is owned here, separately from the panel request/key
+  // relay byte. The count is encoded from integer tenths by the empirical
+  // LOWER-BRANCH inverse in nibe_codec.
   bool temp_probe_{false};
-  uint8_t probe_cmd_{
-      0x40};                // candidate report cmd (0x40 = the key-frame shape)
-  uint8_t probe_id_{0x05};  // candidate id byte — swept over non-key codes
-  int16_t probe_temp_tenths_{215};  // known test value: 21.5 C
+  Re10ReportState report_;
 
   // Delayed replies (mute-turnaround): armed in the RX ISR; fired by the tick
   // (device) or loop (host).
@@ -563,8 +595,10 @@ class NibeBus : public Component, public ExchangeSink, public QueryContext {
   volatile uint32_t echo_filtered_{0}, anomalies_{0}, tx_sent_{0},
       tx_refused_{0};
   volatile uint32_t last_gap_us_{0};
-  RegisterPairing reg_pairing_;  // passive 0x72 request/answer pairing
 
+  // Task-side foreign-node observation; entity publishing remains in the hub
+  // adapter for now.
+  BusObserver observer_;
   ScreenState screen_;  // what the panel shows: rows, symbol strip, knob
 
   // Content-request pump (protocol.md "The display slot"): refills while the
@@ -590,21 +624,16 @@ class NibeBus : public Component, public ExchangeSink, public QueryContext {
       f2025_frame_hex_sinks_{};
 #endif
 #ifdef USE_NIBE_DISPLAY_WEB
-  // ---- display-page declarations: the page builders run in loop() — same task
-  // context ----
+  // ---- display adapter: snapshots and intents cross the seam; HTTP stays in
+  // DisplayWeb ----
+  DisplaySnapshot display_snapshot_();
+  static DisplaySnapshot display_snapshot_trampoline_(void* context);
+  static void web_action_trampoline_(void* context, const std::string& action);
+  static void web_raw_trampoline_(void* context, const std::string& hex,
+                                  bool add_checksum);
   void web_handle_action_(const std::string& action);
   void web_handle_raw_(const std::string& hex, bool add_checksum);
-  std::string build_display_page_();
-  std::string build_display_json_();
-  uint16_t web_port_{0};
-  std::unique_ptr<socket::ListenSocket> web_listen_{};
-  std::unique_ptr<socket::Socket> web_client_{};
-  std::string web_request_{};
-  std::string web_response_{};
-  size_t web_sent_{0};
-  bool web_req_complete_{false};
-  uint32_t web_client_ms_{0};
-  uint32_t web_listen_try_ms_{0};
+  DisplayWeb display_web_;
 #endif
 #ifdef USE_TIME
   time::RealTimeClock* time_source_{nullptr};
@@ -625,6 +654,18 @@ class NibeBus : public Component, public ExchangeSink, public QueryContext {
   };
   std::vector<SymbolSink> symbol_sinks_;
 #endif
+};
+
+/// Generated firmware instantiates exactly one of these types; both share the
+/// NibeBus engine.
+class PanelNibeBus final : public NibeBus {
+ public:
+  PanelNibeBus() : NibeBus(PANEL_PROFILE) {}
+};
+
+class RoomUnitNibeBus final : public NibeBus {
+ public:
+  RoomUnitNibeBus() : NibeBus(ROOM_UNIT_PROFILE) {}
 };
 
 }  // namespace esphome::nibe
