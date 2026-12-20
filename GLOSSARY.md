@@ -23,6 +23,11 @@ The identity and behavior associated with one kind of emulated node: the panel o
 It does not define which other nodes the sniffer can observe.
 _Avoid_: node type, device mode, firmware variant
 
+**Key controls**:
+The explicitly enabled cmd-0x40 key and knob input path for the selected node. It is separate
+from raw-frame experiments, register probes, menu-state queries and menu replies.
+_Avoid_: panel controls, raw controls, experiment mode
+
 **Emulator**:
 The mode in which this project answers polls and transmits as the selected node profile.
 _Avoid_: active mode, master mode

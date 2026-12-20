@@ -18,6 +18,7 @@ struct NodeProfile {
   uint16_t address;
   const char* name;
   bool allow_content_request;
+  bool allow_key_controls;
   bool allow_panel_controls;
   bool allow_raw_experiments;
   bool allow_menu_reply;
@@ -31,7 +32,8 @@ inline constexpr NodeProfile PANEL_PROFILE{
     ADDR_PANEL,
     "panel",
     true,   // content request
-    true,   // panel key/register/menu-state controls
+    true,   // key/knob controls (still opt-in per config)
+    true,   // panel register/menu-state controls
     true,   // raw web experiments (still arm-gated)
     true,   // menu reply
     true,   // panel register-block answers
@@ -44,7 +46,8 @@ inline constexpr NodeProfile ROOM_UNIT_PROFILE{
     ADDR_ROOM_UNIT,
     "room_unit",
     true,   // content request: observed at 00FA on 2026-12-17
-    false,  // panel key/register/menu-state controls
+    true,   // key/knob grammar captured; config keeps it opt-in
+    false,  // panel register/menu-state controls
     false,  // raw web experiments: arbitrary frames are not RE 10 grammar
     false,  // menu reply: not evidenced for the room unit
     false,  // panel register-block answers
@@ -55,6 +58,9 @@ inline constexpr NodeProfile ROOM_UNIT_PROFILE{
 /// Resolve config intent against immutable profile capability in one place.
 /// These are task-side policy helpers; the independent emulating() TX gate
 /// still applies.
+inline bool resolve_key_controls(const NodeProfile& profile, bool configured) {
+  return profile.allow_key_controls && configured;
+}
 inline bool resolve_menu_reply(const NodeProfile& profile, bool configured) {
   return profile.allow_menu_reply && configured;
 }
@@ -71,6 +77,7 @@ inline bool resolve_temperature_report(const NodeProfile& profile,
 static_assert(PANEL_PROFILE.kind == NodeKind::PANEL);
 static_assert(PANEL_PROFILE.address == ADDR_PANEL);
 static_assert(PANEL_PROFILE.allow_content_request);
+static_assert(PANEL_PROFILE.allow_key_controls);
 static_assert(PANEL_PROFILE.allow_panel_controls);
 static_assert(PANEL_PROFILE.allow_raw_experiments);
 static_assert(PANEL_PROFILE.allow_menu_reply);
@@ -80,6 +87,7 @@ static_assert(!PANEL_PROFILE.allow_temperature_report);
 static_assert(ROOM_UNIT_PROFILE.kind == NodeKind::ROOM_UNIT);
 static_assert(ROOM_UNIT_PROFILE.address == ADDR_ROOM_UNIT);
 static_assert(ROOM_UNIT_PROFILE.allow_content_request);
+static_assert(ROOM_UNIT_PROFILE.allow_key_controls);
 static_assert(!ROOM_UNIT_PROFILE.allow_panel_controls);
 static_assert(!ROOM_UNIT_PROFILE.allow_raw_experiments);
 static_assert(!ROOM_UNIT_PROFILE.allow_menu_reply);

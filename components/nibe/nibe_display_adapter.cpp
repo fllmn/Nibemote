@@ -23,7 +23,10 @@ DisplaySnapshot NibeBus::display_snapshot_() {
     snapshot.symbol_bytes[symbol_index] = this->screen_.symbol(symbol_index);
   snapshot.flags = this->screen_.symbol_flags();
   snapshot.knob_position = this->screen_.knob();
-  snapshot.allow_panel_controls = this->profile_.allow_panel_controls;
+  // The web bank stays panel-only: its unrestricted dial is not the RE 10's
+  // range-limited HA knob entity. Panel web buttons follow the same opt-in.
+  snapshot.allow_panel_controls =
+      this->profile_.allow_panel_controls && this->key_controls_enabled_();
   snapshot.allow_raw_experiments = this->profile_.allow_raw_experiments;
   return snapshot;
 }
@@ -42,8 +45,9 @@ void NibeBus::web_raw_trampoline_(void* context, const std::string& hex_text,
 }
 
 void NibeBus::web_handle_action_(const std::string& action) {
-  if (!this->profile_.allow_panel_controls) {
-    ESP_LOGW(TAG, "profile %s has no panel web controls", this->profile_.name);
+  if (!this->profile_.allow_panel_controls || !this->key_controls_enabled_()) {
+    ESP_LOGW(TAG, "profile %s has panel web controls disabled",
+             this->profile_.name);
     return;
   }
   if (action == "plus") {

@@ -113,13 +113,18 @@ Both profiles use the same transport, ISR ingest and emission, slot tracker, exc
 checksums, frame framing, query scheduler, screen state, and safety gates. The profile supplies
 the node address, capabilities, query/answer registration, and defaults; unknown behavior is off.
 The registered payload-bearing units own the node-specific grammar — a panel key frame and an
-RE 10 measured-temperature report do not have the same layout. Profiles scope emulation only;
+RE 10 measured-temperature report do not have the same layout. On the RE 10, the report setpoint
+is the shared latest-wins `data[1]` source for content requests, menu keys, knob frames and
+periodic reports; the panel's relay byte remains independent. Profiles scope emulation only;
 they do not define which foreign nodes the always-on observer can decode.
 
 The virtual display follows the same capability contract. Its passive rows and symbol view are
-available to either profile; panel buttons/knob require `allow_panel_controls`, and the arbitrary
-raw-frame input and handler require the separate `allow_raw_experiments` capability. The room-unit
-profile has both capabilities off, so its web page cannot bypass the RE 10 report grammar.
+available to either profile. The web button bank remains panel-only and requires both
+`allow_panel_controls` and the resolved key-control opt-in; arbitrary raw-frame input requires the
+separate `allow_raw_experiments` capability. Room-unit HA key/knob entities use `allow_key_controls`
+plus explicit `key_controls: true`, while register/menu-state experiments stay under
+`allow_panel_controls`. The room-unit web page stays passive because its unrestricted dial is not
+the range-limited HA knob, and it cannot bypass the RE 10 report grammar.
 
 Display rendering is now separated from HTTP transport. `NibeBus` produces an ESPHome-independent
 `DisplaySnapshot`; pure functions in `nibe_display.cpp` render JSON/HTML; `DisplayWeb` owns sockets
@@ -201,3 +206,6 @@ frame waits), and answer correlation beyond the passive 0x72 pairing.
    (default 30 s) so stale button presses can't dump into a restarted bus.
 6. The ISR path is audited: `make gate` fails if any ISR-reachable symbol leaves
    IRAM, because a flash-resident callee faults while OTA writes disable the cache.
+7. Key/knob input is default-deny independently of raw frames, register probes, menu-state
+   queries and replies. The room-unit config opts in explicitly; every path still requires
+   `emulating()` (role, transmit-capable transport and arm switch).

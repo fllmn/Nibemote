@@ -591,12 +591,36 @@ suppression outside that range. The table combines 327 stable rows from the cont
 earlier anchors; dashed rows and the unstable 0x0168 sample are excluded. In a 65-point
 held-out check, count RMSE was 0.4114 with maximum error 1 (old 63-point table: 8.4115 and 27),
 and temperature RMSE was 0.0262 C with maximum error 0.1 C (old: 1.3062 C and 4.5 C). Both
-report paths use this shared encoder. The final `configs/nibemote-fa.yaml` path fixes cmd 0x40,
-ID 0x05 and setpoint byte 0x67, starts the existing HA temperature entity at 18.0 C, and removes
-the raw ID/command entities and sweep global. A temperature version change bypasses the 5 s wait
-at the next scheduling opportunity; otherwise the report repeats every 5 s. Report paths are valid only for an
-emulator at 0x00FA, and the always-off-at-boot arm switch still gates all TX. This remains an
-empirical working approximation and does not close the exact-encoding question above.
+report paths use this shared encoder. The final `configs/nibemote-fa.yaml` path fixes cmd 0x40
+and ID 0x05 for periodic reports, starts the existing HA temperature entity at 18.0 C with
+setpoint byte 0x67, and removes the raw ID/command entities and sweep global. Explicit
+`key_controls: true` exposes the captured menu keys and a staging knob limited to 0x5A..0x67
+(17.0..18.0 C); the web page remains passive. The report setpoint is the shared latest-wins
+`data[1]` source for room-unit content requests, keys, knob frames and reports, so a menu key
+cannot reintroduce a stale setpoint. A real temperature or setpoint version change bypasses the
+5 s wait at the next scheduling opportunity; duplicate setpoint writes do not. Otherwise the
+report repeats every 5 s. Report paths are valid only for an emulator at 0x00FA, and the
+always-off-at-boot arm switch still gates all TX. This remains an empirical working
+approximation and does not close the exact-encoding question above.
+
+**Phase 2x (2026-12-20, control opt-in live test; capture
+`captures/2026-12-20_re10-control-optin-test.txt`):** the flashed room-unit profile booted
+unarmed with `tx=0`; an unarmed HA temperature change produced no 00FA exchange. Armed reports
+passed 18.1 C -> `05 67 01 DC` -> `18.1(18.0)` and restoration 18.0 C -> `05 67 01 DE` ->
+`18.0(18.0)`. Knob 0x5A sent `03 5A 01 DE` followed immediately by `05 5A 01 DE`, rendering
+`18.0(17.0)` without the dashed measured slot caused by panel-style `00 00`; a duplicate knob
+write emitted no second ID-0x03 frame and did not bypass the report period. Enter/Plus/Minus and
+re-announce all carried the active 0x5A byte (`04/01/02/40 5A 00 00`), proving that menu and
+content traffic no longer restores a stale setpoint.
+
+Menu Enter opened 6.1 in view mode. Minus cycled 6.1 -> 6.4 -> 6.2 -> 6.1; Plus moved
+6.4 -> 6.1 and 6.1 -> 6.2. No `@` edit cursor appeared and no setting changed. These keys
+navigate the current sibling level; no parent/back-to-6.0 action is proven. Re-announce kept the
+current screen. A same-image reboot returned menu 6.0 and the configured 0x67/18.0 C baseline.
+Its first repaints included the previous 17.0 setpoint and one dashed frame before stable
+`18.0(18.0)`, confirming the residual latest-wins transient. Key-triggered repaints arrived
+0.1-0.5 s after the key in this run, so the earlier ~7 s key-cycle model is not a fixed timing
+rule. Final HA state was switch ON, temperature 18.0 C, knob 103, menu 6.0, `18.0(18.0)`.
 
 ## 8. The `05 <reg>` register space (0x72 read / 0x76 write)
 

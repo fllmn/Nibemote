@@ -1,0 +1,108 @@
+# RE 10 control opt-in live test (2026-12-20)
+# Config: configs/nibemote-fa.yaml; target 10.42.0.131; address 00FA.
+# Result: PASS. Unarmed silence, known temperature counts, knob setpoint with measured
+# count preserved, duplicate-knob suppression, Enter/Plus/Minus traversal, and shared
+# setpoint byte on key/content/report frames were all observed. Full make gate passed
+# before OTA (log /tmp/nibemote2-room-control-gate.log).
+#
+# Final HA state: switch ON, temperature 18.0 C, knob 103 (0x67), row 2
+# ` 18.0(18.0)°C`, row 3 `Rumstemperatur/Inst.`, row 4 `6.0 ...`.
+# Menu restoration used a same-image OTA reboot, not an unproven menu-back key.
+# The reboot initially rendered the previous 17.0 setpoint and one dashed repaint;
+# subsequent 05 67 01 DE reports restored a stable 18.0(18.0). This is the known
+# latest-wins/sample-and-hold transient, not a failed restoration.
+#
+# Menu timing in this run: key-triggered repaints arrived about 0.1-0.5 s after the
+# key frame. Minus cycled 6.1 -> 6.4 -> 6.2 -> 6.1; Plus moved 6.4 -> 6.1 and
+# 6.1 -> 6.2. No @ edit cursor appeared and no setting value was changed.
+# Re-announce kept the current 6.2 screen but proved content requests carry 0x5A.
+
+=== BOOT / UNARMED ===
+[23:37:58.427][I][app:164]: ESPHome version 2026.10.2 compiled on 2026-12-20 23:36:18 +0100
+[23:37:58.491][C][nibe:1328]:   profile: room_unit, role: emulator (unarmed), address: 00FA
+[23:37:58.495][C][nibe:1330]:   rows 2/3/4 seen: 0/0/0, request pump: OFF, menu_reply: OFF
+[23:37:58.495][C][nibe:1336]:   key/knob controls: ON
+[23:37:58.495][C][nibe:1348]:   outbound units: content-request, key, probe-report
+[23:37:58.499][C][nibe:1361]:   0xD4 clock answer: off, tail 0x00 (0=auto: day-of-week, Sunday=1; answers only when the clock is valid)
+[23:37:58.499][C][nibe:1367]:   0x33 temp report: off, cmd 0x40 id 0x05 setpoint 0x67 temp 180 tenths-C
+[23:37:58.502][C][nibe:1375]:   probe volunteer: ENABLED, period 5000 ms (no-key delivery path, hypotheses.md 7)
+[23:38:03.939][I][nibe:1266]: bus: frames ok=27 bad=0 polls_own=16 other=34 tx=0 txref=0 replydrop=0 gaps=0 echoes=0 anomalies=0 wire_drop=0
+[23:38:13.907][I][nibe:1266]: bus: frames ok=60 bad=0 polls_own=32 other=74 tx=0 txref=0 replydrop=0 gaps=0 echoes=0 anomalies=0 wire_drop=0
+[23:38:23.943][I][nibe:1266]: bus: frames ok=83 bad=0 polls_own=47 other=104 tx=0 txref=0 replydrop=0 gaps=0 echoes=0 anomalies=0 wire_drop=0
+# HA temperature changed to 18.1 here and restored to 18.0; no ex 00FA or tx 00FA lines occurred.
+
+=== ARM / 18.0 BASELINE ===
+[23:38:41.049][I][nibe:755]: ex 00FA @47396332 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[40 67 00 00] | rx 06 ACK | tx 03 ETX
+[23:38:41.068][I][nibe:755]: ex 00FA @47418792 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 01 DE] | rx 06 ACK | tx 03 ETX
+[23:38:52.321][I][nibe:755]: ex 00FA @58628825 | tx 06 ACK | rx 000A 51[ 18.0(18.0).C] | tx 06 ACK | rx 03 ETX*
+[23:38:52.392][I][nibe:755]: ex 00FA @58704134 | tx 06 ACK | rx 000A 53[6.0            04:38] | tx 06 ACK | rx 03 ETX*
+[23:38:52.579][I][nibe:755]: ex 00FA @58753421 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+
+=== TEMPERATURE 18.1 -> 01 DC, RESTORE 18.0 -> 01 DE ===
+[23:39:00.636][I][nibe:755]: ex 00FA @66980396 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 01 DC] | rx 06 ACK* | tx 03 ETX
+[23:39:03.356][I][nibe:755]: ex 00FA @69676487 | tx 06 ACK | rx 000A 51[ 18.1(18.0).C] | tx 06 ACK | rx 03 ETX*
+[23:39:15.600][I][nibe:755]: ex 00FA @81940744 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 01 DE] | rx 06 ACK | tx 03 ETX
+[23:39:19.499][I][nibe:755]: ex 00FA @85808484 | tx 06 ACK | rx 000A 51[ 18.0(18.0).C] | tx 06 ACK | rx 03 ETX*
+
+=== KNOB 0x67 -> 0x5A; MEASURED COUNT PRESERVED ===
+[23:39:34.985][I][nibe:755]: ex 00FA @101322148 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[03 5A 01 DE] | rx 06 ACK* | tx 03 ETX
+[23:39:35.004][I][nibe:755]: ex 00FA @101355459 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 5A 01 DE] | rx 06 ACK* | tx 03 ETX
+[23:39:36.107][I][nibe:755]: ex 00FA @102414187 | tx 06 ACK | rx 000A 51[ 18.0(17.0).C] | tx 06 ACK | rx 03 ETX*
+[23:39:40.181][I][nibe:755]: ex 00FA @106518935 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 5A 01 DE] | rx 06 ACK* | tx 03 ETX
+[23:39:45.130][I][nibe:755]: ex 00FA @111466274 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 5A 01 DE] | rx 06 ACK* | tx 03 ETX
+# A duplicate HA knob write of 90 left the total count of tx 00FA 40[03 5A 01 DE] at 1.
+# Subsequent 05 5A reports retained their normal approximately 5 s period.
+
+=== MENU ENTER: 6.0 -> 6.1 VIEW; KEY CARRIES 0x5A ===
+[23:40:12.203][I][nibe:755]: ex 00FA @138547473 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[04 5A 00 00] | rx 06 ACK* | tx 03 ETX
+[23:40:12.310][I][nibe:755]: ex 00FA @138621962 | tx 06 ACK | rx 000A 51[     1.0] | tx 06 ACK | rx 03 ETX*
+[23:40:12.378][I][nibe:755]: ex 00FA @138689990 | tx 06 ACK | rx 000A 53[6.1            04:40] | tx 06 ACK | rx 03 ETX*
+[23:40:12.433][I][nibe:755]: ex 00FA @138738977 | tx 06 ACK | rx 000A 52[Rumskompensering] | tx 06 ACK | rx 03 ETX*
+
+=== MINUS: 6.1 -> 6.4 VIEW ===
+[23:40:32.096][I][nibe:755]: ex 00FA @158441036 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[02 5A 00 00] | rx 06 ACK* | tx 03 ETX
+[23:40:32.517][I][nibe:755]: ex 00FA @158828069 | tx 06 ACK | rx 000A 51[] | tx 06 ACK | rx 03 ETX*
+[23:40:32.588][I][nibe:755]: ex 00FA @158899084 | tx 06 ACK | rx 000A 53[6.4            04:40] | tx 06 ACK | rx 03 ETX*
+[23:40:32.727][I][nibe:755]: ex 00FA @158945593 | tx 06 ACK | rx 000A 52[.ter] | tx 06 ACK | rx 03 ETX*
+
+=== PLUS: 6.4 -> 6.1 VIEW ===
+[23:40:49.566][I][nibe:755]: ex 00FA @175905154 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[01 5A 00 00] | rx 06 ACK* | tx 03 ETX
+[23:40:49.673][I][nibe:755]: ex 00FA @175984040 | tx 06 ACK | rx 000A 51[     1.0] | tx 06 ACK | rx 03 ETX*
+[23:40:49.743][I][nibe:755]: ex 00FA @176055081 | tx 06 ACK | rx 000A 53[6.1            04:40] | tx 06 ACK | rx 03 ETX*
+[23:40:49.797][I][nibe:755]: ex 00FA @176102967 | tx 06 ACK | rx 000A 52[Rumskompensering] | tx 06 ACK | rx 03 ETX*
+
+=== PLUS: 6.1 -> 6.2 VIEW ===
+[23:41:05.841][I][nibe:755]: ex 00FA @192187695 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[01 5A 00 00] | rx 06 ACK* | tx 03 ETX
+[23:41:05.946][I][nibe:755]: ex 00FA @192259489 | tx 06 ACK | rx 000A 51[Fr.n] | tx 06 ACK | rx 03 ETX*
+[23:41:06.018][I][nibe:755]: ex 00FA @192328026 | tx 06 ACK | rx 000A 53[6.2            04:40] | tx 06 ACK | rx 03 ETX*
+[23:41:06.073][I][nibe:755]: ex 00FA @192377458 | tx 06 ACK | rx 000A 52[Shuntsystem] | tx 06 ACK | rx 03 ETX*
+
+=== MINUS: 6.2 -> 6.1 -> 6.4 -> 6.2 (VIEWS ONLY) ===
+[23:41:30.555][I][nibe:755]: ex 00FA @216894243 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[02 5A 00 00] | rx 06 ACK* | tx 03 ETX
+[23:41:30.731][I][nibe:755]: ex 00FA @217042164 | tx 06 ACK | rx 000A 53[6.1            04:41] | tx 06 ACK | rx 03 ETX*
+[23:41:42.753][I][nibe:755]: ex 00FA @229096434 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[02 5A 00 00] | rx 06 ACK* | tx 03 ETX
+[23:41:42.929][I][nibe:755]: ex 00FA @229240187 | tx 06 ACK | rx 000A 53[6.4            04:41] | tx 06 ACK | rx 03 ETX*
+[23:41:54.270][I][nibe:755]: ex 00FA @240603865 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[02 5A 00 00] | rx 06 ACK* | tx 03 ETX
+[23:41:54.449][I][nibe:755]: ex 00FA @240758050 | tx 06 ACK | rx 000A 53[6.2            04:41] | tx 06 ACK | rx 03 ETX*
+
+=== RE-ANNOUNCE: CONTENT REQUEST CARRIES 0x5A; SCREEN STAYS 6.2 ===
+[23:42:23.626][I][nibe:755]: ex 00FA @269966666 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[40 5A 00 00] | rx 06 ACK* | tx 03 ETX
+[23:42:24.861][I][nibe:755]: ex 00FA @271172057 | tx 06 ACK | rx 000A 51[Fr.n] | tx 06 ACK | rx 03 ETX*
+[23:42:24.932][I][nibe:755]: ex 00FA @271242271 | tx 06 ACK | rx 000A 53[6.2            04:42] | tx 06 ACK | rx 03 ETX*
+[23:42:25.060][I][nibe:755]: ex 00FA @271290514 | tx 06 ACK | rx 000A 52[Shuntsystem] | tx 06 ACK | rx 03 ETX*
+
+=== SAME-IMAGE REBOOT / FINAL BASELINE ===
+[23:43:03.966][C][nibe:1328]:   profile: room_unit, role: emulator (unarmed), address: 00FA
+[23:43:03.970][C][nibe:1336]:   key/knob controls: ON
+[23:43:03.974][C][nibe:1367]:   0x33 temp report: off, cmd 0x40 id 0x05 setpoint 0x67 temp 180 tenths-C
+[23:43:09.401][I][nibe:1266]: bus: frames ok=29 bad=0 polls_own=15 other=35 tx=0 txref=0 replydrop=0 gaps=0 echoes=0 anomalies=0 wire_drop=0
+[23:43:20.544][I][nibe:755]: ex 00FA @21436856 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 01 DE] | rx 06 ACK | tx 03 ETX
+[23:43:20.976][I][nibe:755]: ex 00FA @21820550 | tx 06 ACK | rx 000A 51[ 18.0(17.0).C] | tx 06 ACK | rx 03 ETX*
+[23:43:21.047][I][nibe:755]: ex 00FA @21900309 | tx 06 ACK | rx 000A 53[6.0            04:43] | tx 06 ACK | rx 03 ETX*
+[23:43:24.741][I][nibe:755]: ex 00FA @25594047 | tx 06 ACK | rx 000A 51[-----(18.0).C] | tx 06 ACK | rx 03 ETX*
+[23:43:30.150][I][nibe:755]: ex 00FA @30999611 | tx 06 ACK | rx 000A 51[ 18.0(18.0).C] | tx 06 ACK | rx 03 ETX*
+[23:43:45.412][I][nibe:755]: ex 00FA @46296674 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 01 DE] | rx 06 ACK | tx 03 ETX
+[23:43:46.628][I][nibe:755]: ex 00FA @47477623 | tx 06 ACK | rx 000A 51[ 18.0(18.0).C] | tx 06 ACK | rx 03 ETX*
+[23:43:46.699][I][nibe:755]: ex 00FA @47552382 | tx 06 ACK | rx 000A 53[6.0            04:43] | tx 06 ACK | rx 03 ETX*
+[23:43:46.878][I][nibe:755]: ex 00FA @47601451 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[23:43:50.408][I][nibe:755]: ex 00FA @51293557 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 01 DE] | rx 06 ACK | tx 03 ETX

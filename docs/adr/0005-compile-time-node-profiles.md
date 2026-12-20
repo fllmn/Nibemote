@@ -11,8 +11,11 @@ query scheduler, screen state, and safety gates remain **one shared protocol eng
 both profiles. `PanelNibeBus` and `RoomUnitNibeBus` are thin generated types derived from
 `NibeBus`; each supplies an immutable `NodeProfile` containing its address and default-deny
 capabilities. The shared engine conditionally registers queries and guards answers/setters from
-that profile. Report-owned RE 10 state is separate from the panel request/key relay byte.
-Unknown behavior is off. Wire mechanics belong to the engine; the profile registers the
+that profile. The panel request/key relay byte remains separate from RE 10 report state. On the
+room unit, captures show one latest-wins setpoint byte across content requests, keys, knob frames
+and reports, so `Re10ReportState::setpoint_byte` is their shared `data[1]` source. Key/knob input
+has its own capability and config opt-in, distinct from register/menu-state experiments and raw
+frames. Unknown behavior is off. Wire mechanics belong to the engine; the profile registers the
 payload-bearing query units, which own the node-specific grammar (panel keys versus the RE 10
 report). A profile must not fork the transport, timing, parser, or safety implementation.
 
@@ -25,6 +28,9 @@ can decode.
 
 - Profile selection is resolved when C++ is generated; shared code must not grow runtime
   `if (kind == ...)` branches for behavior that the profile can register or supply directly.
+- Key/knob capability does not mean enabled: panel emulator configs default it on, while room-unit
+  and passive configs default it off. Enabling it does not enable raw frames, register probes,
+  menu-state queries, menu replies, register answers or D4.
 - Both profiles receive the same protocol fixes and shared tests, plus profile-specific
   byte-exact tests and IRAM audits of every device firmware image (panel, sniffer, and room unit).
 - Simultaneous 00F9 and 00FA **emulation** is out of scope. Changing that requires a new ADR for

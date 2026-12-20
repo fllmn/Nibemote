@@ -8,17 +8,14 @@ from . import CONF_NIBE_ID, NibeBus, nibe_ns
 CODEOWNERS = ["@mans"]
 DEPENDENCIES = ["nibe", "number"]
 
-CONF_KNOB = "knob"  # true: the front-panel knob placement number
+CONF_KNOB = "knob"  # true: panel placement / RE 10 room-setpoint number
 CONF_REGISTER_ADDRESS = "register_address"  # true: pins the 0x72 read target for the read button
 CONF_PROBE_TEMP = "probe_temp"  # true: RE 10 actual room temperature, degrees C (0.1 step)
 
-# Front-panel knob: value = placement (u8); control() queues [KEY_KNOB, placement, 0, 0] (commands.md).
-# data[1] carries the placement where keys/requests relay the system byte.
-#
-# UNVERIFIED (hypotheses.md): the 0x03 id and the placement coding;
-# the 0xC0/0x0B forum map belongs to another product line — rejected.
-#
-# Emulator role required; no readback exists — the published state is the optimistic echo.
+# Selected-node knob: panel value = placement (u8), queued as [03, placement, 0, 0].
+# RE 10 value = room-setpoint byte, queued as [03, setpoint, measured_hi, measured_lo].
+# Panel placement coding remains owner-recall; the RE 10 grammar is capture-proven (commands.md).
+# Emulator role and key_controls are required; no readback exists — the state is an optimistic echo.
 NibeKnobNumber = nibe_ns.class_("NibeKnobNumber", number.Number, cg.Component)
 
 # Register-address number: value = the register the read button probes with

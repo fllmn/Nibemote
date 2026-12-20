@@ -15,6 +15,11 @@ static int failures = 0;
   } while (0)
 
 int main() {
+  CHECK(resolve_key_controls(PANEL_PROFILE, true));
+  CHECK(!resolve_key_controls(PANEL_PROFILE, false));
+  CHECK(resolve_key_controls(ROOM_UNIT_PROFILE, true));
+  CHECK(!resolve_key_controls(ROOM_UNIT_PROFILE, false));
+
   CHECK(resolve_menu_reply(PANEL_PROFILE, true));
   CHECK(!resolve_menu_reply(PANEL_PROFILE, false));
   CHECK(!resolve_menu_reply(ROOM_UNIT_PROFILE, true));
@@ -33,6 +38,7 @@ int main() {
   // A value-initialized/unknown profile has no capabilities: config cannot
   // enable behavior.
   const NodeProfile unknown{};
+  CHECK(!resolve_key_controls(unknown, true));
   CHECK(!resolve_menu_reply(unknown, true));
   CHECK(!resolve_clock_reply(unknown, true));
   CHECK(!resolve_temperature_report(unknown, true));

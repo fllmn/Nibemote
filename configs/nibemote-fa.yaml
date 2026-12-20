@@ -1,30 +1,28 @@
-# nibemote2 — RE 10 ROOM UNIT (0x00FA) temperature emulator.
+# nibemote2 — RE 10 ROOM UNIT (0x00FA) temperature + opt-in key/knob emulator.
 #
-# Home Assistant sets the actual room temperature with
-# number.nibe_re_10_temp_probe_temp_probe_temperature. While armed, the room unit sends
-# cmd 0x40 data [05, 67, count_hi, count_lo] on granted polls. The big-endian ADC count
-# comes from the 368-point lower-branch lookup in components/nibe/nibe_codec.cpp.
-# The initial value is 18.0 C -> 01 DE; 21.5 C -> 01 B6. Reports repeat every 5 s,
-# and a changed HA value bypasses that wait at the next scheduling opportunity.
-# The master 0x33 answer path is OFF; the proven volunteered report path is ON.
+# HA sets actual room temperature with number.nibe_re_10_temp_probe_temp_probe_temperature.
+# While armed, cmd 0x40 reports [05, setpoint, count_hi, count_lo] every 5 s; a real
+# temperature/setpoint change bypasses that wait. The big-endian count uses the empirical
+# 368-point lower-branch lookup in nibe_codec.cpp (18.0 C -> 01 DE, 21.5 C -> 01 B6).
+# Input outside -79.0..88.7 C is rejected, never clamped. The 0x33 answer path is OFF.
 #
-# Supported input is -79.0..88.7 C. The encoder rejects values outside its table rather
-# than clamping them. This is an empirical approximation, not the exact universal RE 10
-# transfer law; the high branch is not used.
+# key_controls exposes only the captured plus/minus/enter/knob grammar. On 00FA all
+# cmd-0x40 data[1] bytes use report_setpoint_byte, so menu keys cannot restore a stale
+# setpoint. The knob is deliberately limited to the approved staging range 0x5A..0x67
+# (17.0..18.0 C): test 0x5A, restore 0x67. Setpoint rendering is proven; a heating/GM
+# effect is not. Raw frames, register probes, menu-state queries, D4 and menu replies stay off.
 #
 # SAFETY / HOW TO RUN:
-#   1. Keep the physical panel connected at 00F9 during staging. Without it, flashing
-#      this build removes the sole 00F9 display until configs/nibemote.yaml is restored.
-#   2. Flash only deliberately: make flash CONFIG=configs/nibemote-fa.yaml
-#      This opt-in config has rs485_bus active: true, but boots UNARMED and silent.
-#   3. Set the HA temperature, then flip "Enable display emulation (00FA)". Switch off
-#      is the instant kill switch; every reboot returns to unarmed. The sniffer stays on.
-#   4. Watch make logs CONFIG=configs/nibemote-fa.yaml and
-#      http://nibemote-fa.local:8080/ (menu 6.0 / row 2 is the temperature observable).
-#      The page is passive for this profile: panel controls and raw-frame experiments are
-#      capability-gated off, while received rows and symbols remain visible.
-#   5. Restore the panel with configs/nibemote.yaml. Keep the 10k GPIO21 pull-down
-#      fitted; see configs/nibemote.yaml and docs/bring-up.md for the hardware safety notes.
+#   1. Keep the physical 00F9 panel connected. Restore configs/nibemote.yaml to bring it back.
+#   2. Flash deliberately: make flash CONFIG=configs/nibemote-fa.yaml. active: true is
+#      explicit, but every reboot boots UNARMED and silent; the sniffer always stays on.
+#   3. Set temperature 18.0 C and knob 0x67 (103) before arming. Switch off is the kill switch.
+#   4. Wait for each key-triggered repaint before the next key. Enter on 6.0 opens 6.1
+#      in view mode; Enter again enters edit mode (@ cursor). NEVER press plus/minus in edit mode: heating
+#      settings can change. Never sweep unknown IDs; ID 0x08 changes the operating mode.
+#   5. Watch make logs CONFIG=configs/nibemote-fa.yaml and the HA row sensors. The web page
+#      at http://nibemote-fa.local:8080/ is deliberately passive (no buttons or raw frames).
+#   6. Keep the 10k GPIO21 pull-down fitted; see docs/bring-up.md for hardware safety notes.
 
 substitutions:
   name: nibemote-fa        # distinct name per config: the esphome config cache
@@ -68,8 +66,7 @@ time:
 nibe:
   - id: nibe_bus
     rs485_bus_id: nibe_rs485
-    # virtual display: http://nibemote-fa.local:8080/ — rows that arrive at 00FA show
-    # up here; row 2's `-----` dashes are the measured-temperature observable
+    # Passive virtual display: received rows/symbols only; no web buttons or raw frames.
     display_web_port: 8080
     # --- system clock (0xD4): SKIPPED for this probe (see header)
     d4_reply: false
@@ -79,8 +76,9 @@ nibe:
     role: emulator
     profile: room_unit
     address: 0x00FA        # <-- the poll id: answer 00FA (the RE 10 slot), never 00F9
-    request_byte: 0x67        # content-request relay byte; independent of the report setpoint
-    report_setpoint_byte: 0x67  # report data[1]: room setpoint 18.0 C
+    key_controls: true     # explicit opt-in for captured HA key/knob entities only
+    request_byte: 0x67     # RE 10 alias for the setpoint; report_setpoint_byte wins if different
+    report_setpoint_byte: 0x67  # shared report/content/key data[1]: room setpoint 18.0 C
     # Fixed report command in NibeBus: cmd 0x40, ID 0x05, data [05, 67, count_hi, count_lo].
     # No HA raw-ID or raw-command controls are exposed in this final config.
     # The 0x33 answer path is off; the proven no-key volunteered path is on. Both use
@@ -176,7 +174,7 @@ binary_sensor:
     name: "Defrost"
 
 # SAFETY STAGING: the sniffer always runs, but the emulator boots UNARMED and answers
-# nothing. Set the HA temperature first, then arm only when the room-unit report is wanted.
+# nothing. Set HA temperature 18.0 C and knob 103 first, then arm only when wanted.
 # Switch off is an instant kill switch; a reboot always returns to unarmed. This build never
 # answers 00F9 — without the physical panel, restore configs/nibemote.yaml to recover it.
 switch:
@@ -187,8 +185,20 @@ switch:
     name: "Enable display emulation (00FA)"
 
 button:
-  # Content requests are observed at 00FA. Panel key/knob/register controls are
-  # deliberately absent until the RE 10 payload grammar is independently proven.
+  # Captured menu keys only. Wait for each repaint; never use plus/minus while
+  # a settings value shows the @ edit cursor.
+  - platform: nibe
+    nibe_id: nibe_bus
+    key: plus
+    name: "Display Plus"
+  - platform: nibe
+    nibe_id: nibe_bus
+    key: minus
+    name: "Display Minus"
+  - platform: nibe
+    nibe_id: nibe_bus
+    key: enter
+    name: "Display Enter"
   - platform: nibe
     nibe_id: nibe_bus
     announce: true
@@ -196,10 +206,20 @@ button:
     name: "Re-announce room unit"
 
 number:
-  # Actual room temperature from Home Assistant. The initial 18.0 C matches the fixed
-  # 0x67 setpoint byte and maps to ADC count 0x01DE. The 368-point lookup emits
-  # [05, 67, count_hi, count_lo]; a changed value bypasses the 5 s wait at the next
-  # scheduling opportunity, then reports repeat every 5 s.
+  # Staging-only range: 0x5A (90) = 17.0 C, 0x67 (103) = 18.0 C baseline.
+  # The hub publishes 103 at setup; duplicate writes do not emit knob frames.
+  - platform: nibe
+    nibe_id: nibe_bus
+    knob: true
+    name: "Display knob"
+    min_value: 90
+    max_value: 103
+    step: 1
+    icon: "mdi:tune-variant"
+  # Actual room temperature from Home Assistant. The initial 18.0 C matches the
+  # 0x67 setpoint and maps to ADC count 0x01DE. The 368-point lookup emits
+  # [05, setpoint, count_hi, count_lo]; a changed value bypasses the 5 s wait at
+  # the next scheduling opportunity, then reports repeat every 5 s.
   # Examples: 18.0 C -> 01 DE; 21.5 C -> 01 B6. The encoder rejects values outside
   # -79.0..88.7 C instead of clamping them into a misleading count.
   - platform: nibe

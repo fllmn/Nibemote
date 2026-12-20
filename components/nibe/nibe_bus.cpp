@@ -391,6 +391,20 @@ void IRAM_ATTR NibeBus::fire_pending_reply_(uint32_t now_us) {
   }
 }
 
+void NibeBus::set_request_byte(uint8_t value) {
+  if (this->profile_.allow_temperature_report) {
+    this->set_report_setpoint_byte(value);
+    return;
+  }
+  this->request_byte_ = value;
+}
+
+void NibeBus::set_report_setpoint_byte(uint8_t value) {
+  if (!this->profile_.allow_temperature_report) return;
+  this->report_state_.set_setpoint_byte(value);
+  this->screen_.set_knob(value);
+}
+
 void NibeBus::setup() {
   if (this->emulator_intent_ && !this->transmit_capable_())
     ESP_LOGE(TAG,
@@ -415,8 +429,8 @@ void NibeBus::setup() {
   this->scheduler_.set_fill_target(TX_QUEUE_N / 2);
   if (this->profile_.allow_content_request)
     this->scheduler_.add(&this->content_query_);
+  if (this->key_controls_enabled_()) this->scheduler_.add(&this->key_query_);
   if (this->profile_.allow_panel_controls) {
-    this->scheduler_.add(&this->key_query_);
     this->scheduler_.add(&this->register_query_);
     this->scheduler_.add(&this->menu_state_query_);
   }
@@ -532,13 +546,13 @@ void NibeBus::refill_queries_() {
 }
 
 bool NibeBus::queue_key(uint8_t key) {
-  return this->queue_key_number(key, this->request_byte_);
+  return this->queue_key_number(key, this->request_byte());
 }
 
 bool NibeBus::queue_key_number(uint8_t key, uint8_t value) {
-  if (!this->profile_.allow_panel_controls) {
+  if (!this->key_controls_enabled_()) {
     ESP_LOGW(TAG,
-             "profile %s has no panel key/knob control: key 0x%02X not queued",
+             "profile %s has key/knob control disabled: key 0x%02X not queued",
              this->profile_.name, key);
     return false;
   }
@@ -548,6 +562,17 @@ bool NibeBus::queue_key_number(uint8_t key, uint8_t value) {
         "role is %s: key 0x%02X val 0x%02X not queued (refuses to transmit)",
         this->role_name(), key, value);
     return false;
+  }
+  if (key == KEY_KNOB && this->profile_.allow_temperature_report) {
+    // RE 10 knob frames share the report layout. Keeping the measured count in
+    // data[2..3] avoids the dashed repaint caused by a panel-style 00 00 field.
+    uint8_t data[4];
+    if (!re10_encode_report(this->report_state_.temp_tenths, key, value,
+                            data)) {
+      ESP_LOGW(TAG, "RE 10 knob temperature is outside the encoded range");
+      return false;
+    }
+    return this->send(CMD_KEY, data, sizeof(data), Repeat::NO);
   }
   return this->key_query_.press(*this, key, value);
 }
@@ -1308,6 +1333,8 @@ void NibeBus::dump_config() {
                 this->screen_.seen(4) ? 1 : 0,
                 this->content_query_.active() ? "ON" : "OFF",
                 this->menu_reply_enabled_() ? "ON" : "OFF");
+  ESP_LOGCONFIG(TAG, "  key/knob controls: %s",
+                this->key_controls_enabled_() ? "ON" : "off");
   if (this->bus_ != nullptr)
     ESP_LOGCONFIG(TAG,
                   "  9-bit line: TX marks ENQ 1 / data 0; RX carries the slot "
@@ -1380,19 +1407,26 @@ void NibeButton::press_action() {
 #endif  // USE_BUTTON
 
 void NibeBus::set_knob_placement(uint8_t position) {
-  if (!this->profile_.allow_panel_controls) {
-    ESP_LOGW(TAG, "profile %s has no panel knob control", this->profile_.name);
+  if (!this->key_controls_enabled_()) {
+    ESP_LOGW(TAG, "profile %s has knob control disabled", this->profile_.name);
     return;
   }
+  const bool placement_changed = position != this->screen_.knob();
   this->screen_.set_knob(position);
-  // one knob event per placement change; queue_key_number gates on the emulator
-  // role like keys
+  if (this->profile_.allow_temperature_report) {
+    // request_byte() reads this same state for RE 10 content/key/report frames.
+    this->report_state_.set_setpoint_byte(position);
+    if (!placement_changed)
+      return;  // duplicate room-unit knob frames can win the latest-wins sample
+  }
+  // Panel behavior is unchanged: every explicit placement queues an event.
+  // queue_key_number applies the independent emulator/arm gate.
   this->queue_key_number(KEY_KNOB, position);
 }
 
 #ifdef USE_NUMBER
 void NibeKnobNumber::setup() {
-  this->publish_state(127.0f);  // mid placement: the knob idles vertical
+  this->publish_state(this->hub_->knob_placement());
 }
 
 void NibeKnobNumber::control(float value) {

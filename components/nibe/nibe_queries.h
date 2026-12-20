@@ -25,6 +25,15 @@ struct Re10ReportState {
   uint8_t setpoint_byte{0x67};
   int16_t temp_tenths{180};
   uint32_t temp_version{0};
+
+  /// A real setpoint change invalidates the period gate just like a
+  /// temperature change; duplicate HA writes must not flood the bus.
+  bool set_setpoint_byte(uint8_t value) {
+    if (this->setpoint_byte == value) return false;
+    this->setpoint_byte = value;
+    this->temp_version++;
+    return true;
+  }
 };
 
 /// What a query may know about the engine: send a frame, read the state it
@@ -41,7 +50,7 @@ class QueryContext {
   virtual bool
   queue_has_once() = 0;  // a once-off frame (key, menu reply, clock) is waiting
   virtual uint32_t queue_used() = 0;
-  /// the relayed system value in cmd-0x40 frames (commands.md)
+  /// cmd-0x40 data[1]: panel relay byte, or the RE 10 shared setpoint byte
   virtual uint8_t request_byte() const = 0;
   /// RE 10 report-owned state, read as one snapshot at pump time (hypotheses.md
   /// 7).
@@ -59,8 +68,8 @@ class Query {
   virtual bool pump(QueryContext& context) { return false; }
 };
 
-/// Content request `40 <relay> 00 00`, repeated until the master delivers the
-/// first content row.
+/// Content request `40 <relay/setpoint> 00 00`, repeated until the master
+/// delivers the first content row.
 class ContentRequestQuery : public Query {
  public:
   const char* name() const override { return "content-request"; }

@@ -64,6 +64,7 @@ class NodeProfileConfigTest(unittest.TestCase):
         panel = nibe.CONFIG_SCHEMA(panel)
         self.assertIs(panel["id"].type, nibe.PanelNibeBus)
         self.assertEqual(panel["address"], 0x00F9)
+        self.assertTrue(panel["key_controls"])
         self.assertTrue(panel["menu_reply"])
 
         room = nibe_config()
@@ -71,6 +72,7 @@ class NodeProfileConfigTest(unittest.TestCase):
         room = nibe.CONFIG_SCHEMA(room)
         self.assertIs(room["id"].type, nibe.RoomUnitNibeBus)
         self.assertEqual(room["address"], 0x00FA)
+        self.assertFalse(room["key_controls"])
         self.assertFalse(room["menu_reply"])
         self.assertEqual(room["report_setpoint_byte"], 0x67)
 
@@ -82,12 +84,39 @@ class NodeProfileConfigTest(unittest.TestCase):
         self.assertEqual(config["profile"], "panel")
         self.assertIs(config["id"].type, nibe.PanelNibeBus)
         self.assertEqual(config["address"], 0x00F9)
+        self.assertTrue(config["key_controls"])
 
     def test_profile_address_mismatch_is_rejected(self):
         for profile, address in (("panel", 0x00FA), ("room_unit", 0x00F9)):
             with self.subTest(profile=profile, address=address):
                 with self.assertRaises(cv.Invalid):
                     nibe.CONFIG_SCHEMA(nibe_config(profile=profile, address=address))
+
+    def test_key_controls_are_an_explicit_room_unit_opt_in(self):
+        room = nibe.CONFIG_SCHEMA(nibe_config(key_controls=True))
+        self.assertTrue(room["key_controls"])
+
+        panel = nibe.CONFIG_SCHEMA(
+            nibe_config(profile="panel", address=0x00F9, key_controls=False)
+        )
+        self.assertFalse(panel["key_controls"])
+
+    def test_key_controls_require_the_emulator_role(self):
+        for profile, address in (("panel", 0x00F9), ("room_unit", 0x00FA)):
+            with self.subTest(profile=profile):
+                passive = nibe.CONFIG_SCHEMA(
+                    nibe_config(role="passive", profile=profile, address=address)
+                )
+                self.assertFalse(passive["key_controls"])
+                with self.assertRaises(cv.Invalid):
+                    nibe.CONFIG_SCHEMA(
+                        nibe_config(
+                            role="passive",
+                            profile=profile,
+                            address=address,
+                            key_controls=True,
+                        )
+                    )
 
     def test_panel_only_behaviors_are_rejected_for_room_unit(self):
         for key in ("menu_reply", "d4_reply"):
@@ -124,6 +153,7 @@ class RoomUnitReportConfigTest(unittest.TestCase):
                     nibe_config(role=role, profile="panel", address=0x00F9)
                 )
                 self.assertIs(config["id"].type, nibe.PanelNibeBus)
+                self.assertEqual(config["key_controls"], role == "emulator")
                 self.assertFalse(config["temp_probe"])
                 self.assertFalse(config["temp_probe_volunteer"])
 

@@ -41,11 +41,19 @@ value.
 |---|---|---|---|
 | 0x50 / 0x51 / 0x52 / 0x53 | master -> RE 10 | as panel | rows 1-4 repainted into the RE 10 slot |
 | 0x33 | master -> RE 10 | empty | one-shot notification, receipt-ACKed |
+| 0x40 (data0=0x40) | RE 10 -> master | `[40, <setpoint>, 00, 00]` | content request, observed at 00FA |
+| 0x40 (data0=0x01/0x02/0x04) | RE 10 -> master | `[key, <setpoint>, 00, 00]` | plus/minus/enter; processed as queued menu events; wait for the repaint before the next key |
 | 0x40 | RE 10 -> master | `[id, <setpoint/knob>, <measured_hi>, <measured_lo>]` | known IDs 0x03, 0x05 and 0x06 share this layout; the last two bytes are the BE measured-field count `u=(hi<<8)\|lo` |
 | 0x40 (data0=0x03) | RE 10 -> master | `[03, <placement>, <measured_hi>, <measured_lo>]` | knob; placement changes the paren (0x4F/0x50 -> 16.0, 0x5A/0x5B -> 17.0, 0x67 -> 18.0). `03 5A 84 00` -> 14.7(17.0), so ID 0x03 also carries the measured field; `00 00` in that field renders dashes |
-| 0x40 (data0=0x05) | RE 10 -> master | `[05, <setpoint_knob>, <measured_hi>, <measured_lo>]` | second byte drives the setpoint paren; `05 5A 84 00` -> 14.7(17.0), matching ID 0x03. Menu 6.0 shows actual room temperature first and setpoint in parenthesis (owner/manual). The HA-controlled path fixes the second byte at 0x67; captured `05 67 01 DE` -> 18.0(18.0) and `05 67 01 B6` -> 21.5(18.0) |
+| 0x40 (data0=0x05) | RE 10 -> master | `[05, <setpoint_knob>, <measured_hi>, <measured_lo>]` | second byte drives the setpoint paren; `05 5A 84 00` -> 14.7(17.0), matching ID 0x03. Menu 6.0 shows actual room temperature first and setpoint in parenthesis (owner/manual). The HA-controlled path starts at 0x67 and preserves knob changes; captured `05 67 01 DE` -> 18.0(18.0) and `05 67 01 B6` -> 21.5(18.0) |
 | 0x40 (data0=0x06) | RE 10 -> master | `[06, <setpoint_knob>, <measured_hi>, <measured_lo>]` | wire-confirmed 2026-12-19: `06 67 01 DE` -> 18.0(18.0), `06 67 BB 00` -> -3.5(18.0), and `06 67 B4 00` -> -1.3(18.0). The 01 DE, B4 00 and BB 00 responses match direct ID-0x05 controls at the same counts |
 | 0x40 (data0=0x08) | RE 10 -> master | `[08, <relay>, 79, 00]` observed | opens menu 10 Driftläge; repeated frames cycle Auto(Vinter) -> Sommar -> Vår/Höst -> Auto(Vinter) |
+
+On 00FA, `data[1]` is one latest-wins setpoint slot across content requests, menu keys, knob
+frames and temperature reports. Enter on menu 6.0 opens 6.1 in view mode; Enter again shows an
+`@` edit cursor. Plus/minus in that edit mode changes the setting. Plus/minus navigate the current
+menu level; no parent/back action is proven. Knob/setpoint evidence proves the display rendering,
+not a heating-control or gradminuter effect.
 
 **Safety:** cmd-0x40 IDs are controls, not inert probe addresses. In particular, ID 0x08 changes the operating mode; never sweep unknown IDs on the live heating bus.
 

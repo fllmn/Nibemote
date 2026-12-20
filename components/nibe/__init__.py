@@ -16,6 +16,7 @@ CONF_ROLE = "role"
 CONF_PROFILE = "profile"
 CONF_RS485_BUS_ID = "rs485_bus_id"
 CONF_NIBE_ID = "nibe_id"
+CONF_KEY_CONTROLS = "key_controls"
 CONF_MENU_REPLY = "menu_reply"
 CONF_NIBE_LOG_LEVEL = "log_level"
 CONF_DISPLAY_WEB_PORT = "display_web_port"
@@ -65,6 +66,13 @@ def _validate_node_profile(config):
         raise cv.Invalid(f"profile '{profile}' requires address 0x{expected_address:04X}")
     config[CONF_ADDRESS] = address
 
+    if CONF_KEY_CONTROLS not in config:
+        config[CONF_KEY_CONTROLS] = (
+            profile == PROFILE_PANEL and config[CONF_ROLE] == ROLE_EMULATOR
+        )
+    if config[CONF_KEY_CONTROLS] and config[CONF_ROLE] != ROLE_EMULATOR:
+        raise cv.Invalid("key_controls requires role: emulator")
+
     if CONF_MENU_REPLY not in config:
         config[CONF_MENU_REPLY] = profile == PROFILE_PANEL
     if config[CONF_MENU_REPLY] and profile != PROFILE_PANEL:
@@ -102,6 +110,8 @@ CONFIG_SCHEMA = cv.All(
             # Compile-time profile selection; panel remains the backward-compatible default.
             cv.Optional(CONF_PROFILE, default=PROFILE_PANEL): _profile,
             cv.Optional(CONF_ADDRESS): cv.int_range(min=0, max=0xFFFF),
+            # Captured key/knob grammar only; register/menu-state/raw paths stay separate.
+            cv.Optional(CONF_KEY_CONTROLS): cv.boolean,
             cv.Optional(CONF_MENU_REPLY): cv.boolean,
             # NOTE: all emulator timings are FIXED wire-measured C++ constants (nibe_bus.h):
             # poll 2400us, grant 160us, gap 180us, close 670us, push_ack 15.4ms, burst/breath 2/2, no-poll 30s
@@ -109,9 +119,10 @@ CONFIG_SCHEMA = cv.All(
             cv.Optional(CONF_D4_REPLY, default=False): cv.boolean,
             cv.Optional(CONF_D4_TAIL, default=0): cv.int_range(min=0, max=0xFF),  # 0 = auto: day-of-week
             cv.Optional(CONF_D4_TIME_ID): cv.use_id("time.RealTimeClock"),
-            # request/key data[1]: the relaid system value (commands.md) — set to the observed byte for probes
+            # Panel request/key data[1]. On the RE 10 this aliases report_setpoint_byte;
+            # when both are present, report_setpoint_byte is applied last and wins.
             cv.Optional(CONF_REQUEST_BYTE, default=0x88): cv.int_range(min=0, max=0xFF),
-            # RE 10 report-owned setpoint byte; independent of the panel request/key relay byte.
+            # RE 10 shared report/content/key setpoint byte; independent on the panel.
             cv.Optional(CONF_REPORT_SETPOINT_BYTE): cv.int_range(min=0, max=0xFF),
             # RE 10 temperature probe: answer master 0x33 pushes in-window with a candidate
             # report frame (cmd/id/temp from the probe numbers) — hypotheses.md 7
@@ -135,6 +146,7 @@ async def to_code(config):
     bus = await cg.get_variable(config[CONF_RS485_BUS_ID])
     cg.add(var.attach_to(bus))
     cg.add(var.set_emulator_role(config[CONF_ROLE] == ROLE_EMULATOR))
+    cg.add(var.set_key_controls(config[CONF_KEY_CONTROLS]))
     cg.add(var.set_menu_reply(config[CONF_MENU_REPLY]))
     if config[CONF_DISPLAY_WEB_PORT]:
         cg.add(var.set_display_web_port(config[CONF_DISPLAY_WEB_PORT]))

@@ -48,9 +48,9 @@ namespace esphome::nibe {
 class NibeBus;  // defined below; NibeButton references it
 
 #ifdef USE_NUMBER
-/// Front-panel knob number: the value is the PLACEMENT (u8 0-255); control()
-/// queues the cmd-0x40 knob event [KEY_KNOB, placement, 0, 0] via
-/// queue_key_number() (docs/commands.md).
+/// Selected-node knob number: panel value is the placement (u8 0-255); RE 10
+/// value is the room-setpoint byte. control() queues the profile's captured
+/// cmd-0x40 knob grammar via queue_key_number() (docs/commands.md).
 class NibeKnobNumber : public number::Number, public Component {
  public:
   void setup() override;
@@ -171,9 +171,14 @@ class NibeBus : public Component, public ExchangeSink, public QueryContext {
   bool IRAM_ATTR emulating() const {
     return this->emulator_intent_ && this->armed_ && this->transmit_capable_();
   }
-  /// cmd-0x40 data[1] in request AND key frames: a relaid system value, no
-  /// protocol meaning (commands.md).
-  void set_request_byte(uint8_t value) { this->request_byte_ = value; }
+  /// Panel cmd-0x40 data[1]: a relaid system value with no protocol meaning
+  /// (commands.md). On the RE 10 this aliases the report setpoint, which is
+  /// the shared data[1] source for content requests, keys and reports.
+  void set_request_byte(uint8_t value);
+  /// Key/knob input is a separate opt-in from register/menu-state experiments.
+  void set_key_controls(bool enable) {
+    this->key_controls_ = resolve_key_controls(this->profile_, enable);
+  }
   void set_bus(rs485_bus::RS485Bus* bus) { this->bus_ = bus; }
   const NodeProfile& profile() const { return this->profile_; }
   void set_menu_reply(bool enable) {
@@ -200,9 +205,10 @@ class NibeBus : public Component, public ExchangeSink, public QueryContext {
   }
   void serve_display_web();
 #endif
-  /// Knob placement (0-255, 127 = vertical): sends [KEY_KNOB, pos, 00, 00] on
-  /// cmd-40 data[1] (commands.md).
+  /// Panel knob placement (0-255, 127 = vertical). On the RE 10 the byte is
+  /// the room setpoint and the knob frame also carries the measured count.
   void set_knob_placement(uint8_t position);
+  uint8_t knob_placement() const { return this->screen_.knob(); }
   /// 0 = summary only, 1 = one line per exchange + semantic events (default), 2
   /// = + per-event wire detail
   void set_log_level(int level) { this->log_level_ = level; }
@@ -275,8 +281,8 @@ class NibeBus : public Component, public ExchangeSink, public QueryContext {
 
   /// Queue a key press frame for delivery on our next poll (emulator only).
   bool queue_key(uint8_t key);
-  /// Same, with an explicit cmd-40 data[1] — used for knob events [KEY_KNOB,
-  /// placement, 0, 0].
+  /// Same, with an explicit cmd-40 data[1]. Panel knobs use
+  /// `[KEY_KNOB, placement, 0, 0]`; RE 10 knobs include the measured count.
   bool queue_key_number(uint8_t key, uint8_t value);
   /// Pin the probe register for the read button (number entity, task side).
   void set_register_address(uint8_t address) {
@@ -287,12 +293,9 @@ class NibeBus : public Component, public ExchangeSink, public QueryContext {
   void set_temp_probe(bool on) {
     this->temp_probe_ = resolve_temperature_report(this->profile_, on);
   }
-  /// Report-owned fields. These are deliberately independent of the panel
-  /// request/key relay byte.
-  void set_report_setpoint_byte(uint8_t value) {
-    if (this->profile_.allow_temperature_report)
-      this->report_state_.setpoint_byte = value;
-  }
+  /// RE 10 report-owned fields. The setpoint is also the room unit's data[1]
+  /// source for content requests and key frames; panel state stays independent.
+  void set_report_setpoint_byte(uint8_t value);
   /// Task-side HA/config update. A real change increments the version read by
   /// the report query.
   void set_probe_temp_tenths(int16_t tenths) {
@@ -352,6 +355,9 @@ class NibeBus : public Component, public ExchangeSink, public QueryContext {
   }
 
   // Task-side resolved policy only; none of these helpers is ISR-reachable.
+  bool key_controls_enabled_() const {
+    return resolve_key_controls(this->profile_, this->key_controls_);
+  }
   bool menu_reply_enabled_() const {
     return resolve_menu_reply(this->profile_, this->menu_reply_);
   }
@@ -374,7 +380,11 @@ class NibeBus : public Component, public ExchangeSink, public QueryContext {
   bool queue_empty() override;
   bool queue_has_once() override;
   uint32_t queue_used() override;
-  uint8_t request_byte() const override { return this->request_byte_; }
+  uint8_t request_byte() const override {
+    return this->profile_.allow_temperature_report
+               ? this->report_state_.setpoint_byte
+               : this->request_byte_;
+  }
   Re10ReportState re10_report() const override { return this->report_state_; }
   /// queue tail after skipping expired repeatables (the peek the poll policy
   /// uses)
@@ -468,6 +478,7 @@ class NibeBus : public Component, public ExchangeSink, public QueryContext {
                                 // host builds, armed in setup()) can raise this
   uint16_t my_addr_;
   rs485_bus::RS485Bus* bus_{nullptr};
+  bool key_controls_{false};
   bool menu_reply_{false};
   int log_level_{1};
 
@@ -476,7 +487,7 @@ class NibeBus : public Component, public ExchangeSink, public QueryContext {
   volatile uint32_t push_acks_[4];  // arm timestamps, µs, indexed wr/rd % 4
   volatile uint8_t push_ack_write_idx_{0};
   volatile uint8_t push_ack_read_idx_{0};
-  uint8_t request_byte_{0x88};  // relaid system value in cmd-40 frames
+  uint8_t request_byte_{0x88};  // panel-only relaid system value
   uint8_t register_address_{
       0};  // probe target pinned by the register-address number
 

@@ -284,6 +284,9 @@ int main() {
     CHECK(re10_encode_report(180, 0x05, 0x67, report_data));
     CHECK(report_data[0] == 0x05 && report_data[1] == 0x67 &&
           report_data[2] == 0x01 && report_data[3] == 0xDE);
+    CHECK(re10_encode_report(180, 0x03, 0x5A, report_data));
+    CHECK(report_data[0] == 0x03 && report_data[1] == 0x5A &&
+          report_data[2] == 0x01 && report_data[3] == 0xDE);
     CHECK(re10_encode_report(215, 0x05, 0x67, report_data));
     CHECK(report_data[0] == 0x05 && report_data[1] == 0x67 &&
           report_data[2] == 0x01 && report_data[3] == 0xB6);

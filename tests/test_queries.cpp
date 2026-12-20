@@ -53,11 +53,11 @@ class FakeContext : public QueryContext {
 };
 
 void check_payload(const FakeContext& context, uint8_t count_high,
-                   uint8_t count_low) {
+                   uint8_t count_low, uint8_t setpoint_byte = 0x67) {
   CHECK(context.sent_command == 0x40);
   CHECK(context.sent_length == 4);
   CHECK(context.payload[0] == 0x05);
-  CHECK(context.payload[1] == 0x67);
+  CHECK(context.payload[1] == setpoint_byte);
   CHECK(context.payload[2] == count_high);
   CHECK(context.payload[3] == count_low);
 }
@@ -100,6 +100,30 @@ void test_temperature_change_sends_immediately() {
   check_payload(context, 0x01, 0xB6);  // dense-capture 21.5 C -> 0x01B6
 }
 
+void test_setpoint_change_sends_immediately_once() {
+  FakeContext context;
+  ProbeReportQuery query;
+  query.set_enabled(true);
+  query.set_period_ms(5000);
+
+  fake_time_ms = 1000;
+  CHECK(query.pump(context));
+  CHECK(context.send_count == 1);
+
+  fake_time_ms = 2000;  // inside the five-second period
+  CHECK(context.report_state.set_setpoint_byte(0x5A));
+  CHECK(context.report_state.temp_version == 1);
+  CHECK(!context.report_state.set_setpoint_byte(0x5A));
+  CHECK(context.report_state.temp_version == 1);
+  CHECK(query.pump(context));
+  CHECK(context.send_count == 2);
+  check_payload(context, 0x01, 0xDE, 0x5A);
+
+  fake_time_ms = 3000;
+  CHECK(!query.pump(context));
+  CHECK(context.send_count == 2);
+}
+
 void test_invalid_temperature_sends_nothing() {
   FakeContext context;
   context.report_state.temp_tenths = -791;
@@ -115,6 +139,7 @@ void test_invalid_temperature_sends_nothing() {
 int main() {
   test_payload_and_period();
   test_temperature_change_sends_immediately();
+  test_setpoint_change_sends_immediately_once();
   test_invalid_temperature_sends_nothing();
   if (failures == 0)
     std::printf("query tests: all checks passed\n");
