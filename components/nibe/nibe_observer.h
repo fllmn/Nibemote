@@ -34,7 +34,7 @@ class BusObserver {
  public:
   /// A poll opens an exchange and can close a pending register request/answer
   /// pairing.
-  void on_poll(uint16_t addr);
+  void on_poll(uint16_t polled_address);
 
   /// Decode the foreign-node portions of a frame into an adapter-neutral
   /// snapshot.
@@ -43,11 +43,11 @@ class BusObserver {
   /// Update passive 0x72 pairing at the same point in dispatch as the original
   /// engine. Kept separate from observe() so entity publication retains its
   /// original ordering.
-  void observe_register(const FrameView& frame, uint16_t polled_addr,
+  void observe_register(const FrameView& frame, uint16_t polled_address,
                         BusObservation& observation);
 
  private:
-  RegisterPairing reg_pairing_;
+  RegisterPairing register_pairing_;
 };
 
 }  // namespace esphome::nibe

@@ -56,7 +56,7 @@ class Query {
   virtual ~Query() = default;
   virtual const char* name() const = 0;
   /// Offer one frame; false when this query has nothing to say right now.
-  virtual bool pump(QueryContext& ctx) { return false; }
+  virtual bool pump(QueryContext& context) { return false; }
 };
 
 /// Content request `40 <relay> 00 00`, repeated until the master delivers the
@@ -67,7 +67,7 @@ class ContentRequestQuery : public Query {
   void arm() { this->active_ = true; }
   void disarm() { this->active_ = false; }
   bool active() const { return this->active_; }
-  bool pump(QueryContext& ctx) override;
+  bool pump(QueryContext& context) override;
 
  private:
   bool active_{false};
@@ -78,14 +78,14 @@ class ContentRequestQuery : public Query {
 class KeyQuery : public Query {
  public:
   const char* name() const override { return "key"; }
-  bool press(QueryContext& ctx, uint8_t key, uint8_t value);
+  bool press(QueryContext& context, uint8_t key, uint8_t value);
 };
 
 /// Register read: cmd 0x72, data `05 <reg>` — one shot.
 class RegisterQuery : public Query {
  public:
   const char* name() const override { return "register-read"; }
-  bool read(QueryContext& ctx, uint8_t reg);
+  bool read(QueryContext& context, uint8_t register_number);
 };
 
 /// Menu/state query 0x32, empty payload — one shot. An experiment: on the wire
@@ -94,7 +94,7 @@ class RegisterQuery : public Query {
 class MenuStateQuery : public Query {
  public:
   const char* name() const override { return "menu-state-0x32"; }
-  bool ask(QueryContext& ctx);
+  bool ask(QueryContext& context);
 };
 
 /// RE 10 temperature-report volunteer (hypotheses.md 7): repeats the report
@@ -113,13 +113,14 @@ class ProbeReportQuery : public Query {
   void set_period_ms(uint32_t ms) { this->period_ms_ = ms; }
   bool enabled() const { return this->enabled_; }
   uint32_t period_ms() const { return this->period_ms_; }
-  bool pump(QueryContext& ctx) override;
+  bool pump(QueryContext& context) override;
 
  private:
   bool enabled_{false};
   uint32_t period_ms_{5000};
-  uint32_t last_ms_{0};  // 0 = never sent (millis() is ~0 only at boot)
-  uint32_t last_temp_version_{0};  // last version that was actually queued
+  uint32_t last_sent_ms_{0};  // 0 = never sent (millis() is ~0 only at boot)
+  uint32_t last_reported_temp_version_{
+      0};  // last version that was actually queued
 };
 
 /// Repeat scheduling and the poll-reply policy: ENQ iff something is
@@ -127,37 +128,38 @@ class ProbeReportQuery : public Query {
 /// push content into.
 class QueryScheduler {
  public:
-  void add(Query* q) {
-    if (this->count_ < MAX_QUERIES) {
-      this->queries_[this->count_++] = q;
+  void add(Query* query) {
+    if (this->query_count_ < MAX_QUERIES) {
+      this->queries_[this->query_count_++] = query;
     }
   }
   /// Registration declares the outbound command surface (dump_config lists it).
   /// One-shot units are triggered directly by the entity that wants them; only
   /// repeatables pump here. How many entries refill tops the queue up to (the
   /// engine sets half its capacity).
-  void set_fill_target(uint32_t n) { this->fill_target_ = n; }
+  void set_fill_target(uint32_t target) { this->queue_fill_target_ = target; }
   /// Top up repeatable frames (loop rate).
-  void refill(QueryContext& ctx);
+  void refill(QueryContext& context);
   /// The reply byte for a poll to our slot, from the queue as the loop left it.
-  uint8_t poll_reply(QueryContext& ctx);
+  uint8_t poll_reply(QueryContext& context);
   void reset_governor() {
     this->enq_streak_ = 0;
-    this->bare_owed_ = 0;
+    this->bare_ack_polls_remaining_ = 0;
   }
   /// The registered command surface, for dump_config.
-  size_t count() const { return this->count_; }
-  Query* at(size_t i) const {
-    return i < this->count_ ? this->queries_[i] : nullptr;
+  size_t count() const { return this->query_count_; }
+  Query* at(size_t index) const {
+    return index < this->query_count_ ? this->queries_[index] : nullptr;
   }
 
  private:
   static constexpr size_t MAX_QUERIES = 8;
   Query* queries_[MAX_QUERIES]{};
-  size_t count_{0};
-  uint32_t fill_target_{1};
+  size_t query_count_{0};
+  uint32_t queue_fill_target_{1};
   uint8_t enq_streak_{0};  // consecutive ENQ-answered own polls
-  uint8_t bare_owed_{0};   // bare-ACK polls remaining in the current breath
+  uint8_t bare_ack_polls_remaining_{
+      0};  // bare-ACK polls remaining in the current breath
 };
 
 }  // namespace esphome::nibe

@@ -52,7 +52,7 @@ struct BusRecord {
 class BusRecordListener {
  public:
   virtual ~BusRecordListener() = default;
-  virtual void on_bus_record(const BusRecord& rec, uint32_t delta_us) = 0;
+  virtual void on_bus_record(const BusRecord& record, uint32_t delta_us) = 0;
 };
 
 /// Engine hooks: raw UART ISR context on hardware — ISR-safe: IRAM code, DRAM
@@ -61,10 +61,10 @@ class BusRecordListener {
 struct EngineHooks {
   // flags: per-byte RXF_* bits — RXF_HB9 set when the byte carried the ninth
   // (marking) bit
-  void (*on_rx_byte)(void* ctx, uint8_t byte, uint32_t ts_us,
+  void (*on_rx_byte)(void* context, uint8_t byte, uint32_t ts_us,
                      uint8_t flags) = nullptr;
-  void (*on_gap)(void* ctx, uint32_t ts_us) = nullptr;
-  void (*on_tx_done)(void* ctx, uint32_t ts_us) = nullptr;
+  void (*on_gap)(void* context, uint32_t ts_us) = nullptr;
+  void (*on_tx_done)(void* context, uint32_t ts_us) = nullptr;
 };
 
 struct BusStats {
@@ -102,11 +102,11 @@ class RS485Bus final : public Component {
   void set_rx_pin(GPIOPin* pin) { this->rx_pin_ = pin; }
   void set_tx_pin(GPIOPin* pin) { this->tx_pin_ = pin; }
   void set_en_pin(GPIOPin* pin) { this->en_pin_ = pin; }
-  void set_uart_num(int n) { this->uart_num_ = n; }
-  void set_baud_rate(uint32_t b) { this->baud_ = b; }
-  void set_gap_symbols(uint32_t s) { this->gap_symbols_ = s; }
-  void set_active(bool a) { this->want_active_ = a; }
-  void set_rx_buffer(size_t entries) { this->ring_cap_ = entries; }
+  void set_uart_num(int uart_num) { this->uart_num_ = uart_num; }
+  void set_baud_rate(uint32_t baud_rate) { this->baud_rate_ = baud_rate; }
+  void set_gap_symbols(uint32_t symbols) { this->gap_symbols_ = symbols; }
+  void set_active(bool active) { this->want_active_ = active; }
+  void set_rx_buffer(size_t entries) { this->ring_capacity_ = entries; }
 
 #ifdef USE_RS485_BUS_STREAM
   void set_uart(uart::UARTComponent* uart) { this->uart_ = uart; }
@@ -115,8 +115,8 @@ class RS485Bus final : public Component {
   bool is_stream() const { return false; }
 #endif
 
-  void attach_engine(void* ctx, EngineHooks hooks) {
-    this->engine_ = ctx;
+  void attach_engine(void* context, EngineHooks hooks) {
+    this->engine_ = context;
     this->hooks_ = hooks;
   }
 
@@ -124,7 +124,7 @@ class RS485Bus final : public Component {
   /// ISR-safe: set once in setup.
   bool IRAM_ATTR bus_active() const { return this->active_; }
   bool is_hw_isr() const;
-  uint32_t get_baud_rate() const { return this->baud_; }
+  uint32_t get_baud_rate() const { return this->baud_rate_; }
 
   /// Send one EN-high burst (ISR or loop); refuses when passive, busy or
   /// oversized — idle policy is the engine's. `marked`: every byte's 9th slot
@@ -134,8 +134,8 @@ class RS485Bus final : public Component {
   bool IRAM_ATTR send_burst(const uint8_t* data, size_t len,
                             bool marked = false);  // callable from ISR
 
-  void register_record_listener(BusRecordListener* l) {
-    this->listeners_.push_back(l);
+  void register_record_listener(BusRecordListener* listener) {
+    this->listeners_.push_back(listener);
   }
   const BusStats& stats() const { return this->stats_; }
 
@@ -154,8 +154,8 @@ class RS485Bus final : public Component {
 
  protected:
   uint32_t IRAM_ATTR now_us_() const;
-  void IRAM_ATTR ring_push_(const BusRecord& rec);
-  void dispatch_record_(const BusRecord& rec, uint32_t delta_us);
+  void IRAM_ATTR ring_push_(const BusRecord& record);
+  void dispatch_record_(const BusRecord& record, uint32_t delta_us);
 
 #ifdef USE_ESP32
   void hw_setup_();
@@ -168,12 +168,12 @@ class RS485Bus final : public Component {
   GPIOPin* tx_pin_{nullptr};
   GPIOPin* en_pin_{nullptr};
   int uart_num_{1};
-  uint32_t baud_{19200};
+  uint32_t baud_rate_{19200};
   uint32_t gap_symbols_{4};  // rx-timeout threshold in byte-time units (≈ this
                              // bus's inter-frame gap)
   bool want_active_{false};
   bool active_{false};
-  size_t ring_cap_{8192};
+  size_t ring_capacity_{8192};
 
 #ifdef USE_RS485_BUS_STREAM
   uart::UARTComponent* uart_{nullptr};
@@ -183,10 +183,10 @@ class RS485Bus final : public Component {
   EngineHooks hooks_{};
 
   // raw-byte trace ring (SPSC; producer: ISR / send_burst, consumer: loop)
-  BusRecord* ring_{nullptr};
+  BusRecord* trace_ring_{nullptr};
   uint32_t ring_mask_{0};
-  BusRecord recent_[64];  // rolling task-side copy for anomaly dumps
-  uint32_t recent_idx_{0};
+  BusRecord recent_records_[64];  // rolling task-side copy for anomaly dumps
+  uint32_t recent_index_{0};
   volatile uint32_t ring_head_{0};
   volatile uint32_t ring_tail_{0};
 
@@ -199,13 +199,13 @@ class RS485Bus final : public Component {
   std::vector<BusRecordListener*> listeners_;
 
 #ifdef USE_ESP32
-  uart_dev_t* hw_{nullptr};
+  uart_dev_t* uart_dev_{nullptr};
   intr_handle_t intr_handle_{nullptr};
-  uint32_t sys_clk_mask_{0};  // clk-en bit for our UART (EN0 or EN1 file)
-  uint32_t sys_rst_mask_{0};  // rst-en bit for our UART (EN0 or EN1 file)
-  bool sys_use_en1_{false};   // UART2 lives in the *EN1 register file on S3
+  uint32_t sys_clk_mask_{0};      // clk-en bit for our UART (EN0 or EN1 file)
+  uint32_t sys_rst_mask_{0};      // rst-en bit for our UART (EN0 or EN1 file)
+  bool sys_uses_en1_reg_{false};  // UART2 lives in the *EN1 register file on S3
   uint32_t en_gpio_mask_{0};
-  bool en_w1_reg_{false};         // pin >= 32 → GPIO_OUT1_*
+  bool en_uses_out1_reg_{false};  // pin >= 32 → GPIO_OUT1_*
   volatile uint32_t tx_busy_{0};  // CAS flag: exactly one burst on the wire
 #endif
 };

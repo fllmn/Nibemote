@@ -13,19 +13,19 @@ namespace esphome::nibe {
 /// no protocol or profile state.
 class DisplayWeb {
  public:
-  void set_port(uint16_t port) { this->web_port_ = port; }
+  void set_port(uint16_t port) { this->port_ = port; }
   void serve(const DisplayWebHooks& hooks);
 
  private:
-  uint16_t web_port_{0};
-  std::unique_ptr<socket::ListenSocket> web_listen_{};
-  std::unique_ptr<socket::Socket> web_client_{};
-  std::string web_request_{};
-  std::string web_response_{};
-  size_t web_sent_{0};
-  bool web_req_complete_{false};
-  uint32_t web_client_ms_{0};
-  uint32_t web_listen_try_ms_{0};
+  uint16_t port_{0};
+  std::unique_ptr<socket::ListenSocket> listen_socket_{};
+  std::unique_ptr<socket::Socket> client_socket_{};
+  std::string request_buf_{};
+  std::string response_buf_{};
+  size_t response_sent_{0};
+  bool request_complete_{false};
+  uint32_t client_last_active_ms_{0};
+  uint32_t last_listen_attempt_ms_{0};
 };
 
 }  // namespace esphome::nibe

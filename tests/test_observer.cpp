@@ -24,12 +24,12 @@ static void test_f2025_snapshot() {
 
   CHECK(observation.f2025_frame);
   CHECK(observation.f2025_sensor);
-  int16_t raw = 0;
-  CHECK(observation.f2025_word(0, &raw) && raw == -70);
-  CHECK(observation.f2025_word(1, &raw) && raw == 10);
-  CHECK(observation.f2025_word(4, &raw) && raw == 372);
-  CHECK(observation.f2025_word(8, &raw) && raw == 0x01A0);
-  CHECK(!observation.f2025_word(9, &raw));
+  int16_t raw_value = 0;
+  CHECK(observation.f2025_word(0, &raw_value) && raw_value == -70);
+  CHECK(observation.f2025_word(1, &raw_value) && raw_value == 10);
+  CHECK(observation.f2025_word(4, &raw_value) && raw_value == 372);
+  CHECK(observation.f2025_word(8, &raw_value) && raw_value == 0x01A0);
+  CHECK(!observation.f2025_word(9, &raw_value));
   CHECK(!observation.f2025_word(0, nullptr));
 
   const uint8_t status_data[2] = {0x01, 0x00};
@@ -38,7 +38,7 @@ static void test_f2025_snapshot() {
   const BusObservation status_observation = observer.observe(status);
   CHECK(status_observation.f2025_frame);
   CHECK(!status_observation.f2025_sensor);
-  CHECK(!status_observation.f2025_word(0, &raw));
+  CHECK(!status_observation.f2025_word(0, &raw_value));
 
   const FrameView panel{CMD_STATUS, ADDR_PANEL, status_data,
                         sizeof(status_data)};

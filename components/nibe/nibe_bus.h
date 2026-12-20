@@ -173,7 +173,7 @@ class NibeBus : public Component, public ExchangeSink, public QueryContext {
   }
   /// cmd-0x40 data[1] in request AND key frames: a relaid system value, no
   /// protocol meaning (commands.md).
-  void set_request_byte(uint8_t b) { this->request_byte_ = b; }
+  void set_request_byte(uint8_t value) { this->request_byte_ = value; }
   void set_bus(rs485_bus::RS485Bus* bus) { this->bus_ = bus; }
   const NodeProfile& profile() const { return this->profile_; }
   void set_menu_reply(bool enable) {
@@ -182,7 +182,9 @@ class NibeBus : public Component, public ExchangeSink, public QueryContext {
 #ifdef USE_TIME
   /// D4 clock reply source: answering a 0xD4 sets the SYSTEM CLOCK — opt-in,
   /// silenced unless synced/valid.
-  void set_time_source(time::RealTimeClock* t) { this->time_source_ = t; }
+  void set_time_source(time::RealTimeClock* clock) {
+    this->time_source_ = clock;
+  }
 #endif
   void set_d4_reply(bool enable) {
     this->d4_reply_ = resolve_clock_reply(this->profile_, enable);
@@ -218,29 +220,32 @@ class NibeBus : public Component, public ExchangeSink, public QueryContext {
   // ---- task-side entity plumbing ------------------------------------------
 
 #ifdef USE_TEXT_SENSOR
-  void attach_row_sensor(uint8_t row, text_sensor::TextSensor* s) {
-    this->row_sinks_.push_back({row, s});
+  void attach_row_sensor(uint8_t row, text_sensor::TextSensor* sink) {
+    this->row_sinks_.push_back({row, sink});
   }
-  void attach_key_name(text_sensor::TextSensor* s) { this->key_name_sink_ = s; }
+  void attach_key_name(text_sensor::TextSensor* sink) {
+    this->key_name_sink_ = sink;
+  }
   /// Decoded row-1 state ("running / fan A", "off", ...) from
   /// nibe_codec::describe_symbol_state.
-  void attach_compressor_state(text_sensor::TextSensor* s) {
-    this->compressor_state_sink_ = s;
+  void attach_compressor_state(text_sensor::TextSensor* sink) {
+    this->compressor_state_sink_ = sink;
   }
   /// Raw 16-bit sensor-block word as hex ("0x3400") — for non-thermal words
   /// that /10-°C rendering cannot carry.
-  void attach_f2025_word_hex(uint8_t idx, text_sensor::TextSensor* s) {
-    this->f2025_word_hex_sinks_.push_back({idx, s});
+  void attach_f2025_word_hex(uint8_t word_index,
+                             text_sensor::TextSensor* sink) {
+    this->f2025_word_hex_sinks_.push_back({word_index, sink});
   }
   /// Raw data bytes (hex) of the F2025's answer to cmd N — delivered to the
   /// decoding watch.
-  void attach_f2025_frame_hex(uint8_t cmd, text_sensor::TextSensor* s) {
-    this->f2025_frame_hex_sinks_.push_back({cmd, s});
+  void attach_f2025_frame_hex(uint8_t cmd, text_sensor::TextSensor* sink) {
+    this->f2025_frame_hex_sinks_.push_back({cmd, sink});
   }
 #endif
 #ifdef USE_SENSOR
-  void attach_counter(uint8_t which, sensor::Sensor* s) {
-    this->counter_sinks_.push_back({which, s});
+  void attach_counter(uint8_t counter_index, sensor::Sensor* sink) {
+    this->counter_sinks_.push_back({counter_index, sink});
   }
   /// Generic F2025 register: u16/s16 LE at byte `offset` of cmd's answer, times
   /// `scale` (docs/commands.md).
@@ -251,18 +256,20 @@ class NibeBus : public Component, public ExchangeSink, public QueryContext {
     bool is_signed;
   };
   void attach_f2025_register(uint8_t cmd, uint8_t offset, float scale,
-                             bool is_signed, sensor::Sensor* s) {
+                             bool is_signed, sensor::Sensor* sink) {
     this->f2025_reg_sinks_.push_back(
-        {F2025RegSpec{cmd, offset, scale, is_signed}, s});
+        {F2025RegSpec{cmd, offset, scale, is_signed}, sink});
   }
-  void attach_gap_sensor(sensor::Sensor* s) { this->gap_sink_ = s; }
+  void attach_gap_sensor(sensor::Sensor* sink) { this->gap_sink_ = sink; }
 #endif
 #ifdef USE_BINARY_SENSOR
-  void attach_polled(binary_sensor::BinarySensor* s) { this->polled_sink_ = s; }
+  void attach_polled(binary_sensor::BinarySensor* sink) {
+    this->polled_sink_ = sink;
+  }
   /// A decoded row-1 annunciator: `mask` selects the SymbolFlag bit(s) this
   /// entity publishes.
-  void attach_symbol(binary_sensor::BinarySensor* s, uint32_t mask) {
-    this->symbol_sinks_.push_back({mask, s});
+  void attach_symbol(binary_sensor::BinarySensor* sink, uint32_t mask) {
+    this->symbol_sinks_.push_back({mask, sink});
   }
 #endif
 
@@ -272,7 +279,9 @@ class NibeBus : public Component, public ExchangeSink, public QueryContext {
   /// placement, 0, 0].
   bool queue_key_number(uint8_t key, uint8_t value);
   /// Pin the probe register for the read button (number entity, task side).
-  void set_register_address(uint8_t r) { this->register_addr_ = r; }
+  void set_register_address(uint8_t address) {
+    this->register_address_ = address;
+  }
   /// RE 10 temperature report (hypotheses.md 7): config-time enable; the arm
   /// switch still gates TX.
   void set_temp_probe(bool on) {
@@ -280,22 +289,23 @@ class NibeBus : public Component, public ExchangeSink, public QueryContext {
   }
   /// Report-owned fields. These are deliberately independent of the panel
   /// request/key relay byte.
-  void set_report_setpoint_byte(uint8_t b) {
+  void set_report_setpoint_byte(uint8_t value) {
     if (this->profile_.allow_temperature_report)
-      this->report_.setpoint_byte = b;
+      this->report_state_.setpoint_byte = value;
   }
   /// Task-side HA/config update. A real change increments the version read by
   /// the report query.
-  void set_probe_temp_tenths(int16_t t) {
+  void set_probe_temp_tenths(int16_t tenths) {
     if (!this->profile_.allow_temperature_report ||
-        this->report_.temp_tenths == t)
+        this->report_state_.temp_tenths == tenths)
       return;
-    this->report_.temp_tenths = t;
-    this->report_.temp_version++;
+    this->report_state_.temp_tenths = tenths;
+    this->report_state_.temp_version++;
   }
   int16_t get_probe_temp_tenths() const {
-    return this->profile_.allow_temperature_report ? this->report_.temp_tenths
-                                                   : 0;
+    return this->profile_.allow_temperature_report
+               ? this->report_state_.temp_tenths
+               : 0;
   }
   /// Volunteer the report frame on granted polls, period-gated (hypotheses.md
   /// 7): the no-key delivery path — keys navigate the master's menu, this
@@ -359,13 +369,13 @@ class NibeBus : public Component, public ExchangeSink, public QueryContext {
   /// Queue a complete frame (cmd..checksum) verbatim — the web raw-frame
   /// experiment path, armed-only.
   bool queue_raw_(const uint8_t* frame, size_t len);
-  bool queue_built_(const uint8_t* buf, size_t n, bool repeatable);
+  bool queue_built_(const uint8_t* frame, size_t len, bool repeatable);
   bool content_complete() override { return this->screen_.any(); }
   bool queue_empty() override;
   bool queue_has_once() override;
   uint32_t queue_used() override;
   uint8_t request_byte() const override { return this->request_byte_; }
-  Re10ReportState re10_report() const override { return this->report_; }
+  Re10ReportState re10_report() const override { return this->report_state_; }
   /// queue tail after skipping expired repeatables (the peek the poll policy
   /// uses)
   uint32_t live_tail_();
@@ -396,15 +406,15 @@ class NibeBus : public Component, public ExchangeSink, public QueryContext {
   bool stage_answer_(uint8_t cmd, const uint8_t* data, size_t len);
   void clear_answer_();
 
-  bool IRAM_ATTR start_paced_(const uint8_t* buf, uint8_t n, uint32_t ts);
+  bool IRAM_ATTR start_paced_(const uint8_t* frame, uint8_t len, uint32_t ts);
   bool IRAM_ATTR reply_to_poll_(
-      uint32_t ts, uint8_t reply);  // one control byte as our poll reply
+      uint32_t ts, uint8_t ctrl_byte);  // one control byte as our poll reply
   bool IRAM_ATTR
   deliver_frame_(uint32_t ts);  // frame + ETX from the queue head
   /// Wire mechanics only (ISR): poll pair, grant, close, frame boundaries —
   /// never checksums or meaning.
-  void IRAM_ATTR track_byte_(uint8_t b, uint32_t ts, bool marked);
-  void IRAM_ATTR push_wire_(uint8_t b, uint32_t ts, uint8_t flags);
+  void IRAM_ATTR track_byte_(uint8_t byte, uint32_t ts, bool marked);
+  void IRAM_ATTR push_wire_(uint8_t byte, uint32_t ts, uint8_t flags);
   void IRAM_ATTR push_wire_gap_(uint32_t ts);
   void IRAM_ATTR push_tx_notice_(uint32_t ts, uint8_t kind, uint8_t byte,
                                  uint8_t len);
@@ -414,9 +424,10 @@ class NibeBus : public Component, public ExchangeSink, public QueryContext {
   void drain_tx_notices_();
   void tail_(uint32_t ts, char* out, size_t cap);
   void on_poll(uint32_t ts, uint16_t addr) override;
-  void on_ctrl(uint32_t ts, uint8_t byte, uint16_t ctx, bool marked) override;
-  void on_frame(uint32_t ts, uint8_t cmd, uint16_t sender, const uint8_t* data,
-                uint8_t len, bool in_our_slot) override;
+  void on_ctrl(uint32_t ts, uint8_t byte, uint16_t slot_addr,
+               bool marked) override;
+  void on_frame(uint32_t ts, uint8_t cmd, uint16_t sender,
+                const uint8_t* payload, uint8_t len, bool in_our_slot) override;
   void on_frame_bad(uint32_t ts, uint8_t cmd, uint16_t sender,
                     uint8_t len) override;
   void on_anomaly(uint32_t ts, uint8_t code) override;
@@ -445,10 +456,10 @@ class NibeBus : public Component, public ExchangeSink, public QueryContext {
     WS_POST_FRAME,  // frame delivered: expect ETX (an ACK may interleave)
     WS_HUNT,        // desynced: only ETX or a gap re-opens the boundary
   };
-  WireState ws_{WS_BOUNDARY};
-  uint8_t ws_poll_hi_{0};
-  uint8_t ws_skip_{0};
-  uint16_t ws_cnt_{0};
+  WireState wire_state_{WS_BOUNDARY};
+  uint8_t poll_hi_byte_{0};
+  uint8_t hdr_bytes_remaining_{0};
+  uint16_t body_bytes_remaining_{0};
 
   const NodeProfile profile_;
   bool emulator_intent_{false};  // config intent: this build impersonates the
@@ -463,45 +474,44 @@ class NibeBus : public Component, public ExchangeSink, public QueryContext {
   // Push receipts: a loop-only ring — the parser arms, emulator_push_ack_tick_
   // fires.
   volatile uint32_t push_acks_[4];  // arm timestamps, µs, indexed wr/rd % 4
-  volatile uint8_t push_ack_wr_{0};
-  volatile uint8_t push_ack_rd_{0};
+  volatile uint8_t push_ack_write_idx_{0};
+  volatile uint8_t push_ack_read_idx_{0};
   uint8_t request_byte_{0x88};  // relaid system value in cmd-40 frames
-  uint8_t register_addr_{
+  uint8_t register_address_{
       0};  // probe target pinned by the register-address number
 
   // RE 10 report state is owned here, separately from the panel request/key
   // relay byte. The count is encoded from integer tenths by the empirical
   // LOWER-BRANCH inverse in nibe_codec.
   bool temp_probe_{false};
-  Re10ReportState report_;
+  Re10ReportState report_state_;
 
   // Delayed replies (mute-turnaround): armed in the RX ISR; fired by the tick
   // (device) or loop (host).
-  static constexpr uint8_t RP_NONE = 0, RP_CTRL = 1, RP_FRAME = 2;
+  static constexpr uint8_t REPLY_NONE = 0, REPLY_CTRL = 1, REPLY_FRAME = 2;
   volatile uint32_t reply_fire_at_us_{
       0};  // 0 = nothing pending (µs since boot)
-  volatile uint8_t reply_kind_{RP_NONE};
-  volatile uint8_t reply_ctrl_var_{0};  // RP_CTRL: the byte to transmit
-  volatile uint32_t reply_delay_var_{
-      2400};  // the window this reply was armed with
-  bool we_own_close_{
-      false};  // our delivered frame is awaiting its receipt&close
+  volatile uint8_t reply_kind_{REPLY_NONE};
+  volatile uint8_t reply_ctrl_byte_{0};  // REPLY_CTRL: the byte to transmit
+  volatile uint32_t reply_delay_us_{
+      2400};                // the window this reply was armed with
+  bool close_owed_{false};  // our delivered frame is awaiting its receipt&close
   volatile uint32_t reply_drops_{0};  // line spoke inside the turnaround window
 
-  void IRAM_ATTR arm_reply_(uint8_t kind, uint8_t ctrl_var, uint32_t ts,
+  void IRAM_ATTR arm_reply_(uint8_t kind, uint8_t ctrl_byte, uint32_t ts,
                             uint32_t delay_us);
   void IRAM_ATTR fire_pending_reply_(uint32_t now_us);
   void IRAM_ATTR feed_paced_(
       uint32_t now_us);  // one byte per cadence step while a frame is in flight
-  // Pops expired announce-requests at fire entry: txq_tail_ stays single-writer
-  // (tick/loop, never the UART ISR).
+  // Pops expired announce-requests at fire entry: tx_queue_tail_ stays
+  // single-writer (tick/loop, never the UART ISR).
   void IRAM_ATTR purge_stale_requests_();
 
   // Paced frame delivery: one feeding context per build (tick on device, loop
   // on host) — never both.
   volatile uint8_t paced_buf_[TX_FRAME_MAX];
-  volatile uint8_t paced_n_{0};
-  volatile uint8_t paced_k_{0};
+  volatile uint8_t paced_len_{0};
+  volatile uint8_t paced_pos_{0};
   volatile uint32_t paced_start_us_{0};
   volatile uint32_t paced_prev_feed_us_{0};
   volatile uint32_t paced_gap_min_{0};
@@ -511,14 +521,14 @@ class NibeBus : public Component, public ExchangeSink, public QueryContext {
   volatile uint8_t tx_log_len_{0};
 
   // own reply bookkeeping (echo discrimination)
-  uint8_t reply_byte_{0};
+  uint8_t last_reply_byte_{0};
   volatile bool heard_since_tx_{
       true};  // ISR: the first byte after our reply may be its echo
   bool slot_ours_{false};  // true while inside an exchange for our address
   bool enq_pending_{
       false};  // we ENQed; the next master ACK (06) is our grant, even
                // across a gap — but any poll pair in between revokes it
-  volatile uint32_t reply_ts_{0};
+  volatile uint32_t last_reply_ts_us_{0};
   uint32_t byte_us_{521};  // 10 bit-times at 19200
 
   // frames queued for delivery on our polls (task produces, ISR consumes)
@@ -528,11 +538,11 @@ class NibeBus : public Component, public ExchangeSink, public QueryContext {
     uint8_t buf[TX_FRAME_MAX - 1];
   };
   PendingTx tx_queue_[TX_QUEUE_N];
-  volatile uint32_t txq_head_{0}, txq_tail_{0};
+  volatile uint32_t tx_queue_head_{0}, tx_queue_tail_{0};
 
   // wire ring: captured bytes (ISR produces, loop parses) — replaces the event
   // ring + arena
-  WireRecord wire_[WIRE_RING_N];
+  WireRecord wire_ring_[WIRE_RING_N];
   volatile uint32_t wire_head_{0}, wire_tail_{0};
   volatile uint32_t wire_overflow_{0};
   volatile bool wire_lost_{false};  // ISR dropped bytes: the parser must resync
@@ -543,7 +553,7 @@ class NibeBus : public Component, public ExchangeSink, public QueryContext {
     TXN_REPLY = 1,
     TXN_FRAME,
     TXN_FEED_DONE,
-    TXN_TX_REFUSED
+    TXN_REFUSED
   };
   struct TxNotice {
     uint32_t ts;
@@ -572,8 +582,8 @@ class NibeBus : public Component, public ExchangeSink, public QueryContext {
   struct ExEntry {
     uint32_t ts;
     uint8_t kind;
-    uint8_t a;   // ctrl byte, or cmd for frames
-    uint16_t x;  // sender (frames) or polled address
+    uint8_t cmd_or_ctrl;      // ctrl byte, or cmd for frames
+    uint16_t sender_or_addr;  // sender (frames) or polled address
     uint8_t len;
     bool marked;  // control byte only: the ninth bit read 1
     uint8_t data[EX_LOG_DATA];
@@ -585,8 +595,9 @@ class NibeBus : public Component, public ExchangeSink, public QueryContext {
   bool ex_open_{false};
   uint32_t ex_last_ms_{0};
   void ex_start_(uint32_t ts, uint16_t addr);
-  void ex_add_(uint32_t ts, uint8_t kind, uint8_t a, uint16_t x,
-               const uint8_t* data, uint8_t len, bool marked);
+  void ex_add_(uint32_t ts, uint8_t kind, uint8_t cmd_or_ctrl,
+               uint16_t sender_or_addr, const uint8_t* data, uint8_t len,
+               bool marked);
   void ex_flush_();
 
   // counters
@@ -606,7 +617,7 @@ class NibeBus : public Component, public ExchangeSink, public QueryContext {
 
   // ---- task side state
   // -------------------------------------------------------
-  uint32_t last_ev_ts_{
+  uint32_t last_event_ts_{
       0};  // µs stamp of the handled event before this one (log tail)
   uint32_t next_summary_ms_{0};
 
@@ -629,10 +640,10 @@ class NibeBus : public Component, public ExchangeSink, public QueryContext {
   DisplaySnapshot display_snapshot_();
   static DisplaySnapshot display_snapshot_trampoline_(void* context);
   static void web_action_trampoline_(void* context, const std::string& action);
-  static void web_raw_trampoline_(void* context, const std::string& hex,
+  static void web_raw_trampoline_(void* context, const std::string& hex_text,
                                   bool add_checksum);
   void web_handle_action_(const std::string& action);
-  void web_handle_raw_(const std::string& hex, bool add_checksum);
+  void web_handle_raw_(const std::string& hex_text, bool add_checksum);
   DisplayWeb display_web_;
 #endif
 #ifdef USE_TIME

@@ -11,11 +11,11 @@ static const char* const TAG = "nibe";
 
 static const char* const KEY_NAMES[] = {"?", "PLUS", "MINUS", "?", "ENTER"};
 
-static inline uint32_t IRAM_ATTR q_load_(volatile uint32_t* v) {
-  return __atomic_load_n(v, __ATOMIC_ACQUIRE);
+static inline uint32_t IRAM_ATTR q_load_(volatile uint32_t* ptr) {
+  return __atomic_load_n(ptr, __ATOMIC_ACQUIRE);
 }
-static inline void IRAM_ATTR q_store_(volatile uint32_t* v, uint32_t val) {
-  __atomic_store_n(v, val, __ATOMIC_RELEASE);
+static inline void IRAM_ATTR q_store_(volatile uint32_t* ptr, uint32_t value) {
+  __atomic_store_n(ptr, value, __ATOMIC_RELEASE);
 }
 
 /// SPSC ring push: one producer (ISR or the host loop) writes head, one
@@ -23,29 +23,29 @@ static inline void IRAM_ATTR q_store_(volatile uint32_t* v, uint32_t val) {
 template <typename T, size_t N>
 IRAM_ATTR inline bool ring_push_(volatile uint32_t* head,
                                  volatile uint32_t* tail, T* ring,
-                                 const T& rec) {
-  uint32_t h = q_load_(head);
-  uint32_t next = (h + 1) % N;
+                                 const T& record) {
+  uint32_t head_index = q_load_(head);
+  uint32_t next = (head_index + 1) % N;
   if (next == q_load_(tail)) return false;
-  ring[h] = rec;
+  ring[head_index] = record;
   q_store_(head, next);
   return true;
 }
 
 static inline void hex_(char* out, size_t cap, const uint8_t* data,
                         size_t len) {
-  size_t p = 0;
-  for (size_t i = 0; i < len && p + 3 < cap; i++) {
-    p += (size_t)snprintf(out + p, cap - p, "%02X ", data[i]);
+  size_t pos = 0;
+  for (size_t i = 0; i < len && pos + 3 < cap; i++) {
+    pos += (size_t)snprintf(out + pos, cap - pos, "%02X ", data[i]);
   }
 }
 
 // ------ engine side: ISR ingest + wire mechanics, task parse (ADR-0001) ------
 
-void IRAM_ATTR NibeBus::push_wire_(uint8_t b, uint32_t ts, uint8_t flags) {
+void IRAM_ATTR NibeBus::push_wire_(uint8_t byte, uint32_t ts, uint8_t flags) {
   if (!ring_push_<WireRecord, WIRE_RING_N>(&this->wire_head_, &this->wire_tail_,
-                                           this->wire_,
-                                           WireRecord{ts, b, flags})) {
+                                           this->wire_ring_,
+                                           WireRecord{ts, byte, flags})) {
     this->wire_overflow_++;  // parser too slow: drop newest, and resync it on
                              // what survived
     this->wire_lost_ = true;
@@ -54,7 +54,7 @@ void IRAM_ATTR NibeBus::push_wire_(uint8_t b, uint32_t ts, uint8_t flags) {
 
 void IRAM_ATTR NibeBus::push_wire_gap_(uint32_t ts) {
   if (!ring_push_<WireRecord, WIRE_RING_N>(&this->wire_head_, &this->wire_tail_,
-                                           this->wire_,
+                                           this->wire_ring_,
                                            WireRecord{ts, 0, WRF_GAP})) {
     this->wire_overflow_++;
     this->wire_lost_ = true;
@@ -70,41 +70,42 @@ void IRAM_ATTR NibeBus::push_tx_notice_(uint32_t ts, uint8_t kind, uint8_t byte,
                                     TxNotice{ts, kind, byte, len});
 }
 
-bool IRAM_ATTR NibeBus::reply_to_poll_(uint32_t ts, uint8_t reply) {
+bool IRAM_ATTR NibeBus::reply_to_poll_(uint32_t ts, uint8_t ctrl_byte) {
   if (!this->emulating() || this->bus_ == nullptr) return false;
-  if (!this->bus_->send_burst(&reply, 1, reply == CTRL_ENQ)) {
+  if (!this->bus_->send_burst(&ctrl_byte, 1, ctrl_byte == CTRL_ENQ)) {
     this->tx_refused_++;
-    this->push_tx_notice_(ts, TXN_TX_REFUSED, 0, 0);
+    this->push_tx_notice_(ts, TXN_REFUSED, 0, 0);
     return false;
   }
   this->tx_sent_++;
-  this->enq_pending_ = (reply == CTRL_ENQ);
+  this->enq_pending_ = (ctrl_byte == CTRL_ENQ);
   this->heard_since_tx_ = false;  // the next byte heard may be our own echo
-  this->push_tx_notice_(ts, TXN_REPLY, reply, 0);
+  this->push_tx_notice_(ts, TXN_REPLY, ctrl_byte, 0);
   return true;
 }
 
-bool IRAM_ATTR NibeBus::start_paced_(const uint8_t* buf, uint8_t n,
+bool IRAM_ATTR NibeBus::start_paced_(const uint8_t* frame, uint8_t len,
                                      uint32_t ts) {
-  if (n <= 1 || n > TX_FRAME_MAX) return false;
+  if (len <= 1 || len > TX_FRAME_MAX) return false;
   // native cadence: every node paces its bytes ~650 us (protocol.md) —
   // contiguous bursts are never digested
-  for (uint8_t i = 0; i < n; i++) {
-    this->paced_buf_[i] = buf[i];
-    this->tx_log_buf_[i] = buf[i];  // task-side mirror for the same-format log
+  for (uint8_t i = 0; i < len; i++) {
+    this->paced_buf_[i] = frame[i];
+    this->tx_log_buf_[i] =
+        frame[i];  // task-side mirror for the same-format log
   }
-  this->tx_log_len_ = n;
-  this->paced_n_ = n;
-  this->paced_k_ = 0;
+  this->tx_log_len_ = len;
+  this->paced_len_ = len;
+  this->paced_pos_ = 0;
   this->paced_start_us_ = ts;
   this->paced_prev_feed_us_ = 0;
   this->paced_gap_min_ = ~0u;
   this->paced_gap_max_ = 0;
   this->tx_sent_++;
   this->enq_pending_ = false;
-  this->we_own_close_ =
+  this->close_owed_ =
       true;  // granted-frame sender closes after the master's receipt
-  this->push_tx_notice_(ts, TXN_FRAME, buf[0], n);
+  this->push_tx_notice_(ts, TXN_FRAME, frame[0], len);
   this->feed_paced_(ts);  // byte 0 is due right now
   return true;
 }
@@ -113,153 +114,153 @@ bool IRAM_ATTR NibeBus::deliver_frame_(uint32_t ts) {
   if (__atomic_load_n(&this->answer_pending_, __ATOMIC_ACQUIRE)) {
     // the delayed reply was ENQ because a master register read is owed an
     // answer: deliver it now
-    uint8_t out[TX_FRAME_MAX];
-    uint8_t n = this->answer_len_;
-    for (uint8_t i = 0; i < n && i < TX_FRAME_MAX; i++)
-      out[i] = this->answer_buf_[i];
+    uint8_t frame_buf[TX_FRAME_MAX];
+    uint8_t len = this->answer_len_;
+    for (uint8_t i = 0; i < len && i < TX_FRAME_MAX; i++)
+      frame_buf[i] = this->answer_buf_[i];
     __atomic_store_n(&this->answer_pending_, false, __ATOMIC_RELEASE);
-    return this->start_paced_(out, n, ts);
+    return this->start_paced_(frame_buf, len, ts);
   }
-  uint32_t h = q_load_(&this->txq_head_);
-  uint32_t t = q_load_(&this->txq_tail_);
-  if ((h - t + 2 * TX_QUEUE_N) % (2 * TX_QUEUE_N) == 0) return false;
-  const PendingTx& tx = this->tx_queue_[t % TX_QUEUE_N];
-  if (tx.len <= 1)  // only whole frames are queued (send builds cmd..chk); the
-                    // guard cannot fire
+  uint32_t head = q_load_(&this->tx_queue_head_);
+  uint32_t tail = q_load_(&this->tx_queue_tail_);
+  if ((head - tail + 2 * TX_QUEUE_N) % (2 * TX_QUEUE_N) == 0) return false;
+  const PendingTx& pending = this->tx_queue_[tail % TX_QUEUE_N];
+  if (pending.len <= 1)  // only whole frames are queued (send builds cmd..chk);
+                         // the guard cannot fire
     return false;
-  uint8_t out[TX_FRAME_MAX];
-  memcpy(out, tx.buf, tx.len);
+  uint8_t frame_buf[TX_FRAME_MAX];
+  memcpy(frame_buf, pending.buf, pending.len);
   // sender-closes: master receipt 06 -> our closing 03 (FRAME_CLOSE_DELAY_US);
   // no receipt = dying frame, never retried
-  uint32_t next_tail = (t + 1) % (2 * TX_QUEUE_N);
-  q_store_(&this->txq_tail_,
+  uint32_t next_tail = (tail + 1) % (2 * TX_QUEUE_N);
+  q_store_(&this->tx_queue_tail_,
            next_tail);  // pop first: a refused send drops, never retries
-  return this->start_paced_(out, tx.len, ts);
+  return this->start_paced_(frame_buf, pending.len, ts);
 }
 
 /// Feed one byte per native cadence step; BUSY retries the SAME byte; a poll
 /// pair voids the feed (checked per byte)
-void IRAM_ATTR NibeBus::feed_paced_(uint32_t now) {
-  uint8_t k = this->paced_k_;
-  uint8_t n = this->paced_n_;
-  if (k >= n || n == 0) return;
+void IRAM_ATTR NibeBus::feed_paced_(uint32_t now_us) {
+  uint8_t pos = this->paced_pos_;
+  uint8_t len = this->paced_len_;
+  if (pos >= len || len == 0) return;
   const uint32_t cadence = this->byte_us_ + TX_BYTE_GAP_US;
-  while (k < n) {
-    if (this->paced_n_ != n)
+  while (pos < len) {
+    if (this->paced_len_ != len)
       return;  // voided mid-feed by a poll pair: leave the ISR's reset alone
-    uint32_t due = this->paced_start_us_ + (uint32_t)k * cadence;
-    if ((int32_t)(now - due) < 0) break;
-    uint8_t b = this->paced_buf_[k];
-    if (!this->bus_->send_burst(&b, 1, false)) {
+    uint32_t due = this->paced_start_us_ + (uint32_t)pos * cadence;
+    if ((int32_t)(now_us - due) < 0) break;
+    uint8_t byte = this->paced_buf_[pos];
+    if (!this->bus_->send_burst(&byte, 1, false)) {
       // BUSY = previous byte still draining (TX_DONE lag): this byte NOT sent —
       // retry the SAME byte next tick
-      if (this->paced_n_ != n)
+      if (this->paced_len_ != len)
         return;  // voided while we were at the UART: nothing retries
       this->tx_refused_++;
-      this->paced_k_ = k;
+      this->paced_pos_ = pos;
       return;
     }
     if (this->paced_prev_feed_us_ != 0) {
-      uint32_t g = now - this->paced_prev_feed_us_;
-      if (g < this->paced_gap_min_) this->paced_gap_min_ = g;
-      if (g > this->paced_gap_max_) this->paced_gap_max_ = g;
+      uint32_t gap_us = now_us - this->paced_prev_feed_us_;
+      if (gap_us < this->paced_gap_min_) this->paced_gap_min_ = gap_us;
+      if (gap_us > this->paced_gap_max_) this->paced_gap_max_ = gap_us;
     }
-    this->paced_prev_feed_us_ = now;
-    k++;
-    if (k == n)
-      this->push_tx_notice_(now, TXN_FEED_DONE, 0,
+    this->paced_prev_feed_us_ = now_us;
+    pos++;
+    if (pos == len)
+      this->push_tx_notice_(now_us, TXN_FEED_DONE, 0,
                             0);  // feed-done marker (gap report)
   }
-  this->paced_k_ = k;
+  this->paced_pos_ = pos;
 }
 
-void IRAM_ATTR NibeBus::rx_byte_(uint8_t b, uint32_t ts, uint8_t flags) {
+void IRAM_ATTR NibeBus::rx_byte_(uint8_t byte, uint32_t ts, uint8_t flags) {
   const bool marked = (flags & rs485_bus::RXF_HB9) != 0;
   // hardware mutes the receiver while transmitting; this filter is
   // belt-and-braces (protocol.md). One-shot: only the FIRST byte heard after
   // our own reply can be its echo.
   const bool first_since_tx = !this->heard_since_tx_;
   this->heard_since_tx_ = true;
-  if (first_since_tx && this->ws_ == WS_CTRL && b == this->reply_byte_ &&
-      (ts - this->reply_ts_) < 4 * this->byte_us_) {
+  if (first_since_tx && this->wire_state_ == WS_CTRL &&
+      byte == this->last_reply_byte_ &&
+      (ts - this->last_reply_ts_us_) < 4 * this->byte_us_) {
     this->echo_filtered_++;
     return;
   }
-  this->track_byte_(b, ts, marked);
-  this->push_wire_(b, ts, marked ? WRF_MARKED : 0);
+  this->track_byte_(byte, ts, marked);
+  this->push_wire_(byte, ts, marked ? WRF_MARKED : 0);
 }
 
 /// Wire mechanics only: who was polled, when a grant/close is ours, where a
 /// frame ends. No checksums, no meaning.
-void IRAM_ATTR NibeBus::track_byte_(uint8_t b, uint32_t ts, bool marked) {
-  switch (this->ws_) {
+void IRAM_ATTR NibeBus::track_byte_(uint8_t byte, uint32_t ts, bool marked) {
+  switch (this->wire_state_) {
     case WS_BOUNDARY: {
-      if (is_poll_hi(b)) {  // poll hi: nodes are 00xx (VVM
-                            // accessories/display), F2025 = 41xx
-        this->ws_poll_hi_ = b;
-        this->ws_ = WS_POLL_HI;
-      } else if (b == CTRL_ACK) {
+      if (is_poll_hi(byte)) {  // poll hi: nodes are 00xx (VVM
+                               // accessories/display), F2025 = 41xx
+        this->poll_hi_byte_ = byte;
+        this->wire_state_ = WS_POLL_HI;
+      } else if (byte == CTRL_ACK) {
         if (this->enq_pending_ && this->emulating()) {
           // only a poll pair revokes the grant: this ACK (across a gap) is ours
           // — deliver through the window
-          this->arm_reply_(RP_FRAME, 0, ts, GRANT_FRAME_DELAY_US);
+          this->arm_reply_(REPLY_FRAME, 0, ts, GRANT_FRAME_DELAY_US);
           this->enq_pending_ = false;
-        } else if (this->we_own_close_ && this->emulating()) {
+        } else if (this->close_owed_ && this->emulating()) {
           // sender-closes: this ACK is the master's receipt for OUR frame — we
           // owe the ETX ~+670 us later
-          this->arm_reply_(RP_CTRL, CTRL_ETX, ts, FRAME_CLOSE_DELAY_US);
-          this->we_own_close_ =
-              false;  // the close is armed/fired — exactly once
+          this->arm_reply_(REPLY_CTRL, CTRL_ETX, ts, FRAME_CLOSE_DELAY_US);
+          this->close_owed_ = false;  // the close is armed/fired — exactly once
         }
-      } else if (!is_ctrl_byte(b)) {
-        this->ws_ = WS_FRAME_HDR;
-        this->ws_skip_ =
+      } else if (!is_ctrl_byte(byte)) {
+        this->wire_state_ = WS_FRAME_HDR;
+        this->hdr_bytes_remaining_ =
             2;  // sender hi/lo; the len byte is read by WS_FRAME_LEN
       }
       break;
     }
     case WS_POLL_HI: {
-      const uint16_t addr = ((uint16_t)this->ws_poll_hi_ << 8) | b;
+      const uint16_t addr = ((uint16_t)this->poll_hi_byte_ << 8) | byte;
       this->slot_ours_ = (addr == this->my_addr_);
       this->enq_pending_ =
-          false;           // a new exchange opened; the old grant is void
-      this->paced_k_ = 0;  // any poll pair voids an in-flight paced feed
-      this->paced_n_ = 0;
+          false;             // a new exchange opened; the old grant is void
+      this->paced_pos_ = 0;  // any poll pair voids an in-flight paced feed
+      this->paced_len_ = 0;
       if (this->slot_ours_)
-        this->we_own_close_ = false;  // the master moved on; no close is owed
-      this->ws_ = WS_CTRL;
+        this->close_owed_ = false;  // the master moved on; no close is owed
+      this->wire_state_ = WS_CTRL;
       break;
     }
     case WS_CTRL:
-      if (b == CTRL_ACK) {
+      if (byte == CTRL_ACK) {
         if (this->enq_pending_ && this->slot_ours_) {
           // grant -> frames start ~+160 us (GRANT_FRAME_DELAY_US) — the queue
           // head is taken, never retried
-          this->arm_reply_(RP_FRAME, 0, ts, GRANT_FRAME_DELAY_US);
+          this->arm_reply_(REPLY_FRAME, 0, ts, GRANT_FRAME_DELAY_US);
           this->enq_pending_ = false;
         }
-        this->ws_ = WS_BOUNDARY;
-      } else if (is_ctrl_byte(b)) {
-        this->ws_ = WS_BOUNDARY;
-      } else if (is_poll_hi(b)) {
-        this->ws_poll_hi_ =
-            b;  // node silent; the master moved straight to the next poll
-        this->ws_ = WS_POLL_HI;
+        this->wire_state_ = WS_BOUNDARY;
+      } else if (is_ctrl_byte(byte)) {
+        this->wire_state_ = WS_BOUNDARY;
+      } else if (is_poll_hi(byte)) {
+        this->poll_hi_byte_ =
+            byte;  // node silent; the master moved straight to the next poll
+        this->wire_state_ = WS_POLL_HI;
       } else {
-        this->ws_ = WS_FRAME_HDR;  // a frame in the slot (rows after our ACK,
-                                   // or a node after its ENQ)
-        this->ws_skip_ = 2;
+        this->wire_state_ = WS_FRAME_HDR;  // a frame in the slot (rows after
+                                           // our ACK, or a node after its ENQ)
+        this->hdr_bytes_remaining_ = 2;
       }
       break;
     case WS_FRAME_HDR:
-      if (--this->ws_skip_ == 0) this->ws_ = WS_FRAME_LEN;
+      if (--this->hdr_bytes_remaining_ == 0) this->wire_state_ = WS_FRAME_LEN;
       break;
     case WS_FRAME_LEN:
-      if (b > FRAME_MAX_DATA) {
-        this->ws_ = WS_HUNT;
+      if (byte > FRAME_MAX_DATA) {
+        this->wire_state_ = WS_HUNT;
       } else {
-        this->ws_cnt_ = (uint16_t)b + 1;  // data + checksum
-        this->ws_ = WS_FRAME_BODY;
+        this->body_bytes_remaining_ = (uint16_t)byte + 1;  // data + checksum
+        this->wire_state_ = WS_FRAME_BODY;
       }
       break;
     case WS_FRAME_BODY:
@@ -267,50 +268,51 @@ void IRAM_ATTR NibeBus::track_byte_(uint8_t b, uint32_t ts, bool marked) {
         // data bytes are unmarked (protocol.md); a marked byte here can only be
         // a genuine boundary token, so treat it as one rather than counting it
         // as payload
-        if (is_poll_hi(b)) {
-          this->ws_poll_hi_ = b;
-          this->ws_ = WS_POLL_HI;
+        if (is_poll_hi(byte)) {
+          this->poll_hi_byte_ = byte;
+          this->wire_state_ = WS_POLL_HI;
           break;
         }
-        if (b == CTRL_ETX || b == CTRL_ENQ) {
-          this->ws_ = WS_BOUNDARY;
+        if (byte == CTRL_ETX || byte == CTRL_ENQ) {
+          this->wire_state_ = WS_BOUNDARY;
           break;
         }
       }
-      if (this->ws_cnt_ > 0 && --this->ws_cnt_ == 0) this->ws_ = WS_POST_FRAME;
+      if (this->body_bytes_remaining_ > 0 && --this->body_bytes_remaining_ == 0)
+        this->wire_state_ = WS_POST_FRAME;
       break;
     case WS_POST_FRAME:
-      if (b == CTRL_ETX || b == CTRL_ENQ) {
-        this->ws_ = WS_BOUNDARY;
-      } else if (b == CTRL_ACK || b == CTRL_NAK) {
+      if (byte == CTRL_ETX || byte == CTRL_ENQ) {
+        this->wire_state_ = WS_BOUNDARY;
+      } else if (byte == CTRL_ACK || byte == CTRL_NAK) {
         if (this->enq_pending_ && this->emulating()) {
           // grant for the answer we ENQed after the master's push: deliver it,
           // then we owe the close
-          this->arm_reply_(RP_FRAME, 0, ts, GRANT_FRAME_DELAY_US);
+          this->arm_reply_(REPLY_FRAME, 0, ts, GRANT_FRAME_DELAY_US);
           this->enq_pending_ = false;
-        } else if (this->we_own_close_ && this->emulating()) {
+        } else if (this->close_owed_ && this->emulating()) {
           // receipt for our answer frame: sender-closes
-          this->arm_reply_(RP_CTRL, CTRL_ETX, ts, FRAME_CLOSE_DELAY_US);
-          this->we_own_close_ = false;
+          this->arm_reply_(REPLY_CTRL, CTRL_ETX, ts, FRAME_CLOSE_DELAY_US);
+          this->close_owed_ = false;
         }
-      } else if (is_poll_hi(b)) {
+      } else if (is_poll_hi(byte)) {
         // missing ETX; salvage by treating the pair as the next poll and move
         // on
-        this->ws_poll_hi_ = b;
-        this->ws_ = WS_POLL_HI;
+        this->poll_hi_byte_ = byte;
+        this->wire_state_ = WS_POLL_HI;
       } else {
-        this->ws_ = WS_HUNT;
+        this->wire_state_ = WS_HUNT;
       }
       break;
     case WS_HUNT:
-      if (b == CTRL_ETX) this->ws_ = WS_BOUNDARY;
+      if (byte == CTRL_ETX) this->wire_state_ = WS_BOUNDARY;
       break;
   }
 }
 
 void IRAM_ATTR NibeBus::gap_(uint32_t ts) {
   this->push_wire_gap_(ts);
-  this->ws_ = WS_BOUNDARY;
+  this->wire_state_ = WS_BOUNDARY;
   // enq_pending_ SURVIVES the gap: masters may grant an ENQ milliseconds later
 }
 
@@ -327,39 +329,41 @@ void IRAM_ATTR NibeBus::poll_reply_tick_(void* arg) {
 }
 #endif  // USE_ESP32
 
-void IRAM_ATTR NibeBus::arm_reply_(uint8_t kind, uint8_t ctrl_var, uint32_t ts,
+void IRAM_ATTR NibeBus::arm_reply_(uint8_t kind, uint8_t ctrl_byte, uint32_t ts,
                                    uint32_t delay_us) {
   // publish order: payload first, fire_at last — a re-arm before the fire
   // replaces the pending
   this->reply_kind_ = kind;
-  this->reply_ctrl_var_ = ctrl_var;
-  this->reply_delay_var_ = delay_us;  // the quiet-guard compares against this
+  this->reply_ctrl_byte_ = ctrl_byte;
+  this->reply_delay_us_ = delay_us;  // the quiet-guard compares against this
   q_store_(&this->reply_fire_at_us_, ts + delay_us);
 }
 
-// consumer-side request purge: pops what at_poll_lo_ only peeks (txq_tail_
+// consumer-side request purge: pops what at_poll_lo_ only peeks (tx_queue_tail_
 // stays single-writer: tick/loop only)
 void IRAM_ATTR NibeBus::purge_stale_requests_() {
   if (!this->emulating() || !this->screen_.any()) return;
-  uint32_t h = q_load_(&this->txq_head_);
-  uint32_t t = q_load_(&this->txq_tail_);
-  uint32_t t0 = t;
-  while (h != t && this->tx_queue_[t % TX_QUEUE_N].repeatable)
-    t = (t + 1) % (2 * TX_QUEUE_N);
-  if (t != t0)
-    q_store_(&this->txq_tail_, t);  // requests expire at the first content row
+  uint32_t head = q_load_(&this->tx_queue_head_);
+  uint32_t tail = q_load_(&this->tx_queue_tail_);
+  uint32_t tail_start = tail;
+  while (head != tail && this->tx_queue_[tail % TX_QUEUE_N].repeatable)
+    tail = (tail + 1) % (2 * TX_QUEUE_N);
+  if (tail != tail_start)
+    q_store_(&this->tx_queue_tail_,
+             tail);  // requests expire at the first content row
 }
 
-void IRAM_ATTR NibeBus::fire_pending_reply_(uint32_t now) {
+void IRAM_ATTR NibeBus::fire_pending_reply_(uint32_t now_us) {
   this->purge_stale_requests_();
-  uint32_t at = q_load_(&this->reply_fire_at_us_);
-  if (at == 0 || (int32_t)(now - at) < 0) return;
+  uint32_t fire_at_us = q_load_(&this->reply_fire_at_us_);
+  if (fire_at_us == 0 || (int32_t)(now_us - fire_at_us) < 0) return;
   // CAS claim (tick vs loop callers): payload snapshotted before the claim
   // stays paired to it; a failed CAS is not ours
   const uint8_t kind = this->reply_kind_;
-  const uint8_t ctrl_var = this->reply_ctrl_var_;
-  const uint32_t delay_var = this->reply_delay_var_;
-  if (__sync_val_compare_and_swap(&this->reply_fire_at_us_, at, 0u) != at)
+  const uint8_t ctrl_byte = this->reply_ctrl_byte_;
+  const uint32_t delay_us = this->reply_delay_us_;
+  if (__sync_val_compare_and_swap(&this->reply_fire_at_us_, fire_at_us, 0u) !=
+      fire_at_us)
     return;
   if (!this->emulating()) {
     this->enq_pending_ = false;
@@ -367,23 +371,23 @@ void IRAM_ATTR NibeBus::fire_pending_reply_(uint32_t now) {
   }
   // quiet-line guard: anything RX'd inside the arming window means the exchange
   // moved on — drop the reply
-  if (this->bus_ != nullptr && this->bus_->rx_silence_us() < delay_var) {
+  if (this->bus_ != nullptr && this->bus_->rx_silence_us() < delay_us) {
     this->reply_drops_++;
-    return;  // RP_FRAME: the queue head stays queued for the next grant
+    return;  // REPLY_FRAME: the queue head stays queued for the next grant
   }
   // never interleave a reply with our own paced frame in flight
-  if (this->paced_k_ < this->paced_n_) {
+  if (this->paced_pos_ < this->paced_len_) {
     this->reply_drops_++;
     return;
   }
-  if (kind == RP_CTRL) {
-    if (this->reply_to_poll_(now, ctrl_var)) {
-      this->reply_byte_ =
-          ctrl_var;  // echo discriminator, armed at the real TX moment
-      this->reply_ts_ = now;
+  if (kind == REPLY_CTRL) {
+    if (this->reply_to_poll_(now_us, ctrl_byte)) {
+      this->last_reply_byte_ =
+          ctrl_byte;  // echo discriminator, armed at the real TX moment
+      this->last_reply_ts_us_ = now_us;
     }
-  } else if (kind == RP_FRAME) {
-    this->deliver_frame_(now);  // pops+sends the queue head (never retried)
+  } else if (kind == REPLY_FRAME) {
+    this->deliver_frame_(now_us);  // pops+sends the queue head (never retried)
   }
 }
 
@@ -424,12 +428,12 @@ void NibeBus::setup() {
   if (!this->emulator_intent_ || !this->transmit_capable_())
     return;  // sniffer builds never pace replies: skip the 125 us tick entirely
   if (this->reply_timer_ == nullptr) {
-    esp_timer_create_args_t targs = {};
-    targs.callback = &NibeBus::poll_reply_tick_;
-    targs.arg = this;
-    targs.name = "nibe_reply";
-    targs.skip_unhandled_events = true;
-    if (esp_timer_create(&targs, &this->reply_timer_) == ESP_OK)
+    esp_timer_create_args_t timer_args = {};
+    timer_args.callback = &NibeBus::poll_reply_tick_;
+    timer_args.arg = this;
+    timer_args.name = "nibe_reply";
+    timer_args.skip_unhandled_events = true;
+    if (esp_timer_create(&timer_args, &this->reply_timer_) == ESP_OK)
       esp_timer_start_periodic(this->reply_timer_, 125);
     else
       ESP_LOGE(TAG, "poll-reply timer create failed");
@@ -440,37 +444,39 @@ void NibeBus::setup() {
 uint32_t NibeBus::live_tail_() {
   // once content is complete, requests are dead weight: look past them (the ISR
   // purges them for real)
-  uint32_t t = q_load_(&this->txq_tail_);
+  uint32_t tail = q_load_(&this->tx_queue_tail_);
   if (this->screen_.any()) {
-    uint32_t h = q_load_(&this->txq_head_);
-    while (t != h && this->tx_queue_[t % TX_QUEUE_N].repeatable)
-      t = (t + 1) % (2 * TX_QUEUE_N);
+    uint32_t head = q_load_(&this->tx_queue_head_);
+    while (tail != head && this->tx_queue_[tail % TX_QUEUE_N].repeatable)
+      tail = (tail + 1) % (2 * TX_QUEUE_N);
   }
-  return t;
+  return tail;
 }
 
 bool NibeBus::queue_empty() {
-  return q_load_(&this->txq_head_) == this->live_tail_();
+  return q_load_(&this->tx_queue_head_) == this->live_tail_();
 }
 
 bool NibeBus::queue_has_once() {
-  uint32_t h = q_load_(&this->txq_head_);
-  for (uint32_t i = this->live_tail_(); i != h; i = (i + 1) % (2 * TX_QUEUE_N))
-    if (!this->tx_queue_[i % TX_QUEUE_N].repeatable) return true;
+  uint32_t head = q_load_(&this->tx_queue_head_);
+  for (uint32_t index = this->live_tail_(); index != head;
+       index = (index + 1) % (2 * TX_QUEUE_N))
+    if (!this->tx_queue_[index % TX_QUEUE_N].repeatable) return true;
   return false;
 }
 
 uint32_t NibeBus::queue_used() {
-  uint32_t h = q_load_(&this->txq_head_);
-  return (h - this->live_tail_() + 2 * TX_QUEUE_N) % (2 * TX_QUEUE_N);
+  uint32_t head = q_load_(&this->tx_queue_head_);
+  return (head - this->live_tail_() + 2 * TX_QUEUE_N) % (2 * TX_QUEUE_N);
 }
 
 bool NibeBus::send(uint8_t cmd, const uint8_t* data, size_t len,
                    Repeat repeat) {
-  uint8_t buf[TX_FRAME_MAX];
-  size_t n = build_frame(buf, sizeof(buf), cmd, this->my_addr_, data, len);
-  if (n == 0 || n > TX_FRAME_MAX - 1) return false;
-  return this->queue_built_(buf, n, repeat == Repeat::YES);
+  uint8_t frame[TX_FRAME_MAX];
+  size_t frame_len =
+      build_frame(frame, sizeof(frame), cmd, this->my_addr_, data, len);
+  if (frame_len == 0 || frame_len > TX_FRAME_MAX - 1) return false;
+  return this->queue_built_(frame, frame_len, repeat == Repeat::YES);
 }
 
 bool NibeBus::queue_raw_(const uint8_t* frame, size_t len) {
@@ -494,27 +500,27 @@ bool NibeBus::queue_raw_(const uint8_t* frame, size_t len) {
              (unsigned)(TX_FRAME_MAX - 1));
     return false;
   }
-  char hex[3 * TX_FRAME_MAX];
-  hex_(hex, sizeof(hex), frame, len);
-  ESP_LOGW(TAG, "queueing raw frame: %s (armed experiment)", hex);
+  char hex_str[3 * TX_FRAME_MAX];
+  hex_(hex_str, sizeof(hex_str), frame, len);
+  ESP_LOGW(TAG, "queueing raw frame: %s (armed experiment)", hex_str);
   return this->queue_built_(frame, len, false);
 }
 
-bool NibeBus::queue_built_(const uint8_t* buf, size_t n, bool repeatable) {
-  uint32_t head = q_load_(&this->txq_head_);
-  uint32_t tail = q_load_(&this->txq_tail_);
+bool NibeBus::queue_built_(const uint8_t* frame, size_t len, bool repeatable) {
+  uint32_t head = q_load_(&this->tx_queue_head_);
+  uint32_t tail = q_load_(&this->tx_queue_tail_);
   uint32_t used = (head + 2 * TX_QUEUE_N - tail) % (2 * TX_QUEUE_N);
   if (used >=
       TX_QUEUE_N) {  // 8 slots over mod-16 indices: count, never head==tail-1
-    ESP_LOGW(TAG, "outbound queue full; frame %02X dropped", buf[0]);
+    ESP_LOGW(TAG, "outbound queue full; frame %02X dropped", frame[0]);
     return false;
   }
   uint32_t next = (head + 1) % (2 * TX_QUEUE_N);
   PendingTx& slot = this->tx_queue_[head % TX_QUEUE_N];
-  slot.len = (uint8_t)n;
+  slot.len = (uint8_t)len;
   slot.repeatable = repeatable;
-  memcpy(slot.buf, buf, n);
-  q_store_(&this->txq_head_, next);
+  memcpy(slot.buf, frame, len);
+  q_store_(&this->tx_queue_head_, next);
   return true;
 }
 
@@ -556,14 +562,14 @@ bool NibeBus::queue_register_read() {
     ESP_LOGW(
         TAG,
         "role is %s: register read 05 %02X not queued (refuses to transmit)",
-        this->role_name(), this->register_addr_);
+        this->role_name(), this->register_address_);
     return false;
   }
   ESP_LOGI(TAG,
            "queueing 0x72 read 05 %02X (the master receipts it and does not "
            "answer; hypotheses.md 8)",
-           this->register_addr_);
-  return this->register_query_.read(*this, this->register_addr_);
+           this->register_address_);
+  return this->register_query_.read(*this, this->register_address_);
 }
 
 bool NibeBus::queue_state_query() {
@@ -606,19 +612,21 @@ void NibeBus::tail_(uint32_t ts, char* out, size_t cap) {
     out[0] = 0;  // synthetic loop-time events (no wire moment)
     return;
   }
-  if (ts < this->last_ev_ts_) {
+  if (ts < this->last_event_ts_) {
     snprintf(
         out, cap, " @%lu",
         (unsigned long)ts);  // out-of-order (tx notice): no bogus wrap delta
     return;
   }
-  uint32_t d = ts - this->last_ev_ts_;  // unsigned wrap-safety across rolls
-  snprintf(out, cap, " @%lu (+%lu)", (unsigned long)ts, (unsigned long)d);
-  this->last_ev_ts_ = ts;
+  uint32_t delta_us =
+      ts - this->last_event_ts_;  // unsigned wrap-safety across rolls
+  snprintf(out, cap, " @%lu (+%lu)", (unsigned long)ts,
+           (unsigned long)delta_us);
+  this->last_event_ts_ = ts;
 }
 
-static const char* ctrl_name_(uint8_t b) {
-  switch (b) {
+static const char* ctrl_name_(uint8_t byte) {
+  switch (byte) {
     case CTRL_ACK:
       return "ACK";
     case CTRL_ENQ:
@@ -633,18 +641,19 @@ static const char* ctrl_name_(uint8_t b) {
 }
 
 /// Frame data for the exchange line: rows 2-4 as text, everything else as hex.
-static void render_data_(char* out, size_t cap, uint8_t cmd, const uint8_t* d,
-                         uint8_t n) {
+static void render_data_(char* out, size_t cap, uint8_t cmd,
+                         const uint8_t* data, uint8_t len) {
   if (cap == 0) return;
-  size_t p = 0;
+  size_t pos = 0;
   if (cmd >= CMD_ROW_BASE + 1 && cmd <= CMD_ROW_BASE + 3) {
-    for (uint8_t i = 0; i < n && d[i] != 0 && p + 1 < cap; i++)
-      out[p++] = (d[i] >= 0x20 && d[i] < 0x7F) ? (char)d[i] : '.';
+    for (uint8_t i = 0; i < len && data[i] != 0 && pos + 1 < cap; i++)
+      out[pos++] = (data[i] >= 0x20 && data[i] < 0x7F) ? (char)data[i] : '.';
   } else {
-    for (uint8_t i = 0; i < n && p + 3 < cap; i++)
-      p += (size_t)snprintf(out + p, cap - p, "%s%02X", i ? " " : "", d[i]);
+    for (uint8_t i = 0; i < len && pos + 3 < cap; i++)
+      pos += (size_t)snprintf(out + pos, cap - pos, "%s%02X", i ? " " : "",
+                              data[i]);
   }
-  out[p] = 0;
+  out[pos] = 0;
 }
 
 void NibeBus::ex_start_(uint32_t ts, uint16_t addr) {
@@ -656,17 +665,18 @@ void NibeBus::ex_start_(uint32_t ts, uint16_t addr) {
   this->ex_last_ms_ = esphome::millis();
 }
 
-void NibeBus::ex_add_(uint32_t ts, uint8_t kind, uint8_t a, uint16_t x,
-                      const uint8_t* data, uint8_t len, bool marked) {
+void NibeBus::ex_add_(uint32_t ts, uint8_t kind, uint8_t cmd_or_ctrl,
+                      uint16_t sender_or_addr, const uint8_t* data, uint8_t len,
+                      bool marked) {
   if (!this->ex_open_ || this->ex_count_ >= EX_LOG_N) return;
-  ExEntry& e = this->ex_[this->ex_count_++];
-  e.ts = ts;
-  e.kind = kind;
-  e.a = a;
-  e.x = x;
-  e.marked = marked;
-  e.len = len > EX_LOG_DATA ? (uint8_t)EX_LOG_DATA : len;
-  if (data != nullptr && e.len > 0) memcpy(e.data, data, e.len);
+  ExEntry& entry = this->ex_[this->ex_count_++];
+  entry.ts = ts;
+  entry.kind = kind;
+  entry.cmd_or_ctrl = cmd_or_ctrl;
+  entry.sender_or_addr = sender_or_addr;
+  entry.marked = marked;
+  entry.len = len > EX_LOG_DATA ? (uint8_t)EX_LOG_DATA : len;
+  if (data != nullptr && entry.len > 0) memcpy(entry.data, data, entry.len);
   this->ex_last_ms_ = esphome::millis();
 }
 
@@ -688,30 +698,33 @@ void NibeBus::ex_flush_() {
   }
   if (this->log_level_ < 1) return;
   for (uint8_t i = 1; i < this->ex_count_; i++) {
-    ExEntry e = this->ex_[i];
-    int j = (int)i - 1;
-    while (j >= 0 && this->ex_[j].ts > e.ts) {
-      this->ex_[j + 1] = this->ex_[j];
-      j--;
+    ExEntry entry = this->ex_[i];
+    int insertion_index = (int)i - 1;
+    while (insertion_index >= 0 && this->ex_[insertion_index].ts > entry.ts) {
+      this->ex_[insertion_index + 1] = this->ex_[insertion_index];
+      insertion_index--;
     }
-    this->ex_[j + 1] = e;
+    this->ex_[insertion_index + 1] = entry;
   }
   char line[240];
-  int p = snprintf(line, sizeof(line), "ex %04X @%lu", this->ex_addr_,
-                   (unsigned long)this->ex_start_us_);
-  for (uint8_t i = 0; i < this->ex_count_ && p > 0 && (size_t)p < sizeof(line);
-       i++) {
-    const ExEntry& e = this->ex_[i];
+  int pos = snprintf(line, sizeof(line), "ex %04X @%lu", this->ex_addr_,
+                     (unsigned long)this->ex_start_us_);
+  for (uint8_t i = 0;
+       i < this->ex_count_ && pos > 0 && (size_t)pos < sizeof(line); i++) {
+    const ExEntry& entry = this->ex_[i];
     const char* dir =
-        (e.kind == EX_CTRL_TX || e.kind == EX_FRAME_TX) ? "tx" : "rx";
-    if (e.kind == EX_CTRL_TX || e.kind == EX_CTRL_RX) {
-      p += snprintf(line + p, sizeof(line) - (size_t)p, " | %s %02X %s%s", dir,
-                    e.a, ctrl_name_(e.a), e.marked ? "*" : "");
+        (entry.kind == EX_CTRL_TX || entry.kind == EX_FRAME_TX) ? "tx" : "rx";
+    if (entry.kind == EX_CTRL_TX || entry.kind == EX_CTRL_RX) {
+      pos += snprintf(line + pos, sizeof(line) - (size_t)pos, " | %s %02X %s%s",
+                      dir, entry.cmd_or_ctrl, ctrl_name_(entry.cmd_or_ctrl),
+                      entry.marked ? "*" : "");
     } else {
-      char data[3 * EX_LOG_DATA + 1];
-      render_data_(data, sizeof(data), e.a, e.data, e.len);
-      p += snprintf(line + p, sizeof(line) - (size_t)p, " | %s %04X %02X[%s]",
-                    dir, e.x, e.a, data);
+      char data_str[3 * EX_LOG_DATA + 1];
+      render_data_(data_str, sizeof(data_str), entry.cmd_or_ctrl, entry.data,
+                   entry.len);
+      pos += snprintf(line + pos, sizeof(line) - (size_t)pos,
+                      " | %s %04X %02X[%s]", dir, entry.sender_or_addr,
+                      entry.cmd_or_ctrl, data_str);
     }
   }
   ESP_LOGI(TAG, "%s", line);
@@ -723,70 +736,71 @@ void NibeBus::parse_wire_() {
     this->wire_lost_ = false;
     this->parser_.reset();
   }
-  uint32_t h = q_load_(&this->wire_head_);
-  uint32_t t = q_load_(&this->wire_tail_);
-  while (t != h) {
-    this->parser_.feed(this->wire_[t]);
-    t = (t + 1) % WIRE_RING_N;
+  uint32_t head = q_load_(&this->wire_head_);
+  uint32_t tail = q_load_(&this->wire_tail_);
+  while (tail != head) {
+    this->parser_.feed(this->wire_ring_[tail]);
+    tail = (tail + 1) % WIRE_RING_N;
   }
-  q_store_(&this->wire_tail_, t);
+  q_store_(&this->wire_tail_, tail);
 }
 
 void NibeBus::drain_tx_notices_() {
-  uint32_t h = q_load_(&this->tx_notice_head_);
-  uint32_t t = q_load_(&this->tx_notice_tail_);
-  while (t != h) {
-    const TxNotice& n = this->tx_notices_[t % TX_NOTICE_N];
-    char tail[28];
-    this->tail_(n.ts, tail, sizeof(tail));
-    switch (n.kind) {
+  uint32_t head = q_load_(&this->tx_notice_head_);
+  uint32_t tail_idx = q_load_(&this->tx_notice_tail_);
+  while (tail_idx != head) {
+    const TxNotice& notice = this->tx_notices_[tail_idx % TX_NOTICE_N];
+    char ts_tail[28];
+    this->tail_(notice.ts, ts_tail, sizeof(ts_tail));
+    switch (notice.kind) {
       case TXN_REPLY:
-        this->ex_add_(n.ts, EX_CTRL_TX, n.byte, 0, nullptr, 0,
-                      n.byte == CTRL_ENQ);
+        this->ex_add_(notice.ts, EX_CTRL_TX, notice.byte, 0, nullptr, 0,
+                      notice.byte == CTRL_ENQ);
         if (this->log_level_ >= 2)
-          ESP_LOGI(TAG, "tx: %02X len=%u%s", n.byte, n.len, tail);
+          ESP_LOGI(TAG, "tx: %02X len=%u%s", notice.byte, notice.len, ts_tail);
         break;
       case TXN_FRAME: {
         // same bytes we put on the wire; the exchange line renders them, level
         // 2 adds the detail
-        uint8_t fbuf[TX_FRAME_MAX];
+        uint8_t frame_buf[TX_FRAME_MAX];
         uint8_t len =
             this->tx_log_len_ < TX_FRAME_MAX ? this->tx_log_len_ : TX_FRAME_MAX;
         for (uint8_t i = 0; i < len; i++)  // stack copy off the volatile mirror
-          fbuf[i] = this->tx_log_buf_[i];
-        const bool framed = len >= 5 && fbuf[0] == n.byte;
-        this->ex_add_(n.ts, EX_FRAME_TX, n.byte, this->my_addr_,
-                      framed ? &fbuf[4] : fbuf, framed ? fbuf[3] : 0, false);
+          frame_buf[i] = this->tx_log_buf_[i];
+        const bool framed = len >= 5 && frame_buf[0] == notice.byte;
+        this->ex_add_(notice.ts, EX_FRAME_TX, notice.byte, this->my_addr_,
+                      framed ? &frame_buf[4] : frame_buf,
+                      framed ? frame_buf[3] : 0, false);
         if (this->log_level_ >= 2) {
-          ESP_LOGI(TAG, "tx: %02X len=%u%s", n.byte, n.len, tail);
-          if (len >= 5 && fbuf[0] == n.byte) {
-            char hexbuf[3 * 32 + 1];
-            hexbuf[0] = 0;
-            if (fbuf[3] > 0 && fbuf[3] <= 32)
-              hex_(hexbuf, sizeof(hexbuf), &fbuf[4], fbuf[3]);
+          ESP_LOGI(TAG, "tx: %02X len=%u%s", notice.byte, notice.len, ts_tail);
+          if (len >= 5 && frame_buf[0] == notice.byte) {
+            char hex_str[3 * 32 + 1];
+            hex_str[0] = 0;
+            if (frame_buf[3] > 0 && frame_buf[3] <= 32)
+              hex_(hex_str, sizeof(hex_str), &frame_buf[4], frame_buf[3]);
             ESP_LOGI(
                 TAG,
                 "  tx frame cmd=%02X sender=%02X%02X len=%u data=%s chk=%02X",
-                fbuf[0], fbuf[1], fbuf[2], (unsigned)fbuf[3], hexbuf,
-                fbuf[4 + fbuf[3]]);
+                frame_buf[0], frame_buf[1], frame_buf[2],
+                (unsigned)frame_buf[3], hex_str, frame_buf[4 + frame_buf[3]]);
           }
         }
-        if (n.byte == CMD_ANNOUNCE) this->refill_queries_();
+        if (notice.byte == CMD_ANNOUNCE) this->refill_queries_();
         break;
       }
       case TXN_FEED_DONE:
         if (this->log_level_ >= 2)
           ESP_LOGI(TAG, "tx feed done: gaps %lu-%lu us%s",
                    (unsigned long)this->paced_gap_min_,
-                   (unsigned long)this->paced_gap_max_, tail);
+                   (unsigned long)this->paced_gap_max_, ts_tail);
         break;
-      case TXN_TX_REFUSED:
-        ESP_LOGW(TAG, "anomaly: tx refused (dropped, NOT retried)%s", tail);
+      case TXN_REFUSED:
+        ESP_LOGW(TAG, "anomaly: tx refused (dropped, NOT retried)%s", ts_tail);
         break;
     }
-    t = (t + 1) % TX_NOTICE_N;
+    tail_idx = (tail_idx + 1) % TX_NOTICE_N;
   }
-  q_store_(&this->tx_notice_tail_, t);
+  q_store_(&this->tx_notice_tail_, tail_idx);
 }
 
 void NibeBus::on_poll(uint32_t ts, uint16_t addr) {
@@ -794,69 +808,70 @@ void NibeBus::on_poll(uint32_t ts, uint16_t addr) {
   // a poll to another node closes any pending register pairing (the answer
   // stays in its node's turn)
   this->observer_.on_poll(addr);
-  char tail[28];
-  this->tail_(ts, tail, sizeof(tail));
+  char ts_tail[28];
+  this->tail_(ts, ts_tail, sizeof(ts_tail));
   if (addr != this->my_addr_) {
     this->polls_other_++;
-    if (this->log_level_ >= 2) ESP_LOGD(TAG, "poll %04X%s", addr, tail);
+    if (this->log_level_ >= 2) ESP_LOGD(TAG, "poll %04X%s", addr, ts_tail);
     return;
   }
   this->polls_own_++;
   this->last_own_poll_ms_ = esphome::millis();  // loop-clock bookkeeping
-  if (this->log_level_ >= 2) ESP_LOGD(TAG, "poll %04X (own)%s", addr, tail);
+  if (this->log_level_ >= 2) ESP_LOGD(TAG, "poll %04X (own)%s", addr, ts_tail);
   if (!this->emulating()) return;
-  const uint8_t reply = this->scheduler_.poll_reply(*this);
+  const uint8_t reply_ctrl = this->scheduler_.poll_reply(*this);
   // mute-turnaround: the reply tick fires the answer into the master's
   // listening window (+0.8-2.4 ms; protocol.md)
-  this->arm_reply_(RP_CTRL, reply, ts, POLL_REPLY_DELAY_US);
+  this->arm_reply_(REPLY_CTRL, reply_ctrl, ts, POLL_REPLY_DELAY_US);
   // no self-close: the MASTER closes idle exchanges — our self-close collided
   // with its close and corrupted the bus
 }
 
-void NibeBus::on_ctrl(uint32_t ts, uint8_t byte, uint16_t ctx, bool marked) {
-  this->ex_add_(ts, EX_CTRL_RX, byte, ctx, nullptr, 0, marked);
-  char tail[28];
-  this->tail_(ts, tail, sizeof(tail));
+void NibeBus::on_ctrl(uint32_t ts, uint8_t byte, uint16_t slot_addr,
+                      bool marked) {
+  this->ex_add_(ts, EX_CTRL_RX, byte, slot_addr, nullptr, 0, marked);
+  char ts_tail[28];
+  this->tail_(ts, ts_tail, sizeof(ts_tail));
   if (this->log_level_ >= 2)
-    ESP_LOGD(TAG, "ctrl %02X (slot %04X)%s", byte, ctx, tail);
+    ESP_LOGD(TAG, "ctrl %02X (slot %04X)%s", byte, slot_addr, ts_tail);
 }
 
 void NibeBus::on_gap(uint32_t ts, uint32_t gap_us) {
-  char tail[28];
-  this->tail_(ts, tail, sizeof(tail));
+  char ts_tail[28];
+  this->tail_(ts, ts_tail, sizeof(ts_tail));
   this->last_gap_us_ = gap_us > 0xFFFF ? 0xFFFF : gap_us;
   if (this->log_level_ >= 2)
-    ESP_LOGD(TAG, "gap %lu us%s", (unsigned long)gap_us, tail);
+    ESP_LOGD(TAG, "gap %lu us%s", (unsigned long)gap_us, ts_tail);
 }
 
 void NibeBus::on_len_rescue(uint32_t ts, uint8_t declared_len) {
-  char tail[28];
-  this->tail_(ts, tail, sizeof(tail));
+  char ts_tail[28];
+  this->tail_(ts, ts_tail, sizeof(ts_tail));
   if (this->log_level_ >= 2)
     ESP_LOGD(TAG, "frame len rescue: declared %u, one extra byte absorbed%s",
-             declared_len, tail);
+             declared_len, ts_tail);
 }
 
 void NibeBus::on_anomaly(uint32_t ts, uint8_t code) {
-  char tail[28];
-  this->tail_(ts, tail, sizeof(tail));
+  char ts_tail[28];
+  this->tail_(ts, ts_tail, sizeof(ts_tail));
   this->anomalies_++;
-  const char* why = "?";
+  const char* reason = "?";
   switch (code) {
     case AN_DESYNC_HUNT:
-      why = "checksum failed -> hunting ETX";
+      reason = "checksum failed -> hunting ETX";
       break;
     case AN_FRAME_ABORT:
-      why = "frame len absurd";
+      reason = "frame len absurd";
       break;
     case AN_OWN_POLL_TIMEOUT:
-      why = "master stopped polling us";
+      reason = "master stopped polling us";
       break;
     case AN_STRAY_CTRL:
-      why = "control byte/reply missing somewhere";
+      reason = "control byte/reply missing somewhere";
       break;
   }
-  ESP_LOGW(TAG, "anomaly: %s%s", why, tail);
+  ESP_LOGW(TAG, "anomaly: %s%s", reason, ts_tail);
   if ((code == AN_DESYNC_HUNT || code == AN_FRAME_ABORT ||
        code == AN_STRAY_CTRL) &&
       this->bus_ != nullptr)
@@ -865,19 +880,19 @@ void NibeBus::on_anomaly(uint32_t ts, uint8_t code) {
 
 void NibeBus::on_frame_bad(uint32_t ts, uint8_t cmd, uint16_t sender,
                            uint8_t len) {
-  char tail[28];
-  this->tail_(ts, tail, sizeof(tail));
+  char ts_tail[28];
+  this->tail_(ts, ts_tail, sizeof(ts_tail));
   ESP_LOGW(TAG, "BAD frame cmd=%02X sender=%04X len=%u%s", cmd, sender, len,
-           tail);
+           ts_tail);
 }
 
 bool NibeBus::stage_answer_(uint8_t cmd, const uint8_t* data, size_t len) {
   uint8_t frame[TX_FRAME_MAX];
-  const size_t n =
+  const size_t frame_len =
       build_frame(frame, sizeof(frame), cmd, this->my_addr_, data, len);
-  if (n <= 1 || n > sizeof(this->answer_buf_)) return false;
-  for (size_t i = 0; i < n; i++) this->answer_buf_[i] = frame[i];
-  this->answer_len_ = (uint8_t)n;
+  if (frame_len <= 1 || frame_len > sizeof(this->answer_buf_)) return false;
+  for (size_t i = 0; i < frame_len; i++) this->answer_buf_[i] = frame[i];
+  this->answer_len_ = (uint8_t)frame_len;
   __atomic_store_n(&this->answer_pending_, true, __ATOMIC_RELEASE);
   return true;
 }
@@ -888,17 +903,18 @@ void NibeBus::clear_answer_() {
 
 void NibeBus::on_frame(uint32_t ts, uint8_t cmd, uint16_t sender,
                        const uint8_t* payload, uint8_t len, bool in_our_slot) {
-  char tail[28];
-  this->tail_(ts, tail, sizeof(tail));
-  const uint8_t n = len > FRAME_MAX_DATA ? (uint8_t)FRAME_MAX_DATA : len;
-  const FrameView view{cmd, sender, payload, n};
-  this->ex_add_(ts, EX_FRAME_RX, cmd, sender, payload, n, false);
-  char hexbuf[3 * FRAME_MAX_DATA + 1];
-  hexbuf[0] = 0;
-  hex_(hexbuf, sizeof(hexbuf), payload, n);
+  char ts_tail[28];
+  this->tail_(ts, ts_tail, sizeof(ts_tail));
+  const uint8_t clamped_len =
+      len > FRAME_MAX_DATA ? (uint8_t)FRAME_MAX_DATA : len;
+  const FrameView view{cmd, sender, payload, clamped_len};
+  this->ex_add_(ts, EX_FRAME_RX, cmd, sender, payload, clamped_len, false);
+  char payload_hex[3 * FRAME_MAX_DATA + 1];
+  payload_hex[0] = 0;
+  hex_(payload_hex, sizeof(payload_hex), payload, clamped_len);
   if (this->log_level_ >= 2) {
     ESP_LOGD(TAG, "frame cmd=%02X sender=%04X len=%u data=%s%s", cmd, sender,
-             (unsigned)len, hexbuf, tail);
+             (unsigned)len, payload_hex, ts_tail);
     ESP_LOGD(TAG, "  intra-byte gap max: %lu us",
              (unsigned long)this->parser_.last_frame_gap_us());
   }
@@ -910,7 +926,7 @@ void NibeBus::on_frame(uint32_t ts, uint8_t cmd, uint16_t sender,
     uint8_t row = cmd - CMD_ROW_BASE + 1;
     if (row >= 2) {  // rows 2..4: latin-1 text, NUL padded
       bool first_content = !this->screen_.any();
-      std::string text = latin1_to_utf8(payload, n);
+      std::string text = latin1_to_utf8(payload, clamped_len);
       this->screen_.set_row(row, text.c_str());
       if (first_content) {
         // the repeat phase ends at the FIRST content row (protocol.md "The
@@ -928,7 +944,7 @@ void NibeBus::on_frame(uint32_t ts, uint8_t cmd, uint16_t sender,
 #endif
     } else {  // row 1: the frame carries more than the 3-byte strip — publish
               // the raw frame for decoding
-      this->screen_.set_symbols(payload, n);
+      this->screen_.set_symbols(payload, clamped_len);
 #ifdef USE_BINARY_SENSOR
       const uint32_t flags = this->screen_.symbol_flags();
       for (const auto& sink : this->symbol_sinks_)
@@ -936,13 +952,13 @@ void NibeBus::on_frame(uint32_t ts, uint8_t cmd, uint16_t sender,
 #endif
 #ifdef USE_TEXT_SENSOR
       if (this->compressor_state_sink_ != nullptr) {
-        char state[48];
-        describe_symbol_state(this->screen_.symbol_flags(), state,
-                              sizeof(state));
-        this->compressor_state_sink_->publish_state(state);
+        char state_text[48];
+        describe_symbol_state(this->screen_.symbol_flags(), state_text,
+                              sizeof(state_text));
+        this->compressor_state_sink_->publish_state(state_text);
       }
       for (const auto& sink : this->row_sinks_)
-        if (sink.row == 1) sink.sensor->publish_state(hexbuf);
+        if (sink.row == 1) sink.sensor->publish_state(payload_hex);
 #endif
     }
   }
@@ -956,9 +972,9 @@ void NibeBus::on_frame(uint32_t ts, uint8_t cmd, uint16_t sender,
     for (const auto& sink : this->f2025_word_hex_sinks_) {
       int16_t raw = 0;
       if (observation.f2025_word(sink.first, &raw)) {
-        char hex[8];
-        snprintf(hex, sizeof(hex), "0x%04X", (unsigned)(uint16_t)raw);
-        sink.second->publish_state(hex);
+        char word_hex[8];
+        snprintf(word_hex, sizeof(word_hex), "0x%04X", (unsigned)(uint16_t)raw);
+        sink.second->publish_state(word_hex);
       }
     }
 #endif
@@ -992,7 +1008,7 @@ void NibeBus::on_frame(uint32_t ts, uint8_t cmd, uint16_t sender,
   // F2025 frame hex for the decoding watch (commands.md)
   if (observation.f2025_frame) {
     for (const auto& sink : this->f2025_frame_hex_sinks_)
-      if (sink.first == cmd) sink.second->publish_state(hexbuf);
+      if (sink.first == cmd) sink.second->publish_state(payload_hex);
   }
 #endif
 
@@ -1002,13 +1018,13 @@ void NibeBus::on_frame(uint32_t ts, uint8_t cmd, uint16_t sender,
                                    observation);
   if (observation.register_answer)
     ESP_LOGI(TAG, "register 0x%02X answer: %s", observation.register_number,
-             hexbuf);
+             payload_hex);
 
   // -- our address emitting = panel traffic (physical panel, or our own frames
   // echoed) -- key frames: data[0] discriminates; data[1] is the relayed system
   // value (commands.md)
-  if (sender == this->my_addr_ && cmd == CMD_KEY && len == 4 && n >= 2 &&
-      payload[0] <= 4) {
+  if (sender == this->my_addr_ && cmd == CMD_KEY && len == 4 &&
+      clamped_len >= 2 && payload[0] <= 4) {
     uint8_t key = payload[0];
     const char* name = KEY_NAMES[key];
     ESP_LOGI(TAG, "key frame: 0x%02X (%s)", key, name);
@@ -1017,8 +1033,8 @@ void NibeBus::on_frame(uint32_t ts, uint8_t cmd, uint16_t sender,
       this->key_name_sink_->publish_state(name);
 #endif
   }
-  if (sender == this->my_addr_ && cmd == CMD_ANNOUNCE && len == 4 && n >= 2 &&
-      payload[0] == 0x40) {
+  if (sender == this->my_addr_ && cmd == CMD_ANNOUNCE && len == 4 &&
+      clamped_len >= 2 && payload[0] == 0x40) {
     ESP_LOGI(TAG, "display request frame from %04X (relay byte: %02X)", sender,
              payload[1]);
   }
@@ -1037,31 +1053,35 @@ void NibeBus::on_frame(uint32_t ts, uint8_t cmd, uint16_t sender,
   if (this->emulating() && this->clock_reply_enabled_() &&
       sender == ADDR_VVM300 && in_our_slot && cmd == CMD_CLOCK) {
 #ifdef USE_TIME
-    esphome::ESPTime t = this->time_source_ != nullptr
-                             ? this->time_source_->now()
-                             : esphome::ESPTime();
+    esphome::ESPTime current_time = this->time_source_ != nullptr
+                                        ? this->time_source_->now()
+                                        : esphome::ESPTime();
 #else
     // no time platform: host epoch is real time, a bare ESP starts at 1970 —
     // is_valid() silences that
-    esphome::ESPTime t = esphome::ESPTime::from_epoch_local(::time(nullptr));
+    esphome::ESPTime current_time =
+        esphome::ESPTime::from_epoch_local(::time(nullptr));
 #endif
-    if (!t.is_valid()) {
+    if (!current_time.is_valid()) {
       ESP_LOGW(TAG,
                "master 0xD4 clock query: our clock is not synced/valid — not "
                "answering");
     } else {
-      uint8_t d4_tail = d4_tail_byte(this->d4_tail_, t.day_of_week);
+      uint8_t tail_byte =
+          d4_tail_byte(this->d4_tail_, current_time.day_of_week);
       uint8_t data[7];
-      encode_d4_clock(t.year, (uint8_t)t.month, (uint8_t)t.day_of_month,
-                      (uint8_t)t.hour, (uint8_t)t.minute, (uint8_t)t.second,
-                      d4_tail, data);
+      encode_d4_clock(current_time.year, (uint8_t)current_time.month,
+                      (uint8_t)current_time.day_of_month,
+                      (uint8_t)current_time.hour, (uint8_t)current_time.minute,
+                      (uint8_t)current_time.second, tail_byte, data);
       ESP_LOGI(TAG,
                "master 0xD4 clock query: queueing %02X %02X %02X %02X %02X "
                "%02X %02X "
                "(%04u-%02u-%02u %02u:%02u:%02u)",
                data[0], data[1], data[2], data[3], data[4], data[5], data[6],
-               (unsigned)t.year, (unsigned)t.month, (unsigned)t.day_of_month,
-               (unsigned)t.hour, (unsigned)t.minute, (unsigned)t.second);
+               (unsigned)current_time.year, (unsigned)current_time.month,
+               (unsigned)current_time.day_of_month, (unsigned)current_time.hour,
+               (unsigned)current_time.minute, (unsigned)current_time.second);
       this->send(CMD_CLOCK, data, 7, Repeat::NO);
     }
   }
@@ -1090,7 +1110,7 @@ void NibeBus::on_frame(uint32_t ts, uint8_t cmd, uint16_t sender,
   if (!answered && in_our_slot && this->emulating() &&
       this->temperature_answer_enabled_() && sender == ADDR_VVM300 &&
       cmd == CMD_ONE_SHOT_33) {
-    const Re10ReportState report = this->report_;
+    const Re10ReportState report = this->report_state_;
     uint8_t data[4];
     if (re10_encode_report(report.temp_tenths, report.id, report.setpoint_byte,
                            data)) {
@@ -1114,10 +1134,10 @@ void NibeBus::on_frame(uint32_t ts, uint8_t cmd, uint16_t sender,
   // a valid frame in our slot is receipt-ACKed late, when quiet (>=
   // PUSH_ACK_DELAY_US; protocol.md)
   if (in_our_slot && this->emulating()) {
-    uint8_t wr = this->push_ack_wr_;
-    if ((uint8_t)(wr - this->push_ack_rd_) < 4) {
-      this->push_acks_[wr % 4] = ts;
-      this->push_ack_wr_ = (uint8_t)(wr + 1);
+    uint8_t write_idx = this->push_ack_write_idx_;
+    if ((uint8_t)(write_idx - this->push_ack_read_idx_) < 4) {
+      this->push_acks_[write_idx % 4] = ts;
+      this->push_ack_write_idx_ = (uint8_t)(write_idx + 1);
     } else {
       this->on_anomaly(ts, AN_STRAY_CTRL);  // more pushes than the panel would
                                             // queue receipts for
@@ -1129,22 +1149,23 @@ void NibeBus::emulator_push_ack_tick_() {
   // fire ONE aged push receipt per pass, only when the line is quiet
   // (protocol.md)
   if (!this->emulating() || this->bus_ == nullptr) return;
-  uint8_t rd = this->push_ack_rd_;
-  uint8_t wr = this->push_ack_wr_;
-  if ((uint8_t)(wr - rd) == 0) return;
+  uint8_t read_idx = this->push_ack_read_idx_;
+  uint8_t write_idx = this->push_ack_write_idx_;
+  if ((uint8_t)(write_idx - read_idx) == 0) return;
   if (this->bus_->rx_silence_us() <
       2500)  // mid-burst: never collide with the stream
     return;
-  uint32_t now = (uint32_t)esphome::micros();
-  uint32_t arm_ts = this->push_acks_[rd % 4];
-  if ((now - arm_ts) < PUSH_ACK_DELAY_US)  // render lag not elapsed yet
+  uint32_t now_us = (uint32_t)esphome::micros();
+  uint32_t armed_at_us = this->push_acks_[read_idx % 4];
+  if ((now_us - armed_at_us) < PUSH_ACK_DELAY_US)  // render lag not elapsed yet
     return;
-  this->push_ack_rd_ =
-      (uint8_t)(rd + 1);  // pop: refused sends still drop, never retried
+  this->push_ack_read_idx_ =
+      (uint8_t)(read_idx + 1);  // pop: refused sends still drop, never retried
   // a master register read is owed an answer: use the receipt slot to ENQ, the
   // grant delivers the frame
-  const bool answer = __atomic_load_n(&this->answer_pending_, __ATOMIC_ACQUIRE);
-  this->reply_to_poll_(now, answer ? CTRL_ENQ : CTRL_ACK);
+  const bool has_answer =
+      __atomic_load_n(&this->answer_pending_, __ATOMIC_ACQUIRE);
+  this->reply_to_poll_(now_us, has_answer ? CTRL_ENQ : CTRL_ACK);
 }
 
 void NibeBus::loop() {
@@ -1170,15 +1191,15 @@ void NibeBus::loop() {
 #endif
   }
 
-  uint32_t now = esphome::millis();
+  uint32_t now_ms = esphome::millis();
 
   // display emulator: trailing push receipts (protocol.md)
   this->emulator_push_ack_tick_();
 
 #ifdef USE_BINARY_SENSOR
   if (this->polled_sink_ != nullptr) {
-    uint32_t last = this->last_own_poll_ms_;
-    bool fresh = last != 0 && (now - last) < 5000;
+    uint32_t last_poll_ms = this->last_own_poll_ms_;
+    bool fresh = last_poll_ms != 0 && (now_ms - last_poll_ms) < 5000;
     this->polled_sink_->publish_state(fresh);
   }
 #endif
@@ -1192,74 +1213,82 @@ void NibeBus::loop() {
   // safety: a master that stopped polling must never receive stale frames
   // queued seconds ago
   if (this->emulating() && this->last_own_poll_ms_ != 0 &&
-      now - this->last_own_poll_ms_ > NO_POLL_TIMEOUT_S * 1000) {
-    q_store_(&this->txq_tail_, q_load_(&this->txq_head_));
+      now_ms - this->last_own_poll_ms_ > NO_POLL_TIMEOUT_S * 1000) {
+    q_store_(&this->tx_queue_tail_, q_load_(&this->tx_queue_head_));
     ESP_LOGW(TAG, "no polls to %04X for %u s: outbound queue dropped",
              this->my_addr_, (unsigned)NO_POLL_TIMEOUT_S);
     this->on_anomaly(0, AN_OWN_POLL_TIMEOUT);
-    this->last_own_poll_ms_ = now;  // re-arm
+    this->last_own_poll_ms_ = now_ms;  // re-arm
   }
 
-  if (this->next_summary_ms_ == 0 || now >= this->next_summary_ms_) {
-    this->next_summary_ms_ = now + 10000;
-    const auto bs =
+  if (this->next_summary_ms_ == 0 || now_ms >= this->next_summary_ms_) {
+    this->next_summary_ms_ = now_ms + 10000;
+    const auto stats =
         this->bus_ != nullptr ? this->bus_->stats() : rs485_bus::BusStats{};
     {
       // stack copies: the summary log hit an xtensa GCC ICE with 11 direct
       // volatile args
-      const unsigned f_ok = this->parser_.frames_ok(),
-                     f_bad = this->parser_.frames_bad(),
-                     p_own = this->polls_own_, p_other = this->polls_other_,
-                     txs = this->tx_sent_, txr = this->tx_refused_,
-                     rdrop = this->reply_drops_, ech = this->echo_filtered_,
-                     anom = this->anomalies_, evov = this->wire_overflow_;
+      const unsigned frames_ok = this->parser_.frames_ok(),
+                     frames_bad = this->parser_.frames_bad(),
+                     own_polls = this->polls_own_,
+                     other_polls = this->polls_other_,
+                     tx_sent_count = this->tx_sent_,
+                     tx_refused_count = this->tx_refused_,
+                     reply_drop_count = this->reply_drops_,
+                     echo_filtered_count = this->echo_filtered_,
+                     anomaly_count = this->anomalies_,
+                     wire_overflow_count = this->wire_overflow_;
       ESP_LOGI(TAG,
                "bus: frames ok=%u bad=%u polls_own=%u other=%u tx=%u txref=%u "
                "replydrop=%u gaps=%u echoes=%u anomalies=%u wire_drop=%u",
-               f_ok, f_bad, p_own, p_other, txs, txr, rdrop, (unsigned)bs.gaps,
-               ech, anom, evov);
+               frames_ok, frames_bad, own_polls, other_polls, tx_sent_count,
+               tx_refused_count, reply_drop_count, (unsigned)stats.gaps,
+               echo_filtered_count, anomaly_count, wire_overflow_count);
       // transport health: framing and parity errors are the corruption signals
       // we keep
-      ESP_LOGI(
-          TAG, "bus health: frm_err=%u par_err=%u gl=%u min_rx_delta=%lu us",
-          (unsigned)bs.frm_errs, (unsigned)bs.par_errs, (unsigned)bs.glitches,
-          (unsigned long)(bs.min_rx_delta_us == ~0u ? 0 : bs.min_rx_delta_us));
+      ESP_LOGI(TAG,
+               "bus health: frm_err=%u par_err=%u gl=%u min_rx_delta=%lu us",
+               (unsigned)stats.frm_errs, (unsigned)stats.par_errs,
+               (unsigned)stats.glitches,
+               (unsigned long)(stats.min_rx_delta_us == ~0u
+                                   ? 0
+                                   : stats.min_rx_delta_us));
     }
 #ifdef USE_SENSOR
     for (const auto& sink : this->counter_sinks_) {
-      auto* s = sink.second;
+      auto* sensor_ptr = sink.second;
       switch (sink.first) {
         case 0:
-          s->publish_state(this->parser_.frames_ok());
+          sensor_ptr->publish_state(this->parser_.frames_ok());
           break;
         case 1:
-          s->publish_state(this->parser_.frames_bad());
+          sensor_ptr->publish_state(this->parser_.frames_bad());
           break;
         case 2:
-          s->publish_state(this->polls_own_);
+          sensor_ptr->publish_state(this->polls_own_);
           break;
         case 3:
-          s->publish_state(this->polls_other_);
+          sensor_ptr->publish_state(this->polls_other_);
           break;
         case 4:
-          s->publish_state(this->tx_sent_);
+          sensor_ptr->publish_state(this->tx_sent_);
           break;
         case 5:
-          s->publish_state(this->anomalies_);
+          sensor_ptr->publish_state(this->anomalies_);
           break;
         case 6:
-          s->publish_state(this->echo_filtered_);
+          sensor_ptr->publish_state(this->echo_filtered_);
           break;
         case 7:
-          s->publish_state(this->wire_overflow_);
+          sensor_ptr->publish_state(this->wire_overflow_);
           break;
         case 8:
-          s->publish_state(this->bus_ != nullptr ? this->bus_->stats().par_errs
-                                                 : 0);
+          sensor_ptr->publish_state(
+              this->bus_ != nullptr ? this->bus_->stats().par_errs : 0);
           break;
         case 9:
-          s->publish_state(this->bus_ != nullptr ? this->bus_->stats().frm_errs
-                                                 : 0);
+          sensor_ptr->publish_state(
+              this->bus_ != nullptr ? this->bus_->stats().frm_errs : 0);
           break;
       }
     }
@@ -1312,9 +1341,10 @@ void NibeBus::dump_config() {
                 "  0x33 temp report: %s, cmd 0x%02X id 0x%02X setpoint 0x%02X "
                 "temp %d tenths-C",
                 this->temperature_answer_enabled_() ? "ENABLED" : "off",
-                (unsigned)this->report_.cmd, (unsigned)this->report_.id,
-                (unsigned)this->report_.setpoint_byte,
-                (int)this->report_.temp_tenths);
+                (unsigned)this->report_state_.cmd,
+                (unsigned)this->report_state_.id,
+                (unsigned)this->report_state_.setpoint_byte,
+                (int)this->report_state_.temp_tenths);
   ESP_LOGCONFIG(TAG,
                 "  probe volunteer: %s, period %u ms (no-key delivery path, "
                 "hypotheses.md 7)",
@@ -1366,9 +1396,10 @@ void NibeKnobNumber::setup() {
 }
 
 void NibeKnobNumber::control(float value) {
-  const float lo = this->traits.get_min_value();
-  const float hi = this->traits.get_max_value();
-  value = value < lo ? lo : (value > hi ? hi : value);
+  const float min_value = this->traits.get_min_value();
+  const float max_value = this->traits.get_max_value();
+  value =
+      value < min_value ? min_value : (value > max_value ? max_value : value);
   uint8_t placement = (uint8_t)(long)lroundf(value);
   this->hub_->set_knob_placement(placement);  // also syncs the page dial
   // optimistic echo: the master never reports placements back
@@ -1380,9 +1411,10 @@ void NibeRegisterNumber::setup() {
 }
 
 void NibeRegisterNumber::control(float value) {
-  const float lo = this->traits.get_min_value();
-  const float hi = this->traits.get_max_value();
-  value = value < lo ? lo : (value > hi ? hi : value);
+  const float min_value = this->traits.get_min_value();
+  const float max_value = this->traits.get_max_value();
+  value =
+      value < min_value ? min_value : (value > max_value ? max_value : value);
   uint8_t reg = (uint8_t)(long)lroundf(value);
   this->hub_->set_register_address(reg);
   this->publish_state(
@@ -1394,9 +1426,10 @@ void NibeProbeNumber::setup() {
 }
 
 void NibeProbeNumber::control(float value) {
-  const float lo = this->traits.get_min_value();
-  const float hi = this->traits.get_max_value();
-  value = value < lo ? lo : (value > hi ? hi : value);
+  const float min_value = this->traits.get_min_value();
+  const float max_value = this->traits.get_max_value();
+  value =
+      value < min_value ? min_value : (value > max_value ? max_value : value);
   const int16_t tenths = (int16_t)lroundf(value * 10.0f);
   this->hub_->set_probe_temp_tenths(tenths);
   this->publish_state(tenths / 10.0f);

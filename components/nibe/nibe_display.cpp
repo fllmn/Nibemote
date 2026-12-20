@@ -5,72 +5,75 @@
 
 namespace esphome::nibe {
 
-static size_t web_append_escaped(std::string& out, const char* text) {
-  for (const char* p = text; *p; p++) {
-    switch (*p) {
+static size_t web_append_escaped(std::string& output, const char* text) {
+  for (const char* cursor = text; *cursor; cursor++) {
+    switch (*cursor) {
       case '&':
-        out += "&amp;";
+        output += "&amp;";
         break;
       case '<':
-        out += "&lt;";
+        output += "&lt;";
         break;
       case '>':
-        out += "&gt;";
+        output += "&gt;";
         break;
       default:
-        out += *p;
+        output += *cursor;
     }
   }
-  return out.size();
+  return output.size();
 }
 
 // Minimal JSON string escaper (rows are already UTF-8).
-static void json_str_(std::string& out, const char* text) {
-  out += '"';
-  for (const char* p = text; *p; p++) {
-    unsigned char c = static_cast<unsigned char>(*p);
-    if (c == '"' || c == '\\') {
-      out += '\\';
-      out += static_cast<char>(c);
-    } else if (c < 0x20) {
+static void json_str_(std::string& output, const char* text) {
+  output += '"';
+  for (const char* cursor = text; *cursor; cursor++) {
+    unsigned char byte = static_cast<unsigned char>(*cursor);
+    if (byte == '"' || byte == '\\') {
+      output += '\\';
+      output += static_cast<char>(byte);
+    } else if (byte < 0x20) {
       continue;  // control bytes: dropped
     } else {
-      out += static_cast<char>(c);
+      output += static_cast<char>(byte);
     }
   }
-  out += '"';
+  output += '"';
 }
 
 // symbol strip as space-separated hex — the JSON and the page share the format
-static void append_symbol_hex_(std::string& out, const DisplaySnapshot& s) {
-  char hex[8];
-  for (uint8_t i = 0; i < s.symbols_len(); i++) {
-    snprintf(hex, sizeof(hex), "%s%02X", i ? " " : "",
-             static_cast<unsigned>(s.symbol(i)));
-    out += hex;
+static void append_symbol_hex_(std::string& output,
+                               const DisplaySnapshot& snapshot) {
+  char hex_buffer[8];
+  for (uint8_t symbol_index = 0; symbol_index < snapshot.symbols_len();
+       symbol_index++) {
+    snprintf(hex_buffer, sizeof(hex_buffer), "%s%02X", symbol_index ? " " : "",
+             static_cast<unsigned>(snapshot.symbol(symbol_index)));
+    output += hex_buffer;
   }
 }
 
 // decoded row-1 flags as a stable-named JSON object; the web page and HA
 // entities share the names
-static void append_symbol_json_(std::string& out, uint32_t flags) {
-  out += "\"sym\":{";
+static void append_symbol_json_(std::string& output, uint32_t flags) {
+  output += "\"sym\":{";
   bool first = true;
-  for (size_t i = 0; i < SYMBOL_BIT_COUNT; i++) {
-    const SymbolBit& b = SYMBOL_BITS[i];
-    if (b.flag == SYM_NONE) {
+  for (size_t symbol_index = 0; symbol_index < SYMBOL_BIT_COUNT;
+       symbol_index++) {
+    const SymbolBit& entry = SYMBOL_BITS[symbol_index];
+    if (entry.flag == SYM_NONE) {
       continue;
     }
     if (!first) {
-      out += ',';
+      output += ',';
     }
     first = false;
-    out += '"';
-    out += b.json;
-    out += "\":";
-    out += (flags & symbol_mask(b.flag)) ? "true" : "false";
+    output += '"';
+    output += entry.json;
+    output += "\":";
+    output += (flags & symbol_mask(entry.flag)) ? "true" : "false";
   }
-  out += '}';
+  output += '}';
 }
 
 // Builds the JSON screen state served at /j (polled by the page script).
@@ -78,62 +81,63 @@ std::string build_display_json(const DisplaySnapshot& snapshot) {
   std::string row2 = snapshot.row2;
   std::string row3 = snapshot.row3;
   std::string row4 = snapshot.row4;
-  auto trim = [](const std::string& s) -> std::string {
-    size_t a = s.find_first_not_of(' ');
-    if (a == std::string::npos) {
+  auto trim = [](const std::string& text) -> std::string {
+    size_t start = text.find_first_not_of(' ');
+    if (start == std::string::npos) {
       return "";
     }
-    size_t b = s.find_last_not_of(' ');
-    return s.substr(a, b - a + 1);
+    size_t end = text.find_last_not_of(' ');
+    return text.substr(start, end - start + 1);
   };
   row2 = trim(row2);
   row3 = trim(row3);
-  std::string r4l = row4, r4r;
-  size_t ws = row4.find("  ");
-  if (ws != std::string::npos) {
-    r4l = row4.substr(0, ws);
+  std::string row4_left = row4, row4_right;
+  size_t double_space_pos = row4.find("  ");
+  if (double_space_pos != std::string::npos) {
+    row4_left = row4.substr(0, double_space_pos);
     size_t end = row4.find_last_not_of(' ');
-    size_t start = row4.find_first_not_of(' ', ws);
+    size_t start = row4.find_first_not_of(' ', double_space_pos);
     if (start != std::string::npos && end != std::string::npos &&
         end >= start) {
-      r4r = row4.substr(start, end - start + 1);
+      row4_right = row4.substr(start, end - start + 1);
     }
   }
 
-  std::string out;
-  out.reserve(320);
-  out += "{\"v\":";
-  json_str_(out, row2.c_str());
-  out += ",\"l\":";
-  json_str_(out, row3.c_str());
-  out += ",\"m\":";
-  json_str_(out, r4l.c_str());
-  out += ",\"c\":";
-  json_str_(out, r4r.c_str());
-  out += ",\"hx\":\"";
-  append_symbol_hex_(out, snapshot);
-  out += "\",";
-  append_symbol_json_(out, snapshot.symbol_flags());
-  char state_buf[48];
-  describe_symbol_state(snapshot.symbol_flags(), state_buf, sizeof(state_buf));
-  out += ",\"state\":";
-  json_str_(out, state_buf);
-  char buf[16];
-  snprintf(buf, sizeof(buf), ",\"k\":%u}",
+  std::string output;
+  output.reserve(320);
+  output += "{\"v\":";
+  json_str_(output, row2.c_str());
+  output += ",\"l\":";
+  json_str_(output, row3.c_str());
+  output += ",\"m\":";
+  json_str_(output, row4_left.c_str());
+  output += ",\"c\":";
+  json_str_(output, row4_right.c_str());
+  output += ",\"hx\":\"";
+  append_symbol_hex_(output, snapshot);
+  output += "\",";
+  append_symbol_json_(output, snapshot.symbol_flags());
+  char state_buffer[48];
+  describe_symbol_state(snapshot.symbol_flags(), state_buffer,
+                        sizeof(state_buffer));
+  output += ",\"state\":";
+  json_str_(output, state_buffer);
+  char text_buffer[16];
+  snprintf(text_buffer, sizeof(text_buffer), ",\"k\":%u}",
            static_cast<unsigned>(snapshot.knob()));
-  out += buf;
-  return out;
+  output += text_buffer;
+  return output;
 }
 
 std::string build_display_page(const DisplaySnapshot& snapshot) {
   // the master pads the rows with spaces; trim for rendering
-  auto trim = [](const std::string& s) -> std::string {
-    size_t a = s.find_first_not_of(' ');
-    if (a == std::string::npos) {
+  auto trim = [](const std::string& text) -> std::string {
+    size_t start = text.find_first_not_of(' ');
+    if (start == std::string::npos) {
       return "";
     }
-    size_t b = s.find_last_not_of(' ');
-    return s.substr(a, b - a + 1);
+    size_t end = text.find_last_not_of(' ');
+    return text.substr(start, end - start + 1);
   };
   std::string row2 = trim(snapshot.row2);
   std::string row3 = trim(snapshot.row3);
@@ -141,30 +145,30 @@ std::string build_display_page(const DisplaySnapshot& snapshot) {
 
   // symbol strip state (decoded once in nibe_codec; the table in SYMBOL_BITS is
   // the single source)
-  const uint32_t sym = snapshot.symbol_flags();
-  bool running = sym & symbol_mask(SYM_COMPRESSOR_RUNNING);
-  bool fan_a = sym & symbol_mask(SYM_FAN_A);
-  bool fan_b = sym & symbol_mask(SYM_FAN_B);
-  bool hw_on = sym & symbol_mask(SYM_HOT_WATER);
-  bool hw_a = sym & symbol_mask(SYM_HOT_WATER_A);
-  bool hw_b = sym & symbol_mask(SYM_HOT_WATER_B);
-  bool pump_on = sym & symbol_mask(SYM_PUMP);
-  bool heat_on = sym & symbol_mask(SYM_HEATING);
-  bool defrost_on = sym & symbol_mask(SYM_DEFROST);
+  const uint32_t symbol_flags = snapshot.symbol_flags();
+  bool running = symbol_flags & symbol_mask(SYM_COMPRESSOR_RUNNING);
+  bool fan_a = symbol_flags & symbol_mask(SYM_FAN_A);
+  bool fan_b = symbol_flags & symbol_mask(SYM_FAN_B);
+  bool hot_water_on = symbol_flags & symbol_mask(SYM_HOT_WATER);
+  bool hot_water_a = symbol_flags & symbol_mask(SYM_HOT_WATER_A);
+  bool hot_water_b = symbol_flags & symbol_mask(SYM_HOT_WATER_B);
+  bool pump_on = symbol_flags & symbol_mask(SYM_PUMP);
+  bool heat_on = symbol_flags & symbol_mask(SYM_HEATING);
+  bool defrost_on = symbol_flags & symbol_mask(SYM_DEFROST);
   // addition heater I/II/III bits remain unmapped and stay dim
 
   // row 4: split "menu        clock" into left/right values
-  std::string r4l, r4r;
-  size_t ws = row4.find("  ");
-  if (ws == std::string::npos) {
-    r4l = row4;
+  std::string row4_left, row4_right;
+  size_t double_space_pos = row4.find("  ");
+  if (double_space_pos == std::string::npos) {
+    row4_left = row4;
   } else {
-    r4l = row4.substr(0, ws);
+    row4_left = row4.substr(0, double_space_pos);
     size_t end = row4.find_last_not_of(' ');
-    size_t start = row4.find_first_not_of(' ', ws);
+    size_t start = row4.find_first_not_of(' ', double_space_pos);
     if (start != std::string::npos && end != std::string::npos &&
         end >= start) {
-      r4r = row4.substr(start, end - start + 1);
+      row4_right = row4.substr(start, end - start + 1);
     }
   }
 
@@ -246,11 +250,12 @@ std::string build_display_page(const DisplaySnapshot& snapshot) {
 
   // Varmvattensymbol A/B
   page += "<div class=col><div class=ann><span id=hA class=";
-  page += hw_a ? "'lit'>A</span>" : "'dim'>A</span>";
+  page += hot_water_a ? "'lit'>A</span>" : "'dim'>A</span>";
   page += " <span id=hB class=";
-  page += hw_b ? "'lit'>B</span>" : "'dim'>B</span>";
+  page += hot_water_b ? "'lit'>B</span>" : "'dim'>B</span>";
   page += "</div><div data-sym='hot_water' class=";
-  page += hw_on ? "'on'>&#128703;</div></div>" : "'off'>&#128703;</div></div>";
+  page += hot_water_on ? "'on'>&#128703;</div></div>"
+                       : "'off'>&#128703;</div></div>";
 
   // Cirkulationspumpsymbol
   page +=
@@ -280,9 +285,9 @@ std::string build_display_page(const DisplaySnapshot& snapshot) {
   web_append_escaped(page, row3.c_str());
   // row 4: menu left, clock right
   page += "</div><div class=row3><span id=rm>";
-  web_append_escaped(page, r4l.c_str());
+  web_append_escaped(page, row4_left.c_str());
   page += "</span><span id=rc>";
-  web_append_escaped(page, r4r.c_str());
+  web_append_escaped(page, row4_right.c_str());
   page += "</span></div></div>";
 
   // Panel controls are a profile capability, not a universal display feature.
@@ -290,10 +295,11 @@ std::string build_display_page(const DisplaySnapshot& snapshot) {
     // ---- button bank: col 1 placeholders, col 2 knob, col 3 plus/minus/enter
     // (fetch() actions) ---- knob dial: vertical at 127; one detent (12
     // placements) = 9 degrees — 10 detents = +/-90 degrees
-    char rot[48];
-    int knob_deg = static_cast<int>(snapshot.knob()) - 127;
-    knob_deg = knob_deg * 3 / 4;
-    snprintf(rot, sizeof(rot), "\"transform:rotate(%ddeg)\"", knob_deg);
+    char knob_rotation_css[48];
+    int knob_degrees = static_cast<int>(snapshot.knob()) - 127;
+    knob_degrees = knob_degrees * 3 / 4;
+    snprintf(knob_rotation_css, sizeof(knob_rotation_css),
+             "\"transform:rotate(%ddeg)\"", knob_degrees);
     page +=
         "<div class=bank>"
         "<div class=bcol>"
@@ -304,7 +310,7 @@ std::string build_display_page(const DisplaySnapshot& snapshot) {
         "<div class=bcol><div class=knobwrap>"
         "<div class=\"btn knobbtn\" onclick=\"k('kl')\">&#10226;</div>"
         "<div class=knob><div class=marker style=";
-    page += rot;
+    page += knob_rotation_css;
     page +=
         "></div></div>"
         "<div class=\"btn knobbtn\" onclick=\"k('kr')\">&#10227;</div>"
@@ -341,23 +347,25 @@ std::string build_display_page(const DisplaySnapshot& snapshot) {
 
   // bit table for matching yet-unknown symbols
   page += "<table>";
-  char buf[64];
-  for (size_t i = 0; i < SYMBOL_BIT_COUNT; i++) {
-    const SymbolBit& b = SYMBOL_BITS[i];
-    bool on = (snapshot.symbol(b.byte) >> b.bit) & 1;
-    bool confirmed_unmapped = !b.confirmed && b.label[0] == '?';
-    snprintf(buf, sizeof(buf),
+  char text_buffer[64];
+  for (size_t symbol_index = 0; symbol_index < SYMBOL_BIT_COUNT;
+       symbol_index++) {
+    const SymbolBit& entry = SYMBOL_BITS[symbol_index];
+    bool is_on = (snapshot.symbol(entry.byte) >> entry.bit) & 1;
+    bool confirmed_unmapped = !entry.confirmed && entry.label[0] == '?';
+    snprintf(text_buffer, sizeof(text_buffer),
              "<tr class=%s data-b='%u.%u'><td class=bit>b%u.%u</td><td",
-             on ? "on" : "off", static_cast<unsigned>(b.byte),
-             static_cast<unsigned>(b.bit), static_cast<unsigned>(b.byte),
-             static_cast<unsigned>(b.bit));
-    page += buf;
+             is_on ? "on" : "off", static_cast<unsigned>(entry.byte),
+             static_cast<unsigned>(entry.bit),
+             static_cast<unsigned>(entry.byte),
+             static_cast<unsigned>(entry.bit));
+    page += text_buffer;
     if (confirmed_unmapped) {
       page += " class=unk";
     }
     page += ">";
-    web_append_escaped(page, b.label);
-    page += on ? " &lt;ON&gt;</td></tr>" : "</td></tr>";
+    web_append_escaped(page, entry.label);
+    page += is_on ? " &lt;ON&gt;</td></tr>" : "</td></tr>";
   }
   page += "</table>";
   page +=

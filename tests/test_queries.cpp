@@ -7,9 +7,9 @@
 
 using namespace esphome::nibe;
 
-static uint32_t fake_now = 0;
+static uint32_t fake_time_ms = 0;
 namespace esphome {
-uint32_t millis() { return fake_now; }
+uint32_t millis() { return fake_time_ms; }
 }  // namespace esphome
 
 namespace {
@@ -29,8 +29,8 @@ class FakeContext : public QueryContext {
             Repeat repeat) override {
     (void)repeat;
     if (len > this->payload.size()) return false;
-    this->sent_cmd = cmd;
-    this->sent_len = len;
+    this->sent_command = cmd;
+    this->sent_length = len;
     std::memcpy(this->payload.data(), data, len);
     this->send_count++;
     return this->send_result;
@@ -42,71 +42,72 @@ class FakeContext : public QueryContext {
   uint8_t request_byte() const override {
     return 0x88;
   }  // deliberately different from report setpoint
-  Re10ReportState re10_report() const override { return this->report; }
+  Re10ReportState re10_report() const override { return this->report_state; }
 
-  Re10ReportState report{};
+  Re10ReportState report_state{};
   bool send_result{true};
-  uint8_t sent_cmd{0};
-  size_t sent_len{0};
+  uint8_t sent_command{0};
+  size_t sent_length{0};
   std::array<uint8_t, 4> payload{};
   int send_count{0};
 };
 
-void check_payload(const FakeContext& ctx, uint8_t hi, uint8_t lo) {
-  CHECK(ctx.sent_cmd == 0x40);
-  CHECK(ctx.sent_len == 4);
-  CHECK(ctx.payload[0] == 0x05);
-  CHECK(ctx.payload[1] == 0x67);
-  CHECK(ctx.payload[2] == hi);
-  CHECK(ctx.payload[3] == lo);
+void check_payload(const FakeContext& context, uint8_t count_high,
+                   uint8_t count_low) {
+  CHECK(context.sent_command == 0x40);
+  CHECK(context.sent_length == 4);
+  CHECK(context.payload[0] == 0x05);
+  CHECK(context.payload[1] == 0x67);
+  CHECK(context.payload[2] == count_high);
+  CHECK(context.payload[3] == count_low);
 }
 
 void test_payload_and_period() {
-  FakeContext ctx;
+  FakeContext context;
   ProbeReportQuery query;
   query.set_enabled(true);
   query.set_period_ms(5000);
 
-  fake_now = 1000;
-  CHECK(query.pump(ctx));
-  CHECK(ctx.send_count == 1);
-  check_payload(ctx, 0x01, 0xDE);  // wire-confirmed 18.0 C -> 0x01DE
+  fake_time_ms = 1000;
+  CHECK(query.pump(context));
+  CHECK(context.send_count == 1);
+  check_payload(context, 0x01, 0xDE);  // wire-confirmed 18.0 C -> 0x01DE
 
-  fake_now = 2000;
-  CHECK(!query.pump(ctx));
-  CHECK(ctx.send_count == 1);
+  fake_time_ms = 2000;
+  CHECK(!query.pump(context));
+  CHECK(context.send_count == 1);
 
-  fake_now = 6000;
-  CHECK(query.pump(ctx));
-  CHECK(ctx.send_count == 2);
+  fake_time_ms = 6000;
+  CHECK(query.pump(context));
+  CHECK(context.send_count == 2);
 }
 
 void test_temperature_change_sends_immediately() {
-  FakeContext ctx;
+  FakeContext context;
   ProbeReportQuery query;
   query.set_enabled(true);
   query.set_period_ms(5000);
 
-  fake_now = 1000;
-  CHECK(query.pump(ctx));
-  CHECK(ctx.send_count == 1);
+  fake_time_ms = 1000;
+  CHECK(query.pump(context));
+  CHECK(context.send_count == 1);
 
-  fake_now = 2000;  // inside the five-second period
-  ctx.report.temp_tenths = 215;
-  ctx.report.temp_version = 1;
-  CHECK(query.pump(ctx));
-  CHECK(ctx.send_count == 2);
-  check_payload(ctx, 0x01, 0xB6);  // dense-capture 21.5 C -> 0x01B6
+  fake_time_ms = 2000;  // inside the five-second period
+  context.report_state.temp_tenths = 215;
+  context.report_state.temp_version = 1;
+  CHECK(query.pump(context));
+  CHECK(context.send_count == 2);
+  check_payload(context, 0x01, 0xB6);  // dense-capture 21.5 C -> 0x01B6
 }
 
 void test_invalid_temperature_sends_nothing() {
-  FakeContext ctx;
-  ctx.report.temp_tenths = -791;
+  FakeContext context;
+  context.report_state.temp_tenths = -791;
   ProbeReportQuery query;
   query.set_enabled(true);
-  fake_now = 1000;
-  CHECK(!query.pump(ctx));
-  CHECK(ctx.send_count == 0);
+  fake_time_ms = 1000;
+  CHECK(!query.pump(context));
+  CHECK(context.send_count == 0);
 }
 
 }  // namespace

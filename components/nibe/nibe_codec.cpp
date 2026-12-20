@@ -5,11 +5,11 @@
 namespace esphome::nibe {
 
 namespace {
-uint16_t le16_(const uint8_t* p) {
-  return static_cast<uint16_t>(p[0]) | (static_cast<uint16_t>(p[1]) << 8);
+uint16_t le16_(const uint8_t* data) {
+  return static_cast<uint16_t>(data[0]) | (static_cast<uint16_t>(data[1]) << 8);
 }
-uint8_t bcd_encode_(uint8_t v) {
-  return static_cast<uint8_t>(((v / 10) << 4) | (v % 10));
+uint8_t bcd_encode_(uint8_t value) {
+  return static_cast<uint8_t>(((value / 10) << 4) | (value % 10));
 }
 
 struct Re10Point {
@@ -23,7 +23,7 @@ struct Re10Point {
 // temperature descends. Between points, temperature->count is rounded linear
 // interpolation; duplicate temperatures return the lowest count. This is an
 // empirical approximation, not a fitted NTC transfer law.
-constexpr Re10Point RE10_LOW[] = {
+constexpr Re10Point RE10_LOWER_BRANCH_TABLE[] = {
     {0x0018, 887},  {0x001B, 880},  {0x001E, 873},  {0x0020, 869},
     {0x0021, 867},  {0x0024, 860},  {0x0027, 853},  {0x002A, 846},
     {0x002D, 839},  {0x0030, 833},  {0x0033, 826},  {0x0036, 819},
@@ -117,7 +117,8 @@ constexpr Re10Point RE10_LOW[] = {
     {0x03E4, -545}, {0x03E7, -590}, {0x03E8, -607}, {0x03EA, -647},
     {0x03EC, -695}, {0x03ED, -723}, {0x03EE, -755}, {0x03EF, -790},
 };
-constexpr size_t RE10_LOW_COUNT = sizeof(RE10_LOW) / sizeof(RE10_LOW[0]);
+constexpr size_t RE10_LOWER_BRANCH_POINT_COUNT =
+    sizeof(RE10_LOWER_BRANCH_TABLE) / sizeof(RE10_LOWER_BRANCH_TABLE[0]);
 }  // namespace
 
 // Row-1 symbol strip: the panel's annunciators (docs/commands.md). The
@@ -152,43 +153,45 @@ const SymbolBit SYMBOL_BITS[] = {
 };
 const size_t SYMBOL_BIT_COUNT = sizeof(SYMBOL_BITS) / sizeof(SYMBOL_BITS[0]);
 
-std::string latin1_to_utf8(const uint8_t* data, size_t len) {
+std::string latin1_to_utf8(const uint8_t* data, size_t length) {
   std::string text;
   if (data == nullptr) {
     return text;
   }
-  text.reserve(len + 4);
-  for (size_t i = 0; i < len && data[i] != 0; i++) {
-    const uint8_t c = data[i];
-    if (c < 0x80) {
-      text.push_back(static_cast<char>(c));
+  text.reserve(length + 4);
+  for (size_t byte_index = 0; byte_index < length && data[byte_index] != 0;
+       byte_index++) {
+    const uint8_t byte = data[byte_index];
+    if (byte < 0x80) {
+      text.push_back(static_cast<char>(byte));
     } else {
-      text.push_back(static_cast<char>(0xC0 | (c >> 6)));
-      text.push_back(static_cast<char>(0x80 | (c & 0x3F)));
+      text.push_back(static_cast<char>(0xC0 | (byte >> 6)));
+      text.push_back(static_cast<char>(0x80 | (byte & 0x3F)));
     }
   }
   return text;
 }
 
-uint32_t decode_symbol_bits(const uint8_t* data, size_t len) {
+uint32_t decode_symbol_bits(const uint8_t* data, size_t length) {
   uint32_t flags = 0;
   if (data == nullptr) {
     return flags;
   }
-  for (size_t i = 0; i < SYMBOL_BIT_COUNT; i++) {
-    const SymbolBit& b = SYMBOL_BITS[i];
-    if (b.flag == SYM_NONE || b.byte >= len) {
+  for (size_t symbol_index = 0; symbol_index < SYMBOL_BIT_COUNT;
+       symbol_index++) {
+    const SymbolBit& entry = SYMBOL_BITS[symbol_index];
+    if (entry.flag == SYM_NONE || entry.byte >= length) {
       continue;
     }
-    if ((data[b.byte] >> b.bit) & 1u) {
-      flags |= symbol_mask(b.flag);
+    if ((data[entry.byte] >> entry.bit) & 1u) {
+      flags |= symbol_mask(entry.flag);
     }
   }
   return flags;
 }
 
-void describe_symbol_state(uint32_t flags, char* out, size_t len) {
-  if (out == nullptr || len == 0) {
+void describe_symbol_state(uint32_t flags, char* output, size_t length) {
+  if (output == nullptr || length == 0) {
     return;
   }
   const bool running = (flags & symbol_mask(SYM_COMPRESSOR_RUNNING)) != 0;
@@ -198,18 +201,18 @@ void describe_symbol_state(uint32_t flags, char* out, size_t len) {
                         ? "fan A+B"
                         : (fan_a ? "fan A" : (fan_b ? "fan B" : nullptr));
   if (fan != nullptr) {
-    snprintf(out, len, "%s / %s", running ? "running" : "off", fan);
+    snprintf(output, length, "%s / %s", running ? "running" : "off", fan);
   } else {
-    snprintf(out, len, "%s", running ? "running" : "off");
+    snprintf(output, length, "%s", running ? "running" : "off");
   }
 }
 
-bool f2025_word(const FrameView& f, uint8_t index, int16_t* raw) {
-  size_t off = static_cast<size_t>(index) * 2;
-  if (raw == nullptr || f.data == nullptr || off + 2 > f.len) {
+bool f2025_word(const FrameView& frame, uint8_t index, int16_t* raw) {
+  size_t byte_offset = static_cast<size_t>(index) * 2;
+  if (raw == nullptr || frame.data == nullptr || byte_offset + 2 > frame.len) {
     return false;
   }
-  *raw = static_cast<int16_t>(le16_(&f.data[off]));
+  *raw = static_cast<int16_t>(le16_(&frame.data[byte_offset]));
   return true;
 }
 
@@ -218,32 +221,36 @@ float celsius_from_tenths(int16_t raw) {
 }
 
 bool re10_count_from_tenths(int16_t celsius_tenths, uint16_t* count) {
-  if (count == nullptr || RE10_LOW_COUNT == 0) {
+  if (count == nullptr || RE10_LOWER_BRANCH_POINT_COUNT == 0) {
     return false;
   }
-  if (celsius_tenths > RE10_LOW[0].tenths ||
-      celsius_tenths < RE10_LOW[RE10_LOW_COUNT - 1].tenths) {
+  if (celsius_tenths > RE10_LOWER_BRANCH_TABLE[0].tenths ||
+      celsius_tenths <
+          RE10_LOWER_BRANCH_TABLE[RE10_LOWER_BRANCH_POINT_COUNT - 1].tenths) {
     return false;
   }
-  for (size_t i = 0; i < RE10_LOW_COUNT; i++) {
-    const Re10Point& a = RE10_LOW[i];
-    if (celsius_tenths == a.tenths) {
-      *count = a.count;
+  for (size_t point_index = 0; point_index < RE10_LOWER_BRANCH_POINT_COUNT;
+       point_index++) {
+    const Re10Point& warmer_point = RE10_LOWER_BRANCH_TABLE[point_index];
+    if (celsius_tenths == warmer_point.tenths) {
+      *count = warmer_point.count;
       return true;
     }
-    if (i + 1 >= RE10_LOW_COUNT) {
+    if (point_index + 1 >= RE10_LOWER_BRANCH_POINT_COUNT) {
       break;
     }
-    const Re10Point& b = RE10_LOW[i + 1];
-    if (celsius_tenths < a.tenths && celsius_tenths > b.tenths) {
-      const int32_t c0 = a.count;
-      const int32_t c1 = b.count;
-      const int32_t t0 = a.tenths;
-      const int32_t t1 = b.tenths;
-      const int32_t numerator = (c1 - c0) * (t0 - celsius_tenths);
-      const int32_t denominator = t0 - t1;
-      *count = static_cast<uint16_t>(c0 + (numerator + denominator / 2) /
-                                              denominator);
+    const Re10Point& cooler_point = RE10_LOWER_BRANCH_TABLE[point_index + 1];
+    if (celsius_tenths < warmer_point.tenths &&
+        celsius_tenths > cooler_point.tenths) {
+      const int32_t warmer_count = warmer_point.count;
+      const int32_t cooler_count = cooler_point.count;
+      const int32_t warmer_tenths = warmer_point.tenths;
+      const int32_t cooler_tenths = cooler_point.tenths;
+      const int32_t numerator =
+          (cooler_count - warmer_count) * (warmer_tenths - celsius_tenths);
+      const int32_t denominator = warmer_tenths - cooler_tenths;
+      *count = static_cast<uint16_t>(
+          warmer_count + (numerator + denominator / 2) / denominator);
       return true;
     }
   }
@@ -251,45 +258,46 @@ bool re10_count_from_tenths(int16_t celsius_tenths, uint16_t* count) {
 }
 
 bool re10_encode_report(int16_t celsius_tenths, uint8_t id, uint8_t relay,
-                        uint8_t out[4]) {
-  if (out == nullptr) {
+                        uint8_t output[4]) {
+  if (output == nullptr) {
     return false;
   }
   uint16_t count = 0;
   if (!re10_count_from_tenths(celsius_tenths, &count)) {
     return false;
   }
-  out[0] = id;
-  out[1] = relay;
-  out[2] = static_cast<uint8_t>(count >> 8);
-  out[3] = static_cast<uint8_t>(count & 0xFF);
+  output[0] = id;
+  output[1] = relay;
+  output[2] = static_cast<uint8_t>(count >> 8);
+  output[3] = static_cast<uint8_t>(count & 0xFF);
   return true;
 }
 
-bool f2025_register(const FrameView& f, uint8_t offset, bool is_signed,
+bool f2025_register(const FrameView& frame, uint8_t offset, bool is_signed,
                     float scale, float* value) {
-  if (value == nullptr || f.data == nullptr ||
-      static_cast<size_t>(offset) + 2 > f.len) {
+  if (value == nullptr || frame.data == nullptr ||
+      static_cast<size_t>(offset) + 2 > frame.len) {
     return false;
   }
-  uint16_t raw = le16_(&f.data[offset]);
+  uint16_t raw = le16_(&frame.data[offset]);
   *value = (is_signed ? static_cast<float>(static_cast<int16_t>(raw))
                       : static_cast<float>(raw)) *
            scale;
   return true;
 }
 
-bool parse_register_request(const FrameView& f, uint8_t* reg) {
-  if (reg == nullptr || f.data == nullptr || f.cmd != CMD_REG_READ ||
-      f.len != 2 || f.data[0] != REG_PREFIX) {
+bool parse_register_request(const FrameView& frame, uint8_t* register_number) {
+  if (register_number == nullptr || frame.data == nullptr ||
+      frame.cmd != CMD_REG_READ || frame.len != 2 ||
+      frame.data[0] != REG_PREFIX) {
     return false;
   }
-  *reg = f.data[1];
+  *register_number = frame.data[1];
   return true;
 }
 
-bool is_register_answer(const FrameView& f, uint16_t expected_addr) {
-  return f.cmd == CMD_REG_READ && f.sender == expected_addr;
+bool is_register_answer(const FrameView& frame, uint16_t expected_address) {
+  return frame.cmd == CMD_REG_READ && frame.sender == expected_address;
 }
 
 uint8_t d4_tail_byte(uint8_t configured, uint8_t day_of_week) {
@@ -313,66 +321,70 @@ static constexpr uint8_t PANEL_REGS[128] = {
     0x01, 0x00, 0x00, 0x00, 0xD1, 0xD0, 0xE0, 0x4B,
 };
 
-bool panel_register_value(uint8_t reg, uint8_t* value) {
-  if (value == nullptr || reg < 0x40 || reg > 0xBF) {
+bool panel_register_value(uint8_t register_number, uint8_t* value) {
+  if (value == nullptr || register_number < 0x40 || register_number > 0xBF) {
     return false;
   }
-  *value = PANEL_REGS[reg - 0x40];
+  *value = PANEL_REGS[register_number - 0x40];
   return true;
 }
 
-size_t parse_hex_bytes(const char* s, uint8_t* out, size_t cap) {
-  if (s == nullptr || out == nullptr) {
+size_t parse_hex_bytes(const char* text, uint8_t* output, size_t capacity) {
+  if (text == nullptr || output == nullptr) {
     return 0;
   }
-  size_t n = 0;
-  int hi = -1;
-  for (; *s != 0; s++) {
-    const char c = *s;
-    int v;
-    if (c >= '0' && c <= '9') {
-      v = c - '0';
-    } else if (c >= 'a' && c <= 'f') {
-      v = c - 'a' + 10;
-    } else if (c >= 'A' && c <= 'F') {
-      v = c - 'A' + 10;
-    } else if (c == ' ') {
+  size_t byte_count = 0;
+  int high_nibble = -1;
+  for (; *text != 0; text++) {
+    const char ch = *text;
+    int digit_value;
+    if (ch >= '0' && ch <= '9') {
+      digit_value = ch - '0';
+    } else if (ch >= 'a' && ch <= 'f') {
+      digit_value = ch - 'a' + 10;
+    } else if (ch >= 'A' && ch <= 'F') {
+      digit_value = ch - 'A' + 10;
+    } else if (ch == ' ') {
       continue;
     } else {
       return 0;  // not hex
     }
-    if (hi < 0) {
-      hi = v;
+    if (high_nibble < 0) {
+      high_nibble = digit_value;
     } else {
-      if (n >= cap) {
+      if (byte_count >= capacity) {
         return 0;  // would overflow the caller's buffer
       }
-      out[n++] = static_cast<uint8_t>((hi << 4) | v);
-      hi = -1;
+      output[byte_count++] =
+          static_cast<uint8_t>((high_nibble << 4) | digit_value);
+      high_nibble = -1;
     }
   }
-  return hi < 0 ? n : 0;  // an odd digit count is not a byte string
+  return high_nibble < 0 ? byte_count
+                         : 0;  // an odd digit count is not a byte string
 }
 
-bool append_checksum(uint8_t* frame, size_t len, size_t cap, size_t* out_len) {
-  if (frame == nullptr || out_len == nullptr || len == 0 || len + 1 > cap) {
+bool append_checksum(uint8_t* frame, size_t length, size_t capacity,
+                     size_t* output_length) {
+  if (frame == nullptr || output_length == nullptr || length == 0 ||
+      length + 1 > capacity) {
     return false;
   }
-  frame[len] = checksum8(frame, len);
-  *out_len = len + 1;
+  frame[length] = checksum8(frame, length);
+  *output_length = length + 1;
   return true;
 }
 
 void encode_d4_clock(uint16_t year, uint8_t month, uint8_t day, uint8_t hour,
                      uint8_t minute, uint8_t second, uint8_t tail,
-                     uint8_t out[7]) {
-  out[0] = bcd_encode_(static_cast<uint8_t>(year % 100));
-  out[1] = bcd_encode_(month);
-  out[2] = bcd_encode_(day);
-  out[3] = bcd_encode_(hour);
-  out[4] = bcd_encode_(minute);
-  out[5] = bcd_encode_(second);
-  out[6] = tail;
+                     uint8_t output[7]) {
+  output[0] = bcd_encode_(static_cast<uint8_t>(year % 100));
+  output[1] = bcd_encode_(month);
+  output[2] = bcd_encode_(day);
+  output[3] = bcd_encode_(hour);
+  output[4] = bcd_encode_(minute);
+  output[5] = bcd_encode_(second);
+  output[6] = tail;
 }
 
 }  // namespace esphome::nibe

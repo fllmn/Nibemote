@@ -53,20 +53,20 @@ class ExchangeSink {
 class ExchangeParser {
  public:
   void set_sink(ExchangeSink* sink) { this->sink_ = sink; }
-  void set_address(uint16_t address) { this->my_addr_ = address; }
+  void set_address(uint16_t address) { this->node_address_ = address; }
 
-  void feed(const WireRecord& rec);
+  void feed(const WireRecord& record);
   /// Drop partial frame state (used when the wire ring lost bytes and the
   /// stream is torn).
   void reset();
 
   /// The node polled in the open exchange: the context a frame in that slot
   /// belongs to.
-  uint16_t polled_addr() const { return this->polled_addr_; }
+  uint16_t polled_addr() const { return this->polled_address_; }
   uint32_t frames_ok() const { return this->frames_ok_; }
   uint32_t frames_bad() const { return this->frames_bad_; }
   /// worst byte-to-byte gap inside the last completed frame (µs)
-  uint32_t last_frame_gap_us() const { return this->f_gap_report_us_; }
+  uint32_t last_frame_gap_us() const { return this->reported_frame_gap_us_; }
 
  private:
   enum State : uint8_t {
@@ -83,32 +83,34 @@ class ExchangeParser {
     P_HUNT,        // desynced: only ETX re-opens the boundary (a gap also does)
   };
 
-  void byte_(uint8_t b, uint32_t ts);
-  void boundary_(uint8_t b, uint32_t ts);
-  void poll_lo_(uint8_t b, uint32_t ts);
-  void ctrl_(uint8_t b, uint32_t ts);
-  void begin_frame_(uint8_t cmd);
-  void chk_(uint8_t b, uint32_t ts);
-  void post_frame_(uint8_t b, uint32_t ts);
-  void gap_(uint32_t ts);
+  void byte_(uint8_t byte, uint32_t timestamp_us);
+  void boundary_(uint8_t byte, uint32_t timestamp_us);
+  void poll_lo_(uint8_t byte, uint32_t timestamp_us);
+  void ctrl_(uint8_t byte, uint32_t timestamp_us);
+  void begin_frame_(uint8_t command);
+  void chk_(uint8_t byte, uint32_t timestamp_us);
+  void post_frame_(uint8_t byte, uint32_t timestamp_us);
+  void gap_(uint32_t timestamp_us);
 
   ExchangeSink* sink_{nullptr};
-  uint16_t my_addr_{ADDR_PANEL};
-  State st_{P_BOUNDARY};
-  bool slot_ours_{false};
-  uint8_t poll_hi_{0};
-  uint16_t polled_addr_{0};
+  uint16_t node_address_{ADDR_PANEL};
+  State state_{P_BOUNDARY};
+  bool in_our_slot_{false};
+  uint8_t poll_high_byte_{0};
+  uint16_t polled_address_{0};
   uint8_t cmd_{0};
   uint16_t sender_{0};
-  uint8_t f_len_{0};
-  uint8_t f_idx_{0};
-  uint8_t xor_run_{0};
-  bool chk_rescue_{true};  // one data-extension retry per frame (len-lie fix)
-  uint32_t f_max_gap_us_{0};
-  uint32_t f_gap_report_us_{0};
-  uint32_t last_byte_ts_{0};
-  bool marked_{false};  // ninth bit of the byte currently being parsed
-  uint8_t f_data_[FRAME_MAX_DATA];
+  uint8_t frame_data_length_{0};
+  uint8_t frame_data_index_{0};
+  uint8_t running_xor_{0};
+  bool len_rescue_armed_{
+      true};  // one data-extension retry per frame (len-lie fix)
+  uint32_t frame_max_gap_us_{0};
+  uint32_t reported_frame_gap_us_{0};
+  uint32_t last_byte_timestamp_us_{0};
+  bool current_byte_marked_{
+      false};  // ninth bit of the byte currently being parsed
+  uint8_t frame_data_[FRAME_MAX_DATA];
   uint32_t frames_ok_{0};
   uint32_t frames_bad_{0};
 };

@@ -75,35 +75,35 @@ static constexpr uint8_t CMD_STATE_QUERY = 0x32;
 static constexpr uint8_t CMD_ONE_SHOT_33 = 0x33;
 
 // XOR-8 over cmd, sender, len and data. Pure/ISR-safe.
-static inline uint8_t checksum8(const uint8_t* data, size_t len) {
-  uint8_t x = 0;
-  for (size_t i = 0; i < len; i++) {
-    x ^= data[i];
+static inline uint8_t checksum8(const uint8_t* data, size_t length) {
+  uint8_t xor_sum = 0;
+  for (size_t byte_index = 0; byte_index < length; byte_index++) {
+    xor_sum ^= data[byte_index];
   }
-  return x;
+  return xor_sum;
 }
 
 static constexpr size_t FRAME_MAX_DATA =
     64;  // data cap we buffer for events/arena
 
-/// Build a frame into out; returns total length incl. checksum — ETX is not
-/// appended (protocol.md: sender closes)
-static inline size_t build_frame(uint8_t* out, size_t out_cap, uint8_t cmd,
-                                 uint16_t sender, const uint8_t* data,
-                                 size_t data_len) {
-  size_t total = 4 + data_len + 1;
-  if (out == nullptr || out_cap < total || data_len > 255) {
+/// Build a frame into output; returns the frame length incl. checksum — ETX is
+/// not appended (protocol.md: sender closes)
+static inline size_t build_frame(uint8_t* output, size_t output_capacity,
+                                 uint8_t cmd, uint16_t sender,
+                                 const uint8_t* data, size_t data_len) {
+  size_t frame_length = 4 + data_len + 1;
+  if (output == nullptr || output_capacity < frame_length || data_len > 255) {
     return 0;
   }
-  out[0] = cmd;
-  out[1] = static_cast<uint8_t>(sender >> 8);
-  out[2] = static_cast<uint8_t>(sender & 0xFF);
-  out[3] = static_cast<uint8_t>(data_len);
-  for (size_t i = 0; i < data_len; i++) {
-    out[4 + i] = data[i];
+  output[0] = cmd;
+  output[1] = static_cast<uint8_t>(sender >> 8);
+  output[2] = static_cast<uint8_t>(sender & 0xFF);
+  output[3] = static_cast<uint8_t>(data_len);
+  for (size_t byte_index = 0; byte_index < data_len; byte_index++) {
+    output[4 + byte_index] = data[byte_index];
   }
-  out[4 + data_len] = checksum8(out, 4 + data_len);
-  return total;
+  output[4 + data_len] = checksum8(output, 4 + data_len);
+  return frame_length;
 }
 
 }  // namespace esphome::nibe
