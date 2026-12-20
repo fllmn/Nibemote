@@ -1,0 +1,1067 @@
+# RE 10 practical HA-reference check (2026-12-19)
+# HA sensor.vardagsrum_temperature was 18.13 C at 2026-12-19T09:26:56+01:00 (stale reference, not a live reading). Candidate 01DC rendered 18.1(18.0), then baseline restored and verified.
+
+## status.json
+{
+  "state": "completed",
+  "time": "2026-12-19T10:04:12.288351+01:00",
+  "candidates": 1
+}
+
+## summary.tsv
+phase	candidate	expected_payload	observed_wire_payloads	row2_values	restored	status	error
+practical-ha	01DC	05 67 01 DC	["05 67 01 DC", "05 67 84 00"]	["18.1(18.0)°C"]	true	ok	
+
+
+## candidate-01DC.log
+# candidate=01DC expected=05 67 01 DC hex=4000FA04056701DC
+# status=ok error=
+[10:03:46.922][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 01 DC 01  (armed experiment)
+[10:03:46.941][I][nibe:617]: ex 00F9 @1866749569 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:46.948][I][nibe:617]: ex 00F9 @1866787756 | rx 06 ACK | rx 03 ETX*
+[10:03:46.964][I][nibe:617]: ex 00FA @1866791362 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 01 DC] | rx 06 ACK* | tx 03 ETX
+[10:03:46.986][I][nibe:617]: ex 00FA @1866824766 | tx 06 ACK | rx 03 ETX*
+[10:03:47.066][I][nibe:617]: ex 00F9 @1866833724 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:47.167][I][nibe:617]: ex 00F1 @1866921225 | rx 06 ACK | rx 000A A1[19] | rx 06 ACK | rx 03 ETX*
+[10:03:47.175][I][nibe:617]: ex 00F5 @1867014217 | rx 06 ACK | rx 000A 55[41 23] | rx 06 ACK | rx 03 ETX*
+[10:03:47.176][I][nibe:617]: ex 00F9 @1867024018 | rx 06 ACK | rx 03 ETX*
+[10:03:47.186][I][nibe:617]: ex 00FA @1867028976 | tx 06 ACK | rx 03 ETX*
+[10:03:47.222][I][nibe:617]: ex 00F9 @1867037249 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:47.227][I][nibe:617]: ex 00F9 @1867075778 | rx 06 ACK | rx 03 ETX*
+[10:03:47.241][I][nibe:617]: ex 00FA @1867079380 | tx 06 ACK | rx 03 ETX*
+[10:03:47.278][I][nibe:617]: ex 00F9 @1867091651 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:47.284][I][nibe:617]: ex 00F9 @1867129539 | rx 06 ACK | rx 03 ETX*
+[10:03:47.296][I][nibe:617]: ex 00FA @1867133173 | tx 06 ACK | rx 03 ETX*
+[10:03:47.331][I][nibe:617]: ex 00F9 @1867146709 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:47.333][I][nibe:617]: ex 00F9 @1867185177 | rx 06 ACK | rx 03 ETX*
+[10:03:47.352][I][nibe:617]: ex 00FA @1867188782 | tx 06 ACK | rx 03 ETX*
+[10:03:47.391][I][nibe:617]: ex 00F9 @1867202450 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:47.404][I][nibe:617]: ex 00F9 @1867240799 | rx 06 ACK | rx 03 ETX*
+[10:03:47.412][I][nibe:617]: ex 00FA @1867244401 | tx 06 ACK | rx 03 ETX*
+[10:03:47.442][I][nibe:617]: ex 00F9 @1867257696 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:47.451][I][nibe:617]: ex 00F9 @1867296270 | rx 06 ACK | rx 03 ETX*
+[10:03:47.462][I][nibe:617]: ex 00FA @1867299904 | tx 06 ACK | rx 03 ETX*
+[10:03:47.563][I][nibe:617]: ex 00F9 @1867312542 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:47.580][I][nibe:617]: ex 00F5 @1867419740 | rx 05 ENQ | rx 06 ACK | rx 00F5 45[01] | rx 06 ACK | rx 03 ETX
+[10:03:47.587][I][nibe:617]: ex 00F5 @1867429033 | rx 06 ACK | rx 000A 55[41 23] | rx 06 ACK | rx 03 ETX*
+[10:03:47.587][I][nibe:617]: ex 00F9 @1867438359 | rx 06 ACK | rx 03 ETX*
+[10:03:47.601][I][nibe:617]: ex 00FA @1867443200 | tx 06 ACK | rx 03 ETX*
+[10:03:47.636][I][nibe:617]: ex 00F9 @1867452118 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:47.641][I][nibe:617]: ex 00F9 @1867490121 | rx 06 ACK | rx 03 ETX*
+[10:03:47.656][I][nibe:617]: ex 00FA @1867493759 | tx 06 ACK | rx 03 ETX*
+[10:03:47.691][I][nibe:617]: ex 00F9 @1867506551 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:47.697][I][nibe:617]: ex 00F9 @1867545630 | rx 06 ACK | rx 03 ETX*
+[10:03:47.711][I][nibe:617]: ex 00FA @1867549265 | tx 06 ACK | rx 03 ETX*
+[10:03:47.747][I][nibe:617]: ex 00F9 @1867561478 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:47.749][I][nibe:617]: ex 00F9 @1867599485 | rx 06 ACK | rx 03 ETX*
+[10:03:47.768][I][nibe:617]: ex 00FA @1867603087 | tx 06 ACK | rx 03 ETX*
+[10:03:47.803][I][nibe:617]: ex 00F9 @1867618687 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:47.809][I][nibe:617]: ex 00F9 @1867656710 | rx 06 ACK | rx 03 ETX*
+[10:03:47.824][I][nibe:617]: ex 00FA @1867660345 | tx 06 ACK | rx 03 ETX*
+[10:03:47.854][I][nibe:617]: ex 00F9 @1867673478 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:47.860][I][nibe:617]: ex 00F9 @1867712274 | rx 06 ACK | rx 03 ETX*
+[10:03:47.878][I][nibe:617]: ex 00FA @1867715908 | tx 06 ACK | rx 03 ETX*
+[10:03:47.910][I][nibe:617]: ex 00F9 @1867724806 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:47.918][I][nibe:617]: ex 00F9 @1867762816 | rx 06 ACK | rx 03 ETX*
+[10:03:47.928][I][nibe:617]: ex 00FA @1867766419 | tx 06 ACK | rx 03 ETX*
+[10:03:47.960][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 01 DC 01  (armed experiment)
+[10:03:48.031][I][nibe:617]: ex 00F9 @1867779553 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:48.050][I][nibe:617]: ex 00F5 @1867888060 | rx 06 ACK | rx 000A 55[41 23] | rx 06 ACK | rx 03 ETX*
+[10:03:48.084][I][nibe:617]: ex 00F9 @1867897312 | rx 06 ACK | rx 03 ETX*
+[10:03:48.103][I][nibe:617]: ex 00FA @1867944996 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 01 DC] | rx 06 ACK* | tx 03 ETX
+[10:03:48.122][I][nibe:617]: ex 00FA @1867965836 | tx 06 ACK | rx 03 ETX*
+[10:03:48.157][I][nibe:617]: ex 00F9 @1867972792 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:48.176][I][nibe:617]: ex 00F1 @1868015364 | rx 06 ACK | rx 000A A1[19] | rx 06 ACK | rx 03 ETX*
+[10:03:48.195][I][nibe:617]: ex 00F9 @1868038783 | rx 06 ACK | rx 03 ETX*
+[10:03:48.214][I][nibe:617]: ex 00FA @1868042266 | tx 06 ACK | rx 03 ETX*
+[10:03:48.249][I][nibe:617]: ex 00F9 @1868064506 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:48.254][I][nibe:617]: ex 00F9 @1868102726 | rx 06 ACK | rx 03 ETX*
+[10:03:48.271][I][nibe:617]: ex 00FA @1868106360 | tx 06 ACK | rx 03 ETX*
+[10:03:48.304][I][nibe:617]: ex 00F9 @1868119581 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:48.309][I][nibe:617]: ex 00F9 @1868158290 | rx 06 ACK | rx 03 ETX*
+[10:03:48.325][I][nibe:617]: ex 00FA @1868161921 | tx 06 ACK | rx 03 ETX*
+[10:03:48.359][I][nibe:617]: ex 00F9 @1868174537 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:48.360][I][nibe:617]: ex 00F9 @1868212071 | rx 06 ACK | rx 03 ETX*
+[10:03:48.381][I][nibe:617]: ex 00FA @1868215673 | tx 06 ACK | rx 03 ETX*
+[10:03:48.415][I][nibe:617]: ex 00F9 @1868230561 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:48.423][I][nibe:617]: ex 00F9 @1868269325 | rx 06 ACK | rx 03 ETX*
+[10:03:48.436][I][nibe:617]: ex 00FA @1868272962 | tx 06 ACK | rx 03 ETX*
+[10:03:48.536][I][nibe:617]: ex 00F9 @1868285487 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:48.659][I][nibe:617]: ex 00F9 @1868396223 | rx 06 ACK | rx 000A D4[] | rx 05 ENQ | rx 06 ACK | rx 00F9 D4[26 12 19 15 03 36 07] | rx 06 ACK | rx 03 ETX*
+[10:03:48.669][I][nibe:617]: ex 00F9 @1868499200 | rx 06 ACK | rx 03 ETX*
+[10:03:48.672][I][nibe:617]: ex 00F9 @1868510477 | rx 06 ACK | rx 000A 32[00] | rx 06 ACK | rx 03 ETX*
+[10:03:48.707][I][nibe:617]: ex 41C9 @1868534208 | rx 06 ACK | rx 000A 71[00] | rx 05 ENQ* | rx 06 ACK | rx 41C9 71[02 00 00 2D A0 00 00 40 42 1E 01 0A 05 00 32 EC] | rx 06 ACK | rx 03 ETX
+[10:03:48.743][D][nibe:838]: F2025 sensor block (word0..4: 5.1 5.6 17.2 16.3 25.1)
+[10:03:48.751][I][nibe:617]: ex 41C9 @1868559577 | rx 06 ACK | rx 000A 65[00] | rx 05 ENQ* | rx 06 ACK | rx 41C9 65[33 00 38 00 AC 00 A3 00 FB 00 00 40 08 5B 01 80 BA 01 20] | rx 06 ACK | rx 03 ETX
+[10:03:48.765][I][nibe:876]: register 0x11 answer: 00 
+[10:03:48.771][I][nibe:617]: ex 41C9 @1868596795 | rx 06 ACK | rx 000A 72[05 11] | rx 05 ENQ* | rx 06 ACK | rx 41C9 72[00] | rx 06 ACK | rx 03 ETX
+[10:03:48.786][I][nibe:617]: ex 00F9 @1868620208 | rx 06 ACK | rx 03 ETX*
+[10:03:48.792][I][nibe:617]: ex 00F9 @1868632160 | rx 06 ACK | rx 03 ETX*
+[10:03:48.807][I][nibe:617]: ex 00F9 @1868644467 | rx 06 ACK | rx 03 ETX*
+[10:03:48.839][I][nibe:617]: ex 00F9 @1868656799 | rx 06 ACK | rx 000A 50[00 00 80] | rx 06 ACK | rx 03 ETX*
+[10:03:48.877][I][nibe:617]: ex 00FA @1868688217 | tx 06 ACK | rx 000A 50[00 00 80] | tx 06 ACK | rx 03 ETX*
+[10:03:48.894][I][nibe:617]: ex 00F5 @1868736361 | rx 06 ACK | rx 000A 55[41 23] | rx 06 ACK | rx 03 ETX*
+[10:03:48.895][I][nibe:617]: ex 00F9 @1868745584 | rx 06 ACK | rx 03 ETX*
+[10:03:48.914][I][nibe:617]: ex 00FA @1868749172 | tx 06 ACK | rx 03 ETX*
+[10:03:48.949][I][nibe:617]: ex 00F9 @1868765014 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:48.969][S][text_sensor]: 'Compressor state' >> 'off'
+[10:03:48.969][S][text_sensor]: 'Display row 1 (symbols, hex)' >> '00 00 80 '
+[10:03:48.996][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 01 DC 01  (armed experiment)
+[10:03:49.052][I][nibe:617]: ex 00F9 @1868798518 | rx 06 ACK | rx 000A 51[    50.5.C] | rx 06 ACK | rx 03 ETX*
+[10:03:49.100][I][nibe:617]: ex 00F9 @1868910753 | rx 06 ACK | rx 03 ETX*
+[10:03:49.184][I][nibe:617]: ex 00F9 @1868955704 | rx 06 ACK | rx 000A 53[1.0            15:03] | rx 06 ACK | rx 03 ETX*
+[10:03:49.271][I][nibe:617]: ex 00F9 @1869037303 | rx 06 ACK | rx 000A 52[Varmvattentemperatur] | rx 06 ACK | rx 03 ETX*
+[10:03:49.287][I][nibe:617]: ex 00FA @1869118472 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 01 DC] | rx 06 ACK* | tx 03 ETX
+[10:03:49.338][I][nibe:617]: ex 00FA @1869148898 | tx 06 ACK | rx 000A 51[ 18.1(18.0).C] | tx 06 ACK | rx 03 ETX*
+[10:03:49.357][I][nibe:617]: ex 00FA @1869189014 | tx 06 ACK | rx 03 ETX*
+[10:03:49.410][S][text_sensor]: 'Display row 2' >> ' 18.1(18.0)°C'
+[10:03:49.410][S][text_sensor]: 'Display row 4' >> '6.0            15:03'
+[10:03:49.426][I][nibe:617]: ex 00FA @1869212764 | tx 06 ACK | rx 000A 53[6.0            15:03] | tx 06 ACK | rx 03 ETX*
+[10:03:49.478][I][nibe:617]: ex 00FA @1869277537 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[10:03:49.563][I][nibe:1057]: bus: frames ok=1150457 bad=109 polls_own=848661 other=1887382 tx=935058 txref=26363 replydrop=0 gaps=0 echoes=0 anomalies=531 wire_drop=0
+[10:03:49.564][I][nibe:1060]: bus health: frm_err=33 par_err=10103785 gl=373 min_rx_delta=474 us
+[10:03:49.568][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[10:03:49.569][S][sensor]: 'Frames OK' >> 1150457 
+[10:03:49.569][S][sensor]: 'Frames bad checksum' >> 109 
+[10:03:49.569][S][sensor]: 'Polls to display' >> 848661 
+[10:03:49.569][S][sensor]: 'Anomalies' >> 531 
+[10:03:49.601][I][nibe:617]: ex 00FA @1869328586 | tx 06 ACK | rx 000A 32[00] | tx 06 ACK | rx 03 ETX*
+[10:03:49.610][I][nibe:617]: ex 00F5 @1869450620 | rx 06 ACK | rx 000A 55[41 23] | rx 06 ACK | rx 03 ETX*
+[10:03:49.610][I][nibe:617]: ex 00F9 @1869459839 | rx 06 ACK | rx 03 ETX*
+[10:03:49.622][I][nibe:617]: ex 00FA @1869464883 | tx 06 ACK | rx 03 ETX*
+[10:03:49.657][I][nibe:617]: ex 00F9 @1869472806 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:49.668][I][nibe:617]: ex 00F9 @1869511499 | rx 06 ACK | rx 03 ETX*
+[10:03:49.680][I][nibe:617]: ex 00FA @1869514953 | tx 06 ACK | rx 03 ETX*
+[10:03:49.712][I][nibe:617]: ex 00F9 @1869527494 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:49.720][I][nibe:617]: ex 00F9 @1869565041 | rx 06 ACK | rx 03 ETX*
+[10:03:49.732][I][nibe:617]: ex 00FA @1869568540 | tx 06 ACK | rx 03 ETX*
+[10:03:49.773][I][nibe:617]: ex 00F9 @1869582862 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:49.790][I][nibe:617]: ex 00F9 @1869622060 | rx 06 ACK | rx 03 ETX*
+[10:03:49.806][I][nibe:617]: ex 00FA @1869627198 | tx 06 ACK | rx 03 ETX*
+[10:03:49.828][I][nibe:617]: ex 00F9 @1869638413 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:49.857][I][nibe:617]: ex 00F9 @1869677373 | rx 06 ACK | rx 03 ETX*
+[10:03:49.857][I][nibe:617]: ex 00FA @1869680827 | tx 06 ACK | rx 03 ETX*
+[10:03:49.901][I][nibe:617]: ex 00F9 @1869700067 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:49.920][I][nibe:617]: ex 00F9 @1869737750 | rx 06 ACK | rx 03 ETX*
+[10:03:49.921][I][nibe:617]: ex 00FA @1869741207 | tx 06 ACK | rx 03 ETX*
+[10:03:49.982][I][nibe:617]: ex 00F9 @1869755336 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:49.997][I][nibe:617]: ex 41C9 @1869841510 | rx 06 ACK | rx 000A C4[] | rx 06 ACK | rx 03 ETX*
+[10:03:50.046][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 01 DC 01  (armed experiment)
+[10:03:50.098][I][nibe:617]: ex 00F1 @1869857437 | rx 06 ACK | rx 000A A1[19] | rx 06 ACK | rx 03 ETX*
+[10:03:50.100][I][nibe:617]: ex 00F5 @1869950407 | rx 06 ACK | rx 000A 55[41 23] | rx 06 ACK | rx 03 ETX*
+[10:03:50.120][I][nibe:617]: ex 00F9 @1869959630 | rx 06 ACK | rx 03 ETX*
+[10:03:50.139][I][nibe:617]: ex 00FA @1869963112 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 01 DC] | rx 06 ACK* | tx 03 ETX
+[10:03:50.157][I][nibe:617]: ex 00FA @1870000939 | tx 06 ACK | rx 03 ETX*
+[10:03:50.192][I][nibe:617]: ex 00F9 @1870007819 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:50.198][I][nibe:617]: ex 00F9 @1870046154 | rx 06 ACK | rx 03 ETX*
+[10:03:50.212][I][nibe:617]: ex 00FA @1870049789 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[10:03:50.233][I][nibe:617]: ex 00FA @1870075457 | tx 06 ACK | rx 03 ETX*
+[10:03:50.267][I][nibe:617]: ex 00F9 @1870081786 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:50.273][I][nibe:617]: ex 00F9 @1870120791 | rx 06 ACK | rx 03 ETX*
+[10:03:50.286][I][nibe:617]: ex 00FA @1870124426 | tx 06 ACK | rx 03 ETX*
+[10:03:50.321][I][nibe:617]: ex 00F9 @1870136639 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:50.324][I][nibe:617]: ex 00F9 @1870174646 | rx 06 ACK | rx 03 ETX*
+[10:03:50.342][I][nibe:617]: ex 00FA @1870178251 | tx 06 ACK | rx 03 ETX*
+[10:03:50.378][I][nibe:617]: ex 00F9 @1870192470 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:50.384][I][nibe:617]: ex 00F9 @1870230300 | rx 06 ACK | rx 03 ETX*
+[10:03:50.397][I][nibe:617]: ex 00FA @1870233934 | tx 06 ACK | rx 03 ETX*
+[10:03:50.536][I][nibe:617]: ex 00F9 @1870247548 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:50.548][I][nibe:617]: ex 00F5 @1870355737 | rx 06 ACK | rx 000A 55[41 23] | rx 06 ACK | rx 03 ETX*
+[10:03:50.548][I][nibe:617]: ex 00F9 @1870365211 | rx 06 ACK | rx 03 ETX*
+[10:03:50.549][I][nibe:617]: ex 00FA @1870370229 | tx 06 ACK | rx 03 ETX*
+[10:03:50.571][I][nibe:617]: ex 00F9 @1870385948 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:50.581][I][nibe:617]: ex 00F9 @1870423955 | rx 06 ACK | rx 03 ETX*
+[10:03:50.608][I][nibe:617]: ex 00FA @1870427557 | tx 06 ACK | rx 03 ETX*
+[10:03:50.633][I][nibe:617]: ex 00F9 @1870441730 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:50.652][I][nibe:617]: ex 00F9 @1870479413 | rx 06 ACK | rx 03 ETX*
+[10:03:50.658][I][nibe:617]: ex 00FA @1870483047 | tx 06 ACK | rx 03 ETX*
+[10:03:50.682][I][nibe:617]: ex 00F9 @1870496496 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:50.685][I][nibe:617]: ex 00F9 @1870534890 | rx 06 ACK | rx 03 ETX*
+[10:03:50.706][I][nibe:617]: ex 00FA @1870538524 | tx 06 ACK | rx 03 ETX*
+[10:03:50.739][I][nibe:617]: ex 00F9 @1870553486 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:50.745][I][nibe:617]: ex 00F9 @1870592147 | rx 06 ACK | rx 03 ETX*
+[10:03:50.758][I][nibe:617]: ex 00FA @1870595753 | tx 06 ACK | rx 03 ETX*
+[10:03:50.793][I][nibe:617]: ex 00F9 @1870608545 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:50.798][I][nibe:617]: ex 00F9 @1870646092 | rx 06 ACK | rx 03 ETX*
+[10:03:50.813][I][nibe:617]: ex 00FA @1870649730 | tx 06 ACK | rx 03 ETX*
+[10:03:50.856][I][nibe:617]: ex 00F9 @1870663530 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:50.861][I][nibe:617]: ex 00F9 @1870701717 | rx 06 ACK | rx 03 ETX*
+[10:03:50.870][I][nibe:617]: ex 00FA @1870705351 | tx 06 ACK | rx 03 ETX*
+[10:03:50.909][I][nibe:617]: ex 00F9 @1870720864 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:50.956][I][nibe:617]: ex 00F9 @1870759094 | rx 06 ACK | rx 03 ETX*
+[10:03:50.966][I][nibe:617]: ex 00FA @1870806771 | tx 06 ACK | rx 03 ETX*
+[10:03:51.019][I][nibe:617]: ex 00F9 @1870825986 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:51.084][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 01 DC 01  (armed experiment)
+[10:03:51.100][I][nibe:617]: ex 00F1 @1870868171 | rx 06 ACK | rx 000A A1[19] | rx 06 ACK | rx 03 ETX*
+[10:03:51.124][I][nibe:617]: ex 00F5 @1870961186 | rx 06 ACK | rx 000A 55[41 23] | rx 06 ACK | rx 03 ETX*
+[10:03:51.129][I][nibe:617]: ex 00F9 @1870971090 | rx 06 ACK | rx 03 ETX*
+[10:03:51.143][I][nibe:617]: ex 00FA @1870975691 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 01 DC] | rx 06 ACK* | tx 03 ETX
+[10:03:51.166][I][nibe:617]: ex 00FA @1871005268 | tx 06 ACK | rx 03 ETX*
+[10:03:51.196][I][nibe:617]: ex 00F9 @1871011728 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:51.203][I][nibe:617]: ex 00F9 @1871050256 | rx 06 ACK | rx 03 ETX*
+[10:03:51.216][I][nibe:617]: ex 00FA @1871053859 | tx 06 ACK | rx 03 ETX*
+[10:03:51.251][I][nibe:617]: ex 00F9 @1871066487 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:51.257][I][nibe:617]: ex 00F9 @1871104022 | rx 06 ACK | rx 03 ETX*
+[10:03:51.272][I][nibe:617]: ex 00FA @1871107624 | tx 06 ACK | rx 03 ETX*
+[10:03:51.307][I][nibe:617]: ex 00F9 @1871121543 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:51.308][I][nibe:617]: ex 00F9 @1871159598 | rx 06 ACK | rx 03 ETX*
+[10:03:51.327][I][nibe:617]: ex 00FA @1871163233 | tx 06 ACK | rx 03 ETX*
+[10:03:51.362][I][nibe:617]: ex 00F9 @1871177500 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:51.367][I][nibe:617]: ex 00F9 @1871215182 | rx 06 ACK | rx 03 ETX*
+[10:03:51.382][I][nibe:617]: ex 00FA @1871218784 | tx 06 ACK | rx 03 ETX*
+[10:03:51.422][I][nibe:617]: ex 00F9 @1871232526 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:51.428][I][nibe:617]: ex 00F9 @1871270713 | rx 06 ACK | rx 03 ETX*
+[10:03:51.436][I][nibe:617]: ex 00FA @1871274345 | tx 06 ACK | rx 03 ETX*
+[10:03:51.537][I][nibe:617]: ex 00F9 @1871287298 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:51.555][I][nibe:617]: ex 00F5 @1871395970 | rx 06 ACK | rx 000A 55[41 23] | rx 06 ACK | rx 03 ETX*
+[10:03:51.560][I][nibe:617]: ex 00F9 @1871405218 | rx 06 ACK | rx 03 ETX*
+[10:03:51.575][I][nibe:617]: ex 00FA @1871408853 | tx 06 ACK | rx 03 ETX*
+[10:03:51.611][I][nibe:617]: ex 00F9 @1871425032 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:51.616][I][nibe:617]: ex 00F9 @1871462685 | rx 06 ACK | rx 03 ETX*
+[10:03:51.628][I][nibe:617]: ex 00FA @1871466290 | tx 06 ACK | rx 03 ETX*
+[10:03:51.667][I][nibe:617]: ex 00F9 @1871479234 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:51.668][I][nibe:617]: ex 00F9 @1871518236 | rx 06 ACK | rx 03 ETX*
+[10:03:51.736][I][nibe:617]: ex 00FA @1871521870 | tx 06 ACK | rx 03 ETX*
+[10:03:51.736][I][nibe:617]: ex 00F9 @1871534186 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:51.736][I][nibe:617]: ex 00F9 @1871572197 | rx 06 ACK | rx 03 ETX*
+[10:03:51.736][I][nibe:617]: ex 00FA @1871575799 | tx 06 ACK | rx 03 ETX*
+[10:03:51.770][I][nibe:617]: ex 00F9 @1871585888 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:51.776][I][nibe:617]: ex 00F9 @1871624285 | rx 06 ACK | rx 03 ETX*
+[10:03:51.790][I][nibe:617]: ex 00FA @1871627890 | tx 06 ACK | rx 03 ETX*
+[10:03:51.825][I][nibe:617]: ex 00F9 @1871640489 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:51.832][I][nibe:617]: ex 00F9 @1871678200 | rx 06 ACK | rx 03 ETX*
+[10:03:51.848][I][nibe:617]: ex 00FA @1871681831 | tx 06 ACK | rx 03 ETX*
+[10:03:51.880][I][nibe:617]: ex 00F9 @1871695751 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:51.932][I][nibe:617]: ex 00F9 @1871733803 | rx 06 ACK | rx 03 ETX*
+[10:03:51.948][I][nibe:617]: ex 00FA @1871781480 | tx 06 ACK | rx 03 ETX*
+[10:03:51.984][I][nibe:617]: ex 00F9 @1871799134 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:52.076][I][nibe:617]: ex 00F1 @1871841094 | rx 06 ACK | rx 000A A1[19] | rx 06 ACK | rx 03 ETX*
+[10:03:52.095][I][nibe:617]: ex 00F5 @1871934154 | rx 06 ACK | rx 000A 55[41 23] | rx 06 ACK | rx 03 ETX*
+[10:03:52.100][I][nibe:617]: ex 00F9 @1871943347 | rx 06 ACK | rx 03 ETX*
+[10:03:52.114][I][nibe:617]: ex 00FA @1871946982 | tx 06 ACK | rx 03 ETX*
+[10:03:52.122][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 01 DC 01  (armed experiment)
+[10:03:52.144][I][nibe:617]: ex 00F9 @1871965018 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:52.161][I][nibe:617]: ex 00F9 @1872003930 | rx 06 ACK | rx 03 ETX*
+[10:03:52.181][I][nibe:617]: ex 00FA @1872007564 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 01 DC] | rx 06 ACK* | tx 03 ETX
+[10:03:52.201][I][nibe:617]: ex 00FA @1872042983 | tx 06 ACK | rx 03 ETX*
+[10:03:52.234][I][nibe:617]: ex 00F9 @1872049788 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:52.241][I][nibe:617]: ex 00F9 @1872088984 | rx 06 ACK | rx 03 ETX*
+[10:03:52.254][I][nibe:617]: ex 00FA @1872092586 | tx 06 ACK | rx 03 ETX*
+[10:03:52.288][I][nibe:617]: ex 00F9 @1872104828 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:52.291][I][nibe:617]: ex 00F9 @1872142893 | rx 06 ACK | rx 03 ETX*
+[10:03:52.312][I][nibe:617]: ex 00FA @1872146531 | tx 06 ACK | rx 03 ETX*
+[10:03:52.347][I][nibe:617]: ex 00F9 @1872160495 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:52.352][I][nibe:617]: ex 00F9 @1872198386 | rx 06 ACK | rx 03 ETX*
+[10:03:52.366][I][nibe:617]: ex 00FA @1872202017 | tx 06 ACK | rx 03 ETX*
+[10:03:52.400][I][nibe:617]: ex 00F9 @1872215760 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:52.405][I][nibe:617]: ex 00F9 @1872253947 | rx 06 ACK | rx 03 ETX*
+[10:03:52.422][I][nibe:617]: ex 00FA @1872257578 | tx 06 ACK | rx 03 ETX*
+[10:03:52.520][I][nibe:617]: ex 00F9 @1872270464 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:52.539][I][nibe:617]: ex 00F5 @1872379300 | rx 05 ENQ | rx 06 ACK | rx 00F5 45[01] | rx 06 ACK | rx 03 ETX
+[10:03:52.546][I][nibe:617]: ex 00F5 @1872388668 | rx 06 ACK | rx 000A 55[41 23] | rx 06 ACK | rx 03 ETX*
+[10:03:52.559][I][nibe:617]: ex 00F9 @1872398231 | rx 06 ACK | rx 03 ETX*
+[10:03:52.578][I][nibe:617]: ex 00FA @1872402712 | tx 06 ACK | rx 03 ETX*
+[10:03:52.613][I][nibe:617]: ex 00F9 @1872428478 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:52.618][I][nibe:617]: ex 00F9 @1872466694 | rx 06 ACK | rx 03 ETX*
+[10:03:52.635][I][nibe:617]: ex 00FA @1872470329 | tx 06 ACK | rx 03 ETX*
+[10:03:52.669][I][nibe:617]: ex 00F9 @1872483501 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:52.674][I][nibe:617]: ex 00F9 @1872522233 | rx 06 ACK | rx 03 ETX*
+[10:03:52.690][I][nibe:617]: ex 00FA @1872525867 | tx 06 ACK | rx 03 ETX*
+[10:03:52.723][I][nibe:617]: ex 00F9 @1872538585 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:52.728][I][nibe:617]: ex 00F9 @1872577797 | rx 06 ACK | rx 03 ETX*
+[10:03:52.743][I][nibe:617]: ex 00FA @1872581431 | tx 06 ACK | rx 03 ETX*
+[10:03:52.779][I][nibe:617]: ex 00F9 @1872594194 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:52.785][I][nibe:617]: ex 00F9 @1872631726 | rx 06 ACK | rx 03 ETX*
+[10:03:52.798][I][nibe:617]: ex 00FA @1872635327 | tx 06 ACK | rx 03 ETX*
+[10:03:52.833][I][nibe:617]: ex 00F9 @1872648564 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:52.885][I][nibe:617]: ex 00F9 @1872687256 | rx 06 ACK | rx 03 ETX*
+[10:03:52.902][I][nibe:617]: ex 00FA @1872734809 | tx 06 ACK | rx 03 ETX*
+[10:03:52.937][I][nibe:617]: ex 00F9 @1872752488 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:53.039][I][nibe:617]: ex 00F1 @1872794571 | rx 06 ACK | rx 000A A1[19] | rx 06 ACK | rx 03 ETX*
+[10:03:53.046][I][nibe:617]: ex 00F5 @1872887559 | rx 06 ACK | rx 000A 55[41 23] | rx 06 ACK | rx 03 ETX*
+[10:03:53.052][I][nibe:617]: ex 00F9 @1872897358 | rx 06 ACK | rx 03 ETX*
+[10:03:53.061][I][nibe:617]: ex 00FA @1872902036 | tx 06 ACK | rx 03 ETX*
+[10:03:53.094][I][nibe:617]: ex 00F9 @1872917918 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:53.114][I][nibe:617]: ex 00F9 @1872955749 | rx 06 ACK | rx 03 ETX*
+[10:03:53.131][I][nibe:617]: ex 00FA @1872959383 | tx 06 ACK | rx 03 ETX*
+[10:03:53.161][I][nibe:617]: ex 00F9 @1872981504 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:53.167][I][nibe:617]: ex 00F9 @1873019869 | rx 06 ACK | rx 03 ETX*
+[10:03:53.167][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 01 DC 01  (armed experiment)
+[10:03:53.181][I][nibe:617]: ex 00FA @1873023505 | tx 06 ACK | rx 03 ETX*
+[10:03:53.220][I][nibe:617]: ex 00F9 @1873030366 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:53.225][I][nibe:617]: ex 00F9 @1873068715 | rx 06 ACK | rx 03 ETX*
+[10:03:53.240][I][nibe:617]: ex 00FA @1873072349 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 01 DC] | rx 06 ACK* | tx 03 ETX
+[10:03:53.260][I][nibe:617]: ex 00FA @1873103040 | tx 06 ACK | rx 03 ETX*
+[10:03:53.294][I][nibe:617]: ex 00F9 @1873109832 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:53.300][I][nibe:617]: ex 00F9 @1873148373 | rx 06 ACK | rx 03 ETX*
+[10:03:53.314][I][nibe:617]: ex 00FA @1873152004 | tx 06 ACK | rx 03 ETX*
+[10:03:53.352][I][nibe:617]: ex 00F9 @1873164588 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:53.352][I][nibe:617]: ex 00F9 @1873202123 | rx 06 ACK | rx 03 ETX*
+[10:03:53.370][I][nibe:617]: ex 00FA @1873205756 | tx 06 ACK | rx 03 ETX*
+[10:03:53.468][I][nibe:617]: ex 00F9 @1873219692 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:53.487][I][nibe:617]: ex 00F5 @1873327530 | rx 06 ACK | rx 000A 55[41 23] | rx 06 ACK | rx 03 ETX*
+[10:03:53.489][I][nibe:617]: ex 00F9 @1873336784 | rx 06 ACK | rx 03 ETX*
+[10:03:53.508][I][nibe:617]: ex 00FA @1873340256 | tx 06 ACK | rx 03 ETX*
+[10:03:53.542][I][nibe:617]: ex 00F9 @1873358916 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:53.550][I][nibe:617]: ex 00F9 @1873397148 | rx 06 ACK | rx 03 ETX*
+[10:03:53.563][I][nibe:617]: ex 00FA @1873400783 | tx 06 ACK | rx 03 ETX*
+[10:03:53.599][I][nibe:617]: ex 00F9 @1873413469 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:53.606][I][nibe:617]: ex 00F9 @1873451119 | rx 06 ACK | rx 03 ETX*
+[10:03:53.618][I][nibe:617]: ex 00FA @1873454750 | tx 06 ACK | rx 03 ETX*
+[10:03:53.653][I][nibe:617]: ex 00F9 @1873468566 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:53.660][I][nibe:617]: ex 00F9 @1873506632 | rx 06 ACK | rx 03 ETX*
+[10:03:53.673][I][nibe:617]: ex 00FA @1873510269 | tx 06 ACK | rx 03 ETX*
+[10:03:53.709][I][nibe:617]: ex 00F9 @1873523525 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:53.713][I][nibe:617]: ex 00F9 @1873562144 | rx 06 ACK | rx 03 ETX*
+[10:03:53.729][I][nibe:617]: ex 00FA @1873565775 | tx 06 ACK | rx 03 ETX*
+[10:03:53.764][I][nibe:617]: ex 00F9 @1873579356 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:53.769][I][nibe:617]: ex 00F9 @1873617676 | rx 06 ACK | rx 03 ETX*
+[10:03:53.784][I][nibe:617]: ex 00FA @1873621278 | tx 06 ACK | rx 03 ETX*
+[10:03:53.819][I][nibe:617]: ex 00F9 @1873634473 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:53.869][I][nibe:617]: ex 00F9 @1873673401 | rx 06 ACK | rx 03 ETX*
+[10:03:53.889][I][nibe:617]: ex 00FA @1873720953 | tx 06 ACK | rx 03 ETX*
+[10:03:53.923][I][nibe:617]: ex 00F9 @1873738516 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:54.089][I][nibe:617]: ex 00F1 @1873780724 | rx 06 ACK | rx 000A A1[19] | rx 06 ACK | rx 03 ETX*
+[10:03:54.096][I][nibe:617]: ex 00F9 @1873943322 | rx 06 ACK | rx 03 ETX*
+[10:03:54.120][I][nibe:617]: ex 41C9 @1873955757 | rx 06 ACK | rx 000A 71[00] | rx 05 ENQ* | rx 06 ACK | rx 41C9 71[02 00 00 2D A0 00 00 40 42 1E 01 0A 05 00 32 EC] | rx 06 ACK | rx 03 ETX
+[10:03:54.156][D][nibe:838]: F2025 sensor block (word0..4: 5.1 5.7 17.2 16.2 25.1)
+[10:03:54.164][I][nibe:617]: ex 41C9 @1873982584 | rx 06 ACK | rx 000A 65[00] | rx 05 ENQ* | rx 06 ACK | rx 41C9 65[33 00 39 00 AC 00 A2 00 FB 00 00 40 08 5B 01 80 BA 01 20] | rx 06 ACK | rx 03 ETX
+[10:03:54.176][I][nibe:876]: register 0x11 answer: 00 
+[10:03:54.195][I][nibe:617]: ex 41C9 @1874019800 | rx 06 ACK | rx 000A 72[05 11] | rx 05 ENQ* | rx 06 ACK | rx 41C9 72[00] | rx 06 ACK | rx 03 ETX
+[10:03:54.198][I][nibe:617]: ex 00F9 @1874043231 | rx 06 ACK | rx 03 ETX*
+[10:03:54.204][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 01 DC 01  (armed experiment)
+[10:03:54.226][I][nibe:617]: ex 00F9 @1874054662 | rx 06 ACK | rx 03 ETX*
+[10:03:54.233][I][nibe:617]: ex 00F9 @1874066972 | rx 06 ACK | rx 03 ETX*
+[10:03:54.264][I][nibe:617]: ex 00F9 @1874079301 | rx 06 ACK | rx 000A 50[00 00 80] | rx 06 ACK | rx 03 ETX*
+[10:03:54.280][I][nibe:617]: ex 00FA @1874110664 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 01 DC] | rx 06 ACK* | tx 03 ETX
+[10:03:54.332][I][nibe:617]: ex 00FA @1874143347 | tx 06 ACK | rx 000A 50[00 00 80] | tx 06 ACK | rx 03 ETX*
+[10:03:54.338][I][nibe:617]: ex 00F5 @1874184715 | rx 06 ACK | rx 000A 55[41 23] | rx 06 ACK | rx 03 ETX*
+[10:03:54.352][I][nibe:617]: ex 00F9 @1874194481 | rx 06 ACK | rx 03 ETX*
+[10:03:54.362][I][nibe:617]: ex 00FA @1874199288 | tx 06 ACK | rx 03 ETX*
+[10:03:54.396][I][nibe:617]: ex 00F9 @1874221557 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:54.417][S][text_sensor]: 'Compressor state' >> 'off'
+[10:03:54.417][S][text_sensor]: 'Display row 1 (symbols, hex)' >> '00 00 80 '
+[10:03:54.470][I][nibe:617]: ex 00F9 @1874255357 | rx 06 ACK | rx 000A 51[    50.5.C] | rx 06 ACK | rx 03 ETX*
+[10:03:54.517][I][nibe:617]: ex 00F9 @1874323836 | rx 06 ACK | rx 03 ETX*
+[10:03:54.602][I][nibe:617]: ex 00F9 @1874368668 | rx 06 ACK | rx 000A 53[1.0            15:03] | rx 06 ACK | rx 03 ETX*
+[10:03:54.669][I][nibe:617]: ex 00F9 @1874450402 | rx 06 ACK | rx 000A 52[Varmvattentemperatur] | rx 06 ACK | rx 03 ETX*
+[10:03:54.722][I][nibe:617]: ex 00FA @1874531449 | tx 06 ACK | rx 000A 51[ 18.1(18.0).C] | tx 06 ACK | rx 03 ETX*
+[10:03:54.739][I][nibe:617]: ex 00FA @1874571050 | tx 06 ACK | rx 03 ETX*
+[10:03:54.791][I][nibe:617]: ex 00FA @1874594841 | tx 06 ACK | rx 000A 53[6.0            15:03] | tx 06 ACK | rx 03 ETX*
+[10:03:54.799][S][text_sensor]: 'Display row 2' >> ' 18.1(18.0)°C'
+[10:03:54.800][S][text_sensor]: 'Display row 4' >> '6.0            15:03'
+[10:03:54.913][I][nibe:617]: ex 00FA @1874644054 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[10:03:54.914][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[10:03:54.930][I][nibe:617]: ex 00F5 @1874765921 | rx 06 ACK | rx 000A 55[41 23] | rx 06 ACK | rx 03 ETX*
+[10:03:54.965][I][nibe:617]: ex 00F9 @1874775202 | rx 06 ACK | rx 03 ETX*
+[10:03:54.984][I][nibe:617]: ex 00FA @1874823288 | tx 06 ACK | rx 03 ETX*
+[10:03:55.019][I][nibe:617]: ex 00F9 @1874834506 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:55.038][I][nibe:617]: ex 00F1 @1874877777 | rx 06 ACK | rx 000A A1[19] | rx 06 ACK | rx 03 ETX*
+[10:03:55.057][I][nibe:617]: ex 00F9 @1874901195 | rx 06 ACK | rx 03 ETX*
+[10:03:55.078][I][nibe:617]: ex 00FA @1874906037 | tx 06 ACK | rx 03 ETX*
+[10:03:55.111][I][nibe:617]: ex 00F9 @1874926597 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:55.116][I][nibe:617]: ex 00F9 @1874964662 | rx 06 ACK | rx 03 ETX*
+[10:03:55.128][I][nibe:617]: ex 00FA @1874968165 | tx 06 ACK | rx 03 ETX*
+[10:03:55.168][I][nibe:617]: ex 00F9 @1874981685 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:55.169][I][nibe:617]: ex 00F9 @1875019888 | rx 06 ACK | rx 03 ETX*
+[10:03:55.189][I][nibe:617]: ex 00FA @1875023387 | tx 06 ACK | rx 03 ETX*
+[10:03:55.225][I][nibe:617]: ex 00F9 @1875039463 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:55.231][I][nibe:617]: ex 00F9 @1875078645 | rx 06 ACK | rx 03 ETX*
+[10:03:55.246][I][nibe:617]: ex 00FA @1875082071 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[10:03:55.253][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 01 DC 01  (armed experiment)
+[10:03:55.270][I][nibe:617]: ex 00FA @1875107131 | tx 06 ACK | rx 03 ETX*
+[10:03:55.293][I][nibe:617]: ex 00F9 @1875115732 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:55.312][I][nibe:617]: ex 00F9 @1875154483 | rx 06 ACK | rx 03 ETX*
+[10:03:55.332][I][nibe:617]: ex 00FA @1875158118 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 01 DC] | rx 06 ACK* | tx 03 ETX
+[10:03:55.353][I][nibe:617]: ex 00FA @1875194042 | tx 06 ACK | rx 03 ETX*
+[10:03:55.451][I][nibe:617]: ex 00F9 @1875200815 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:55.468][I][nibe:617]: ex 00F5 @1875309310 | rx 06 ACK | rx 000A 55[41 23] | rx 06 ACK | rx 03 ETX*
+[10:03:55.474][I][nibe:617]: ex 00F9 @1875318545 | rx 06 ACK | rx 03 ETX*
+[10:03:55.488][I][nibe:617]: ex 00FA @1875322048 | tx 06 ACK | rx 03 ETX*
+[10:03:55.523][I][nibe:617]: ex 00F9 @1875339034 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:55.524][I][nibe:617]: ex 00F9 @1875377216 | rx 06 ACK | rx 03 ETX*
+[10:03:55.544][I][nibe:617]: ex 00FA @1875380853 | tx 06 ACK | rx 03 ETX*
+[10:03:55.580][I][nibe:617]: ex 00F9 @1875394554 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:55.585][I][nibe:617]: ex 00F9 @1875432860 | rx 06 ACK | rx 03 ETX*
+[10:03:55.599][I][nibe:617]: ex 00FA @1875436462 | tx 06 ACK | rx 03 ETX*
+[10:03:55.634][I][nibe:617]: ex 00F9 @1875449538 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:55.639][I][nibe:617]: ex 00F9 @1875488408 | rx 06 ACK | rx 03 ETX*
+[10:03:55.654][I][nibe:617]: ex 00FA @1875492042 | tx 06 ACK | rx 03 ETX*
+[10:03:55.689][I][nibe:617]: ex 00F9 @1875504497 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:55.698][I][nibe:617]: ex 00F9 @1875542208 | rx 06 ACK | rx 03 ETX*
+[10:03:55.709][I][nibe:617]: ex 00FA @1875545839 | tx 06 ACK | rx 03 ETX*
+[10:03:55.745][I][nibe:617]: ex 00F9 @1875559565 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:55.746][I][nibe:617]: ex 00F9 @1875597708 | rx 06 ACK | rx 03 ETX*
+[10:03:55.766][I][nibe:617]: ex 00FA @1875601310 | tx 06 ACK | rx 03 ETX*
+[10:03:55.849][I][nibe:617]: ex 00F9 @1875615487 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:55.855][I][nibe:617]: ex 00F9 @1875697206 | rx 06 ACK | rx 03 ETX*
+[10:03:55.868][I][nibe:617]: ex 00FA @1875700808 | tx 06 ACK | rx 03 ETX*
+[10:03:55.903][I][nibe:617]: ex 00F9 @1875718831 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:56.059][I][nibe:617]: ex 00F1 @1875762227 | rx 06 ACK | rx 000A A1[19] | rx 06 ACK | rx 03 ETX*
+[10:03:56.059][I][nibe:617]: ex 00F5 @1875855277 | rx 06 ACK | rx 000A 55[41 23] | rx 06 ACK | rx 03 ETX*
+[10:03:56.059][I][nibe:617]: ex 00F9 @1875864484 | rx 06 ACK | rx 03 ETX*
+[10:03:56.066][I][nibe:617]: ex 00FA @1875868119 | tx 06 ACK | rx 03 ETX*
+[10:03:56.075][I][nibe:617]: ex 00F9 @1875891147 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:56.080][I][nibe:617]: ex 00F9 @1875930226 | rx 06 ACK | rx 03 ETX*
+[10:03:56.096][I][nibe:617]: ex 00FA @1875933861 | tx 06 ACK | rx 03 ETX*
+[10:03:56.132][I][nibe:617]: ex 00F9 @1875945746 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:56.137][I][nibe:617]: ex 00F9 @1875984065 | rx 06 ACK | rx 03 ETX*
+[10:03:56.150][I][nibe:617]: ex 00FA @1875987670 | tx 06 ACK | rx 03 ETX*
+[10:03:56.183][I][nibe:617]: ex 00F9 @1876000611 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:56.188][I][nibe:617]: ex 00F9 @1876039687 | rx 06 ACK | rx 03 ETX*
+[10:03:56.204][I][nibe:617]: ex 00FA @1876043321 | tx 06 ACK | rx 03 ETX*
+[10:03:56.238][I][nibe:617]: ex 00F9 @1876053883 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:56.239][I][nibe:617]: ex 00F9 @1876091890 | rx 06 ACK | rx 03 ETX*
+[10:03:56.259][I][nibe:617]: ex 00FA @1876095528 | tx 06 ACK | rx 03 ETX*
+[10:03:56.288][I][nibe:617]: ex 00F9 @1876109566 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:56.291][I][nibe:617]: ex 00F9 @1876147531 | rx 06 ACK | rx 03 ETX*
+[10:03:56.292][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 01 DC 01  (armed experiment)
+[10:03:56.313][I][nibe:617]: ex 00FA @1876151150 | tx 06 ACK | rx 03 ETX*
+[10:03:56.347][I][nibe:617]: ex 00F9 @1876157955 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:56.352][I][nibe:617]: ex 00F9 @1876196319 | rx 06 ACK | rx 03 ETX*
+[10:03:56.368][I][nibe:617]: ex 00FA @1876199950 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 01 DC] | rx 06 ACK* | tx 03 ETX
+[10:03:56.386][I][nibe:617]: ex 00FA @1876230042 | tx 06 ACK | rx 03 ETX*
+[10:03:56.487][I][nibe:617]: ex 00F9 @1876236815 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:56.505][I][nibe:617]: ex 00F5 @1876344142 | rx 06 ACK | rx 000A 55[41 23] | rx 06 ACK | rx 03 ETX*
+[10:03:56.506][I][nibe:617]: ex 00F9 @1876353615 | rx 06 ACK | rx 03 ETX*
+[10:03:56.526][I][nibe:617]: ex 00FA @1876357086 | tx 06 ACK | rx 03 ETX*
+[10:03:56.560][I][nibe:617]: ex 00F9 @1876375894 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:56.567][I][nibe:617]: ex 00F9 @1876414243 | rx 06 ACK | rx 03 ETX*
+[10:03:56.599][I][nibe:617]: ex 00FA @1876417845 | tx 06 ACK | rx 03 ETX*
+[10:03:56.615][I][nibe:617]: ex 00F9 @1876430535 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:56.636][I][nibe:617]: ex 00F9 @1876468143 | rx 06 ACK | rx 03 ETX*
+[10:03:56.636][I][nibe:617]: ex 00FA @1876471745 | tx 06 ACK | rx 03 ETX*
+[10:03:56.671][I][nibe:617]: ex 00F9 @1876485786 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:56.677][I][nibe:617]: ex 00F9 @1876523675 | rx 06 ACK | rx 03 ETX*
+[10:03:56.692][I][nibe:617]: ex 00FA @1876527309 | tx 06 ACK | rx 03 ETX*
+[10:03:56.727][I][nibe:617]: ex 00F9 @1876541502 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:56.777][I][nibe:617]: ex 00F9 @1876579303 | rx 06 ACK | rx 03 ETX*
+[10:03:56.794][I][nibe:617]: ex 00FA @1876626868 | tx 06 ACK | rx 03 ETX*
+[10:03:56.830][I][nibe:617]: ex 00F9 @1876645574 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:56.836][I][nibe:617]: ex 00F9 @1876683967 | rx 06 ACK | rx 03 ETX*
+[10:03:56.849][I][nibe:617]: ex 00FA @1876687598 | tx 06 ACK | rx 03 ETX*
+[10:03:56.887][I][nibe:617]: ex 00F9 @1876699577 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:56.985][I][nibe:617]: ex 00F1 @1876742261 | rx 06 ACK | rx 000A A1[19] | rx 06 ACK | rx 03 ETX*
+[10:03:56.991][I][nibe:617]: ex 00F5 @1876835320 | rx 06 ACK | rx 000A 55[41 23] | rx 06 ACK | rx 03 ETX*
+[10:03:57.004][I][nibe:617]: ex 00F9 @1876845003 | rx 06 ACK | rx 03 ETX*
+[10:03:57.025][I][nibe:617]: ex 00FA @1876849810 | tx 06 ACK | rx 03 ETX*
+[10:03:57.058][I][nibe:617]: ex 00F9 @1876873669 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:57.063][I][nibe:617]: ex 00F9 @1876912066 | rx 06 ACK | rx 03 ETX*
+[10:03:57.078][I][nibe:617]: ex 00FA @1876915700 | tx 06 ACK | rx 03 ETX*
+[10:03:57.113][I][nibe:617]: ex 00F9 @1876928595 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:57.119][I][nibe:617]: ex 00F9 @1876967630 | rx 06 ACK | rx 03 ETX*
+[10:03:57.133][I][nibe:617]: ex 00FA @1876971367 | tx 06 ACK | rx 03 ETX*
+[10:03:57.168][I][nibe:617]: ex 00F9 @1876983593 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:57.175][I][nibe:617]: ex 00F9 @1877021600 | rx 06 ACK | rx 03 ETX*
+[10:03:57.188][I][nibe:617]: ex 00FA @1877025203 | tx 06 ACK | rx 03 ETX*
+[10:03:57.220][I][nibe:617]: ex 00F9 @1877038501 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:57.221][I][nibe:617]: ex 00F9 @1877077165 | rx 06 ACK | rx 03 ETX*
+[10:03:57.243][I][nibe:617]: ex 00FA @1877080799 | tx 06 ACK | rx 03 ETX*
+[10:03:57.275][I][nibe:617]: ex 00F9 @1877090846 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:57.280][I][nibe:617]: ex 00F9 @1877129329 | rx 06 ACK | rx 03 ETX*
+[10:03:57.298][I][nibe:617]: ex 00FA @1877132932 | tx 06 ACK | rx 03 ETX*
+[10:03:57.329][I][nibe:617]: ex 00F9 @1877145560 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:57.338][I][nibe:617]: ex 00F9 @1877183226 | rx 06 ACK | rx 03 ETX*
+[10:03:57.339][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 01 DC 01  (armed experiment)
+[10:03:57.351][I][nibe:617]: ex 00FA @1877186860 | tx 06 ACK | rx 03 ETX*
+[10:03:57.456][I][nibe:617]: ex 00F9 @1877198954 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:57.464][I][nibe:617]: ex 00F5 @1877306673 | rx 05 ENQ | rx 06 ACK | rx 00F5 45[01] | rx 06 ACK | rx 03 ETX
+[10:03:57.475][I][nibe:617]: ex 00F5 @1877316012 | rx 06 ACK | rx 000A 55[41 23] | rx 06 ACK | rx 03 ETX*
+[10:03:57.477][I][nibe:617]: ex 00F9 @1877325247 | rx 06 ACK | rx 03 ETX*
+[10:03:57.497][I][nibe:617]: ex 00FA @1877330295 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 01 DC] | rx 06 ACK* | tx 03 ETX
+[10:03:57.520][I][nibe:617]: ex 00FA @1877359443 | tx 06 ACK | rx 03 ETX*
+[10:03:57.551][I][nibe:617]: ex 00F9 @1877365788 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:57.552][I][nibe:617]: ex 00F9 @1877404851 | rx 06 ACK | rx 03 ETX*
+[10:03:57.571][I][nibe:617]: ex 00FA @1877408485 | tx 06 ACK | rx 03 ETX*
+[10:03:57.605][I][nibe:617]: ex 00F9 @1877421040 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:57.611][I][nibe:617]: ex 00F9 @1877458571 | rx 06 ACK | rx 03 ETX*
+[10:03:57.625][I][nibe:617]: ex 00FA @1877462205 | tx 06 ACK | rx 03 ETX*
+[10:03:57.660][I][nibe:617]: ex 00F9 @1877475500 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:57.668][I][nibe:617]: ex 00F9 @1877514161 | rx 06 ACK | rx 03 ETX*
+[10:03:57.681][I][nibe:617]: ex 00FA @1877517766 | tx 06 ACK | rx 03 ETX*
+[10:03:57.715][I][nibe:617]: ex 00F9 @1877530710 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:57.765][I][nibe:617]: ex 00F9 @1877569744 | rx 06 ACK | rx 03 ETX*
+[10:03:57.785][I][nibe:617]: ex 00FA @1877617309 | tx 06 ACK | rx 03 ETX*
+[10:03:57.819][I][nibe:617]: ex 00F9 @1877634527 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:57.820][I][nibe:617]: ex 00F9 @1877672834 | rx 06 ACK | rx 03 ETX*
+[10:03:57.840][I][nibe:617]: ex 00FA @1877676439 | tx 06 ACK | rx 03 ETX*
+[10:03:57.875][I][nibe:617]: ex 00F9 @1877690420 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:57.975][I][nibe:617]: ex 00F1 @1877732834 | rx 06 ACK | rx 000A A1[19] | rx 06 ACK | rx 03 ETX*
+[10:03:57.976][I][nibe:617]: ex 00F5 @1877825852 | rx 06 ACK | rx 000A 55[41 23] | rx 06 ACK | rx 03 ETX*
+[10:03:57.995][I][nibe:617]: ex 00F9 @1877835087 | rx 06 ACK | rx 03 ETX*
+[10:03:58.014][I][nibe:617]: ex 00FA @1877838722 | tx 06 ACK | rx 03 ETX*
+[10:03:58.049][I][nibe:617]: ex 00F9 @1877864532 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:58.053][I][nibe:617]: ex 00F9 @1877902716 | rx 06 ACK | rx 03 ETX*
+[10:03:58.070][I][nibe:617]: ex 00FA @1877906318 | tx 06 ACK | rx 03 ETX*
+[10:03:58.105][I][nibe:617]: ex 00F9 @1877920076 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:58.111][I][nibe:617]: ex 00F9 @1877958264 | rx 06 ACK | rx 03 ETX*
+[10:03:58.124][I][nibe:617]: ex 00FA @1877961898 | tx 06 ACK | rx 03 ETX*
+[10:03:58.159][I][nibe:617]: ex 00F9 @1877974540 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:58.166][I][nibe:617]: ex 00F9 @1878012074 | rx 06 ACK | rx 03 ETX*
+[10:03:58.180][I][nibe:617]: ex 00FA @1878015708 | tx 06 ACK | rx 03 ETX*
+[10:03:58.215][I][nibe:617]: ex 00F9 @1878029556 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:58.221][I][nibe:617]: ex 00F9 @1878067741 | rx 06 ACK | rx 03 ETX*
+[10:03:58.229][I][nibe:617]: ex 00FA @1878071343 | tx 06 ACK | rx 03 ETX*
+[10:03:58.269][I][nibe:617]: ex 00F9 @1878084612 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:58.270][I][nibe:617]: ex 00F9 @1878123334 | rx 06 ACK | rx 03 ETX*
+[10:03:58.290][I][nibe:617]: ex 00FA @1878126968 | tx 06 ACK | rx 03 ETX*
+[10:03:58.325][I][nibe:617]: ex 00F9 @1878140546 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:58.331][I][nibe:617]: ex 00F9 @1878178943 | rx 06 ACK | rx 03 ETX*
+[10:03:58.345][I][nibe:617]: ex 00FA @1878182577 | tx 06 ACK | rx 03 ETX*
+[10:03:58.374][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 01 DC 01  (armed experiment)
+[10:03:58.444][I][nibe:617]: ex 00F9 @1878195521 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:58.463][I][nibe:617]: ex 00F5 @1878304219 | rx 06 ACK | rx 000A 55[41 23] | rx 06 ACK | rx 03 ETX*
+[10:03:58.465][I][nibe:617]: ex 00F9 @1878313438 | rx 06 ACK | rx 03 ETX*
+[10:03:58.486][I][nibe:617]: ex 00FA @1878317249 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 01 DC] | rx 06 ACK* | tx 03 ETX
+[10:03:58.502][I][nibe:617]: ex 00FA @1878346147 | tx 06 ACK | rx 03 ETX*
+[10:03:58.536][I][nibe:617]: ex 00F9 @1878352476 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:58.539][I][nibe:617]: ex 00F9 @1878390129 | rx 06 ACK | rx 03 ETX*
+[10:03:58.566][I][nibe:617]: ex 00FA @1878393734 | tx 06 ACK | rx 03 ETX*
+[10:03:58.594][I][nibe:617]: ex 00F9 @1878408427 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:58.606][I][nibe:617]: ex 00F9 @1878447296 | rx 06 ACK | rx 03 ETX*
+[10:03:58.614][I][nibe:617]: ex 00FA @1878450934 | tx 06 ACK | rx 03 ETX*
+[10:03:58.649][I][nibe:617]: ex 00F9 @1878464769 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:58.654][I][nibe:617]: ex 00F9 @1878502941 | rx 06 ACK | rx 03 ETX*
+[10:03:58.670][I][nibe:617]: ex 00FA @1878506575 | tx 06 ACK | rx 03 ETX*
+[10:03:58.703][I][nibe:617]: ex 00F9 @1878519519 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:58.754][I][nibe:617]: ex 00F9 @1878558582 | rx 06 ACK | rx 03 ETX*
+[10:03:58.774][I][nibe:617]: ex 00FA @1878606237 | tx 06 ACK | rx 03 ETX*
+[10:03:58.808][I][nibe:617]: ex 00F9 @1878623411 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:58.809][I][nibe:617]: ex 00F9 @1878661434 | rx 06 ACK | rx 03 ETX*
+[10:03:58.829][I][nibe:617]: ex 00FA @1878665072 | tx 06 ACK | rx 03 ETX*
+[10:03:58.864][I][nibe:617]: ex 00F9 @1878679487 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:58.965][I][nibe:617]: ex 00F1 @1878723030 | rx 06 ACK | rx 000A A1[19] | rx 06 ACK | rx 03 ETX*
+[10:03:58.966][I][nibe:617]: ex 00F5 @1878816106 | rx 06 ACK | rx 000A 55[41 23] | rx 06 ACK | rx 03 ETX*
+[10:03:58.985][I][nibe:617]: ex 00F9 @1878825370 | rx 06 ACK | rx 03 ETX*
+[10:03:59.004][I][nibe:617]: ex 00FA @1878829005 | tx 06 ACK | rx 03 ETX*
+[10:03:59.039][I][nibe:617]: ex 00F9 @1878854558 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:59.041][I][nibe:617]: ex 00F9 @1878892970 | rx 06 ACK | rx 03 ETX*
+[10:03:59.060][I][nibe:617]: ex 00FA @1878896601 | tx 06 ACK | rx 03 ETX*
+[10:03:59.096][I][nibe:617]: ex 00F9 @1878910418 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:59.103][I][nibe:617]: ex 00F9 @1878948576 | rx 06 ACK | rx 03 ETX*
+[10:03:59.116][I][nibe:617]: ex 00FA @1878952211 | tx 06 ACK | rx 03 ETX*
+[10:03:59.151][I][nibe:617]: ex 00F9 @1878965715 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:59.157][I][nibe:617]: ex 00F9 @1879004420 | rx 06 ACK | rx 03 ETX*
+[10:03:59.170][I][nibe:617]: ex 00FA @1879008052 | tx 06 ACK | rx 03 ETX*
+[10:03:59.205][I][nibe:617]: ex 00F9 @1879020442 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:59.211][I][nibe:617]: ex 00F9 @1879058330 | rx 06 ACK | rx 03 ETX*
+[10:03:59.226][I][nibe:617]: ex 00FA @1879061968 | tx 06 ACK | rx 03 ETX*
+[10:03:59.256][I][nibe:617]: ex 00F9 @1879075652 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:59.258][I][nibe:617]: ex 00F9 @1879114001 | rx 06 ACK | rx 03 ETX*
+[10:03:59.268][I][nibe:617]: ex 00FA @1879117635 | tx 06 ACK | rx 03 ETX*
+[10:03:59.306][I][nibe:617]: ex 00F9 @1879127636 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:59.323][I][nibe:617]: ex 00F9 @1879166165 | rx 06 ACK | rx 03 ETX*
+[10:03:59.345][I][nibe:617]: ex 00FA @1879169770 | tx 06 ACK | rx 03 ETX*
+[10:03:59.409][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 01 DC 01  (armed experiment)
+[10:03:59.510][I][nibe:617]: ex 00F9 @1879192500 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:59.527][I][nibe:617]: ex 00F9 @1879369686 | rx 06 ACK | rx 03 ETX*
+[10:03:59.563][I][nibe:617]: ex 41C9 @1879382138 | rx 06 ACK | rx 000A 71[00] | rx 05 ENQ* | rx 06 ACK | rx 41C9 71[02 00 00 2D A0 00 00 40 42 1E 01 0A 05 00 32 EC] | rx 06 ACK | rx 03 ETX
+[10:03:59.569][I][nibe:1057]: bus: frames ok=1150622 bad=109 polls_own=848794 other=1887663 tx=935217 txref=26390 replydrop=0 gaps=0 echoes=0 anomalies=531 wire_drop=0
+[10:03:59.569][I][nibe:1060]: bus health: frm_err=33 par_err=10105228 gl=373 min_rx_delta=474 us
+[10:03:59.600][D][nibe:838]: F2025 sensor block (word0..4: 5.1 5.7 17.2 16.2 24.9)
+[10:03:59.602][I][nibe:617]: ex 41C9 @1879416794 | rx 06 ACK | rx 000A 65[00] | rx 05 ENQ* | rx 06 ACK | rx 41C9 65[33 00 39 00 AC 00 A2 00 F9 00 00 40 08 5B 01 80 BA 01 20] | rx 06 ACK | rx 03 ETX
+[10:03:59.622][I][nibe:876]: register 0x11 answer: 00 
+[10:03:59.627][I][nibe:617]: ex 41C9 @1879453997 | rx 06 ACK | rx 000A 72[05 11] | rx 05 ENQ* | rx 06 ACK | rx 41C9 72[00] | rx 06 ACK | rx 03 ETX
+[10:03:59.641][I][nibe:617]: ex 00F9 @1879477380 | rx 06 ACK | rx 03 ETX*
+[10:03:59.643][I][nibe:617]: ex 00F9 @1879489509 | rx 06 ACK | rx 03 ETX*
+[10:03:59.678][S][sensor]: 'Frames OK' >> 1150622 
+[10:03:59.678][S][sensor]: 'Frames bad checksum' >> 109 
+[10:03:59.679][S][sensor]: 'Polls to display' >> 848794 
+[10:03:59.679][S][sensor]: 'Anomalies' >> 531 
+[10:03:59.696][I][nibe:617]: ex 00F9 @1879501815 | rx 06 ACK | rx 03 ETX*
+[10:03:59.733][I][nibe:617]: ex 00F9 @1879558226 | rx 06 ACK | rx 000A 50[00 00 80] | rx 06 ACK | rx 03 ETX*
+[10:03:59.752][I][nibe:617]: ex 00FA @1879589541 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 01 DC] | rx 06 ACK* | tx 03 ETX
+[10:03:59.803][I][nibe:617]: ex 00FA @1879614064 | tx 06 ACK | rx 000A 50[00 00 80] | tx 06 ACK | rx 03 ETX*
+[10:03:59.808][I][nibe:617]: ex 00F5 @1879655718 | rx 06 ACK | rx 000A 55[41 23] | rx 06 ACK | rx 03 ETX*
+[10:03:59.823][I][nibe:617]: ex 00F9 @1879664983 | rx 06 ACK | rx 03 ETX*
+[10:03:59.844][I][nibe:617]: ex 00FA @1879669731 | tx 06 ACK | rx 03 ETX*
+[10:03:59.877][I][nibe:617]: ex 00F9 @1879692602 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:03:59.880][S][text_sensor]: 'Compressor state' >> 'off'
+[10:03:59.881][S][text_sensor]: 'Display row 1 (symbols, hex)' >> '00 00 80 '
+[10:03:59.899][I][nibe:617]: ex 00F1 @1879734624 | rx 06 ACK | rx 000A A1[19] | rx 06 ACK | rx 03 ETX*
+[10:03:59.968][I][nibe:617]: ex 00F9 @1879753436 | rx 06 ACK | rx 000A 51[    50.5.C] | rx 06 ACK | rx 03 ETX*
+[10:04:00.017][I][nibe:617]: ex 00F9 @1879821619 | rx 06 ACK | rx 03 ETX*
+[10:04:00.087][I][nibe:617]: ex 00F9 @1879866450 | rx 06 ACK | rx 000A 53[1.0            15:03] | rx 06 ACK | rx 03 ETX*
+[10:04:00.170][I][nibe:617]: ex 00F9 @1879948053 | rx 06 ACK | rx 000A 52[Varmvattentemperatur] | rx 06 ACK | rx 03 ETX*
+[10:04:00.221][I][nibe:617]: ex 00FA @1880029106 | tx 06 ACK | rx 000A 51[ 18.1(18.0).C] | tx 06 ACK | rx 03 ETX*
+[10:04:00.239][I][nibe:617]: ex 00FA @1880071085 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[10:04:00.258][I][nibe:617]: ex 00FA @1880102194 | tx 06 ACK | rx 03 ETX*
+[10:04:00.294][S][text_sensor]: 'Display row 2' >> ' 18.1(18.0)°C'
+[10:04:00.295][S][text_sensor]: 'Display row 4' >> '6.0            15:03'
+[10:04:00.303][I][nibe:617]: ex 00FA @1880113982 | tx 06 ACK | rx 000A 53[6.0            15:03] | tx 06 ACK | rx 03 ETX*
+[10:04:00.421][I][nibe:617]: ex 00FA @1880165333 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[10:04:00.440][I][nibe:617]: ex 00F5 @1880275364 | rx 06 ACK | rx 000A 55[41 23] | rx 06 ACK | rx 03 ETX*
+[10:04:00.442][I][nibe:617]: ex 00F9 @1880285150 | rx 06 ACK | rx 03 ETX*
+[10:04:00.450][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[10:04:00.456][I][nibe:617]: ex 00FA @1880289125 | tx 06 ACK | rx 03 ETX*
+[10:04:00.456][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 01 DC 01  (armed experiment)
+[10:04:00.491][I][nibe:617]: ex 00F9 @1880312099 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:04:00.493][I][nibe:617]: ex 00F9 @1880350934 | rx 06 ACK | rx 03 ETX*
+[10:04:00.512][I][nibe:617]: ex 00FA @1880354436 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 01 DC] | rx 06 ACK* | tx 03 ETX
+[10:04:00.535][I][nibe:617]: ex 00FA @1880375247 | tx 06 ACK | rx 03 ETX*
+[10:04:00.566][I][nibe:617]: ex 00F9 @1880381817 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:04:00.567][I][nibe:617]: ex 00F9 @1880419841 | rx 06 ACK | rx 03 ETX*
+[10:04:00.589][I][nibe:617]: ex 00FA @1880423340 | tx 06 ACK | rx 03 ETX*
+[10:04:00.622][I][nibe:617]: ex 00F9 @1880437412 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:04:00.627][I][nibe:617]: ex 00F9 @1880475244 | rx 06 ACK | rx 03 ETX*
+[10:04:00.643][I][nibe:617]: ex 00FA @1880478701 | tx 06 ACK | rx 03 ETX*
+[10:04:00.726][I][nibe:617]: ex 00F9 @1880492547 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:04:00.732][I][nibe:617]: ex 00F9 @1880574800 | rx 06 ACK | rx 03 ETX*
+[10:04:00.746][I][nibe:617]: ex 00FA @1880578521 | tx 06 ACK | rx 03 ETX*
+[10:04:00.780][I][nibe:617]: ex 00F9 @1880596113 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:04:00.786][I][nibe:617]: ex 00F9 @1880633914 | rx 06 ACK | rx 03 ETX*
+[10:04:00.800][I][nibe:617]: ex 00FA @1880637516 | tx 06 ACK | rx 03 ETX*
+[10:04:00.901][I][nibe:617]: ex 00F9 @1880650554 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:04:00.920][I][nibe:617]: ex 00F5 @1880759290 | rx 06 ACK | rx 000A 55[41 23] | rx 06 ACK | rx 03 ETX*
+[10:04:00.929][I][nibe:617]: ex 00F9 @1880768735 | rx 06 ACK | rx 03 ETX*
+[10:04:00.938][I][nibe:617]: ex 00FA @1880772160 | tx 06 ACK | rx 03 ETX*
+[10:04:00.974][I][nibe:617]: ex 00F9 @1880788744 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:04:00.992][I][nibe:617]: ex 00F1 @1880832131 | rx 06 ACK | rx 000A A1[19] | rx 06 ACK | rx 03 ETX*
+[10:04:01.012][I][nibe:617]: ex 00F9 @1880855456 | rx 06 ACK | rx 03 ETX*
+[10:04:01.031][I][nibe:617]: ex 00FA @1880859090 | tx 06 ACK | rx 03 ETX*
+[10:04:01.065][I][nibe:617]: ex 00F9 @1880880648 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:04:01.067][I][nibe:617]: ex 00F9 @1880919624 | rx 06 ACK | rx 03 ETX*
+[10:04:01.087][I][nibe:617]: ex 00FA @1880923226 | tx 06 ACK | rx 03 ETX*
+[10:04:01.121][I][nibe:617]: ex 00F9 @1880936479 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:04:01.128][I][nibe:617]: ex 00F9 @1880975172 | rx 06 ACK | rx 03 ETX*
+[10:04:01.141][I][nibe:617]: ex 00FA @1880978806 | tx 06 ACK | rx 03 ETX*
+[10:04:01.176][I][nibe:617]: ex 00F9 @1880991496 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:04:01.182][I][nibe:617]: ex 00F9 @1881029104 | rx 06 ACK | rx 03 ETX*
+[10:04:01.196][I][nibe:617]: ex 00FA @1881032707 | tx 06 ACK | rx 03 ETX*
+[10:04:01.233][I][nibe:617]: ex 00F9 @1881046464 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:04:01.238][I][nibe:617]: ex 00F9 @1881084623 | rx 06 ACK | rx 03 ETX*
+[10:04:01.252][I][nibe:617]: ex 00FA @1881088260 | tx 06 ACK | rx 03 ETX*
+[10:04:01.287][I][nibe:617]: ex 00F9 @1881102756 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:04:01.293][I][nibe:617]: ex 00F9 @1881141823 | rx 06 ACK | rx 03 ETX*
+[10:04:01.308][I][nibe:617]: ex 00FA @1881145460 | tx 06 ACK | rx 03 ETX*
+[10:04:01.414][I][nibe:617]: ex 00F9 @1881158294 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:04:01.419][I][nibe:617]: ex 00F5 @1881267131 | rx 06 ACK | rx 000A 55[41 23] | rx 06 ACK | rx 03 ETX*
+[10:04:01.434][I][nibe:617]: ex 00F9 @1881276382 | rx 06 ACK | rx 03 ETX*
+[10:04:01.456][I][nibe:617]: ex 00FA @1881280178 | tx 06 ACK | rx 03 ETX*
+[10:04:01.488][I][nibe:617]: ex 00F9 @1881303651 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:04:01.496][I][nibe:617]: ex 00F9 @1881342476 | rx 06 ACK | rx 03 ETX*
+[10:04:01.508][I][nibe:617]: ex 00FA @1881346078 | tx 06 ACK | rx 03 ETX*
+[10:04:01.543][I][nibe:617]: ex 00F9 @1881358558 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:04:01.548][I][nibe:617]: ex 00F9 @1881396372 | rx 06 ACK | rx 03 ETX*
+[10:04:01.564][I][nibe:617]: ex 00FA @1881400006 | tx 06 ACK | rx 03 ETX*
+[10:04:01.598][I][nibe:617]: ex 00F9 @1881413453 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:04:01.603][I][nibe:617]: ex 00F9 @1881451981 | rx 06 ACK | rx 03 ETX*
+[10:04:01.618][I][nibe:617]: ex 00FA @1881455780 | tx 06 ACK | rx 03 ETX*
+[10:04:01.705][I][nibe:617]: ex 00F9 @1881468556 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:04:01.705][I][nibe:617]: ex 00F9 @1881551524 | rx 06 ACK | rx 03 ETX*
+[10:04:01.722][I][nibe:617]: ex 00FA @1881555162 | tx 06 ACK | rx 03 ETX*
+[10:04:01.759][I][nibe:617]: ex 00F9 @1881572844 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:04:01.764][I][nibe:617]: ex 00F9 @1881610510 | rx 06 ACK | rx 03 ETX*
+[10:04:01.777][I][nibe:617]: ex 00FA @1881614129 | tx 06 ACK | rx 03 ETX*
+[10:04:01.813][I][nibe:617]: ex 00F9 @1881627739 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:04:01.819][I][nibe:617]: ex 00F9 @1881666238 | rx 06 ACK | rx 03 ETX*
+[10:04:01.832][I][nibe:617]: ex 00FA @1881669860 | tx 06 ACK | rx 03 ETX*
+[10:04:01.867][I][nibe:617]: ex 00F9 @1881682559 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:04:01.968][I][nibe:617]: ex 00F1 @1881724506 | rx 06 ACK | rx 000A A1[19] | rx 06 ACK | rx 03 ETX*
+[10:04:01.973][I][nibe:617]: ex 00F5 @1881817534 | rx 06 ACK | rx 000A 55[41 23] | rx 06 ACK | rx 03 ETX*
+[10:04:01.987][I][nibe:617]: ex 00F9 @1881826756 | rx 06 ACK | rx 03 ETX*
+[10:04:02.009][I][nibe:617]: ex 00FA @1881830391 | tx 06 ACK | rx 03 ETX*
+[10:04:02.040][I][nibe:617]: ex 00F9 @1881856510 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:04:02.048][I][nibe:617]: ex 00F9 @1881894459 | rx 06 ACK | rx 03 ETX*
+[10:04:02.061][I][nibe:617]: ex 00FA @1881898065 | tx 06 ACK | rx 03 ETX*
+[10:04:02.096][I][nibe:617]: ex 00F9 @1881911540 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:04:02.101][I][nibe:617]: ex 00F9 @1881950069 | rx 06 ACK | rx 03 ETX*
+[10:04:02.116][I][nibe:617]: ex 00FA @1881953703 | tx 06 ACK | rx 03 ETX*
+[10:04:02.152][I][nibe:617]: ex 00F9 @1881966611 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:04:02.152][I][nibe:617]: ex 00F9 @1882005600 | rx 06 ACK | rx 03 ETX*
+[10:04:02.172][I][nibe:617]: ex 00FA @1882009341 | tx 06 ACK | rx 03 ETX*
+[10:04:02.207][I][nibe:617]: ex 00F9 @1882022356 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:04:02.212][I][nibe:617]: ex 00F9 @1882061316 | rx 06 ACK | rx 03 ETX*
+[10:04:02.227][I][nibe:617]: ex 00FA @1882064921 | tx 06 ACK | rx 03 ETX*
+[10:04:02.261][I][nibe:617]: ex 00F9 @1882077488 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:04:02.266][I][nibe:617]: ex 00F9 @1882115200 | rx 06 ACK | rx 03 ETX*
+[10:04:02.282][I][nibe:617]: ex 00FA @1882118837 | tx 06 ACK | rx 03 ETX*
+[10:04:02.350][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[10:04:02.378][I][nibe:617]: ex 00F9 @1882132492 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:04:02.398][I][nibe:617]: ex 00F5 @1882240520 | rx 05 ENQ | rx 06 ACK | rx 00F5 45[01] | rx 06 ACK | rx 03 ETX
+[10:04:02.404][I][nibe:617]: ex 00F5 @1882250142 | rx 06 ACK | rx 000A 55[41 23] | rx 06 ACK | rx 03 ETX*
+[10:04:02.417][I][nibe:617]: ex 00F9 @1882259706 | rx 06 ACK | rx 03 ETX*
+[10:04:02.437][I][nibe:617]: ex 00FA @1882263849 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[10:04:02.457][I][nibe:617]: ex 00FA @1882298997 | tx 06 ACK | rx 03 ETX*
+[10:04:02.490][I][nibe:617]: ex 00F9 @1882305835 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:04:02.492][I][nibe:617]: ex 00F9 @1882343517 | rx 06 ACK | rx 03 ETX*
+[10:04:02.511][I][nibe:617]: ex 00FA @1882347152 | tx 06 ACK | rx 03 ETX*
+[10:04:02.545][I][nibe:617]: ex 00F9 @1882361637 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:04:02.551][I][nibe:617]: ex 00F9 @1882400762 | rx 06 ACK | rx 03 ETX*
+[10:04:02.568][I][nibe:617]: ex 00FA @1882404396 | tx 06 ACK | rx 03 ETX*
+[10:04:02.601][I][nibe:617]: ex 00F9 @1882416479 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:04:02.651][I][nibe:617]: ex 00F9 @1882454677 | rx 06 ACK | rx 03 ETX*
+[10:04:02.671][I][nibe:617]: ex 00FA @1882502332 | tx 06 ACK | rx 03 ETX*
+[10:04:02.705][I][nibe:617]: ex 00F9 @1882520455 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:04:02.711][I][nibe:617]: ex 00F9 @1882559297 | rx 06 ACK | rx 03 ETX*
+[10:04:02.725][I][nibe:617]: ex 00FA @1882562931 | tx 06 ACK | rx 03 ETX*
+[10:04:02.760][I][nibe:617]: ex 00F9 @1882575514 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:04:02.763][I][nibe:617]: ex 00F9 @1882613180 | rx 06 ACK | rx 03 ETX*
+[10:04:02.781][I][nibe:617]: ex 00FA @1882616799 | tx 06 ACK | rx 03 ETX*
+[10:04:02.880][I][nibe:617]: ex 00F9 @1882631046 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:04:02.899][I][nibe:617]: ex 00F5 @1882738601 | rx 06 ACK | rx 000A 55[41 23] | rx 06 ACK | rx 03 ETX*
+[10:04:02.900][I][nibe:617]: ex 00F9 @1882748316 | rx 06 ACK | rx 03 ETX*
+[10:04:02.920][I][nibe:617]: ex 00FA @1882753122 | tx 06 ACK | rx 03 ETX*
+[10:04:02.954][I][nibe:617]: ex 00F9 @1882769884 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:04:02.974][I][nibe:617]: ex 00F1 @1882813077 | rx 06 ACK | rx 000A A1[19] | rx 06 ACK | rx 03 ETX*
+[10:04:02.992][I][nibe:617]: ex 00F9 @1882836418 | rx 06 ACK | rx 03 ETX*
+[10:04:03.012][I][nibe:617]: ex 00FA @1882840049 | tx 06 ACK | rx 03 ETX*
+[10:04:03.048][I][nibe:617]: ex 00F9 @1882861784 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:04:03.053][I][nibe:617]: ex 00F9 @1882900490 | rx 06 ACK | rx 03 ETX*
+[10:04:03.066][I][nibe:617]: ex 00FA @1882904125 | tx 06 ACK | rx 03 ETX*
+[10:04:03.101][I][nibe:617]: ex 00F9 @1882916753 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:04:03.106][I][nibe:617]: ex 00F9 @1882954464 | rx 06 ACK | rx 03 ETX*
+[10:04:03.122][I][nibe:617]: ex 00FA @1882958102 | tx 06 ACK | rx 03 ETX*
+[10:04:03.156][I][nibe:617]: ex 00F9 @1882971745 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:04:03.162][I][nibe:617]: ex 00F9 @1883010092 | rx 06 ACK | rx 03 ETX*
+[10:04:03.176][I][nibe:617]: ex 00FA @1883013724 | tx 06 ACK | rx 03 ETX*
+[10:04:03.211][I][nibe:617]: ex 00F9 @1883026532 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:04:03.213][I][nibe:617]: ex 00F9 @1883064185 | rx 06 ACK | rx 03 ETX*
+[10:04:03.237][I][nibe:617]: ex 00FA @1883067788 | tx 06 ACK | rx 03 ETX*
+[10:04:03.267][I][nibe:617]: ex 00F9 @1883082557 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:04:03.275][I][nibe:617]: ex 00F9 @1883121456 | rx 06 ACK | rx 03 ETX*
+[10:04:03.288][I][nibe:617]: ex 00FA @1883125093 | tx 06 ACK | rx 03 ETX*
+[10:04:03.388][I][nibe:617]: ex 00F9 @1883137735 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:04:03.397][I][nibe:617]: ex 00F5 @1883245077 | rx 06 ACK | rx 000A 55[41 23] | rx 06 ACK | rx 03 ETX*
+[10:04:03.403][I][nibe:617]: ex 00F9 @1883254328 | rx 06 ACK | rx 03 ETX*
+[10:04:03.403][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[10:04:03.421][I][nibe:617]: ex 00FA @1883258140 | tx 06 ACK | rx 03 ETX*
+[10:04:03.443][I][nibe:617]: ex 00F9 @1883267299 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:04:03.462][I][nibe:617]: ex 00F9 @1883304945 | rx 06 ACK | rx 03 ETX*
+[10:04:03.481][I][nibe:617]: ex 00FA @1883308682 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[10:04:03.504][I][nibe:617]: ex 00FA @1883343889 | tx 06 ACK | rx 03 ETX*
+[10:04:03.535][I][nibe:617]: ex 00F9 @1883350826 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:04:03.540][I][nibe:617]: ex 00F9 @1883390021 | rx 06 ACK | rx 03 ETX*
+[10:04:03.555][I][nibe:617]: ex 00FA @1883393624 | tx 06 ACK | rx 03 ETX*
+[10:04:03.641][I][nibe:617]: ex 00F9 @1883405450 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:04:03.647][I][nibe:617]: ex 00F9 @1883488044 | rx 06 ACK | rx 03 ETX*
+[10:04:03.659][I][nibe:617]: ex 00FA @1883491544 | tx 06 ACK | rx 03 ETX*
+[10:04:03.694][I][nibe:617]: ex 00F9 @1883509982 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:04:03.700][I][nibe:617]: ex 00F9 @1883548556 | rx 06 ACK | rx 03 ETX*
+[10:04:03.718][I][nibe:617]: ex 00FA @1883552191 | tx 06 ACK | rx 03 ETX*
+[10:04:03.749][I][nibe:617]: ex 00F9 @1883564536 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:04:03.751][I][nibe:617]: ex 00F9 @1883602337 | rx 06 ACK | rx 03 ETX*
+[10:04:03.770][I][nibe:617]: ex 00FA @1883605955 | tx 06 ACK | rx 03 ETX*
+[10:04:03.871][I][nibe:617]: ex 00F9 @1883620457 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:04:03.890][I][nibe:617]: ex 00F5 @1883729432 | rx 06 ACK | rx 000A 55[41 23] | rx 06 ACK | rx 03 ETX*
+[10:04:03.891][I][nibe:617]: ex 00F9 @1883738699 | rx 06 ACK | rx 03 ETX*
+[10:04:03.909][I][nibe:617]: ex 00FA @1883742334 | tx 06 ACK | rx 03 ETX*
+[10:04:03.944][I][nibe:617]: ex 00F9 @1883759820 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:04:03.963][I][nibe:617]: ex 00F1 @1883801999 | rx 06 ACK | rx 000A A1[19] | rx 06 ACK | rx 03 ETX*
+[10:04:03.983][I][nibe:617]: ex 00F9 @1883825369 | rx 06 ACK | rx 03 ETX*
+[10:04:04.001][I][nibe:617]: ex 00FA @1883828958 | tx 06 ACK | rx 03 ETX*
+[10:04:04.036][I][nibe:617]: ex 00F9 @1883851633 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:04:04.041][I][nibe:617]: ex 00F9 @1883889464 | rx 06 ACK | rx 03 ETX*
+[10:04:04.058][I][nibe:617]: ex 00FA @1883893204 | tx 06 ACK | rx 03 ETX*
+[10:04:04.092][I][nibe:617]: ex 00F9 @1883906460 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:04:04.098][I][nibe:617]: ex 00F9 @1883945137 | rx 06 ACK | rx 03 ETX*
+[10:04:04.111][I][nibe:617]: ex 00FA @1883948768 | tx 06 ACK | rx 03 ETX*
+[10:04:04.149][I][nibe:617]: ex 00F9 @1883961577 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:04:04.155][I][nibe:617]: ex 00F9 @1883999066 | rx 06 ACK | rx 03 ETX*
+[10:04:04.166][I][nibe:617]: ex 00FA @1884002703 | tx 06 ACK | rx 03 ETX*
+[10:04:04.202][I][nibe:617]: ex 00F9 @1884017102 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:04:04.205][I][nibe:617]: ex 00F9 @1884054620 | rx 06 ACK | rx 03 ETX*
+[10:04:04.222][I][nibe:617]: ex 00FA @1884058256 | tx 06 ACK | rx 03 ETX*
+[10:04:04.260][I][nibe:617]: ex 00F9 @1884072070 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:04:04.265][I][nibe:617]: ex 00F9 @1884110262 | rx 06 ACK | rx 03 ETX*
+[10:04:04.277][I][nibe:617]: ex 00FA @1884113892 | tx 06 ACK | rx 03 ETX*
+[10:04:04.378][I][nibe:617]: ex 00F9 @1884127741 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:04:04.398][I][nibe:617]: ex 00F5 @1884235412 | rx 06 ACK | rx 000A 55[41 23] | rx 06 ACK | rx 03 ETX*
+[10:04:04.404][I][nibe:617]: ex 00F9 @1884244708 | rx 06 ACK | rx 03 ETX*
+[10:04:04.415][I][nibe:617]: ex 00FA @1884248348 | tx 06 ACK | rx 03 ETX*
+[10:04:04.441][I][nibe:617]: ex 00F9 @1884266199 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:04:04.447][I][nibe:617]: ex 00F9 @1884303865 | rx 06 ACK | rx 03 ETX*
+[10:04:04.453][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[10:04:04.466][I][nibe:617]: ex 00FA @1884307499 | tx 06 ACK | rx 03 ETX*
+[10:04:04.490][I][nibe:617]: ex 00F9 @1884312717 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:04:04.508][I][nibe:617]: ex 00F9 @1884350918 | rx 06 ACK | rx 03 ETX*
+[10:04:04.527][I][nibe:617]: ex 00FA @1884354552 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[10:04:04.546][I][nibe:617]: ex 00FA @1884389939 | tx 06 ACK | rx 03 ETX*
+[10:04:04.632][I][nibe:617]: ex 00F9 @1884396834 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:04:04.637][I][nibe:617]: ex 00F9 @1884479934 | rx 06 ACK | rx 03 ETX*
+[10:04:04.650][I][nibe:617]: ex 00FA @1884483568 | tx 06 ACK | rx 03 ETX*
+[10:04:04.685][I][nibe:617]: ex 00F9 @1884500861 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:04:04.690][I][nibe:617]: ex 00F9 @1884538975 | rx 06 ACK | rx 03 ETX*
+[10:04:04.709][I][nibe:617]: ex 00FA @1884542474 | tx 06 ACK | rx 03 ETX*
+[10:04:04.740][I][nibe:617]: ex 00F9 @1884555505 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:04:04.742][I][nibe:617]: ex 00F9 @1884594465 | rx 06 ACK | rx 03 ETX*
+[10:04:04.762][I][nibe:617]: ex 00FA @1884598083 | tx 06 ACK | rx 03 ETX*
+[10:04:04.942][I][nibe:617]: ex 00F9 @1884611529 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:04:04.947][I][nibe:617]: ex 00F9 @1884789346 | rx 06 ACK | rx 03 ETX*
+[10:04:05.043][I][nibe:617]: ex 41C9 @1884801633 | rx 06 ACK | rx 000A 71[00] | rx 05 ENQ* | rx 06 ACK | rx 41C9 71[02 00 00 2D A0 00 00 40 42 1E 01 0A 05 00 32 EC] | rx 06 ACK | rx 03 ETX
+[10:04:05.061][D][nibe:838]: F2025 sensor block (word0..4: 5.1 5.8 17.2 16.2 24.9)
+[10:04:05.079][I][nibe:617]: ex 41C9 @1884891033 | rx 06 ACK | rx 000A 65[00] | rx 05 ENQ* | rx 06 ACK | rx 41C9 65[33 00 3A 00 AC 00 A2 00 F9 00 00 40 08 5A 01 80 BA 01 20] | rx 06 ACK | rx 03 ETX
+[10:04:05.098][I][nibe:876]: register 0x11 answer: 00 
+[10:04:05.100][I][nibe:617]: ex 41C9 @1884928267 | rx 06 ACK | rx 000A 72[05 11] | rx 05 ENQ* | rx 06 ACK | rx 41C9 72[00] | rx 06 ACK | rx 03 ETX
+[10:04:05.119][I][nibe:617]: ex 00F9 @1884951680 | rx 06 ACK | rx 03 ETX*
+[10:04:05.130][I][nibe:617]: ex 00F9 @1884963798 | rx 06 ACK | rx 03 ETX*
+[10:04:05.142][I][nibe:617]: ex 00F9 @1884976222 | rx 06 ACK | rx 03 ETX*
+[10:04:05.159][I][nibe:617]: ex 00F9 @1884988554 | rx 06 ACK | rx 000A 50[00 00 80] | rx 06 ACK | rx 03 ETX*
+[10:04:05.210][I][nibe:617]: ex 00FA @1885019750 | tx 06 ACK | rx 000A 50[00 00 80] | tx 06 ACK | rx 03 ETX*
+[10:04:05.215][I][nibe:617]: ex 00F5 @1885062766 | rx 06 ACK | rx 000A 55[41 23] | rx 06 ACK | rx 03 ETX*
+[10:04:05.230][I][nibe:617]: ex 00F9 @1885072004 | rx 06 ACK | rx 03 ETX*
+[10:04:05.248][I][nibe:617]: ex 00FA @1885075639 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[10:04:05.269][I][nibe:617]: ex 00FA @1885111528 | tx 06 ACK | rx 03 ETX*
+[10:04:05.287][S][text_sensor]: 'Compressor state' >> 'off'
+[10:04:05.288][S][text_sensor]: 'Display row 1 (symbols, hex)' >> '00 00 80 '
+[10:04:05.305][I][nibe:617]: ex 00F9 @1885117799 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:04:05.374][I][nibe:617]: ex 00F9 @1885152445 | rx 06 ACK | rx 000A 51[    50.5.C] | rx 06 ACK | rx 03 ETX*
+[10:04:05.407][I][nibe:617]: ex 00F9 @1885220805 | rx 06 ACK | rx 03 ETX*
+[10:04:05.485][I][nibe:617]: ex 00F9 @1885265756 | rx 06 ACK | rx 000A 53[1.0            15:03] | rx 06 ACK | rx 03 ETX*
+[10:04:05.490][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[10:04:05.576][I][nibe:617]: ex 00F9 @1885347375 | rx 06 ACK | rx 000A 52[Varmvattentemperatur] | rx 06 ACK | rx 03 ETX*
+[10:04:05.595][I][nibe:617]: ex 00FA @1885428431 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[10:04:05.648][I][nibe:617]: ex 00FA @1885457074 | tx 06 ACK | rx 000A 51[ 14.7(18.0).C] | tx 06 ACK | rx 03 ETX*
+[10:04:05.665][I][nibe:617]: ex 00FA @1885497026 | tx 06 ACK | rx 03 ETX*
+[10:04:05.718][I][nibe:617]: ex 00FA @1885520641 | tx 06 ACK | rx 000A 53[6.0            15:03] | tx 06 ACK | rx 03 ETX*
+[10:04:05.721][S][text_sensor]: 'Display row 2' >> ' 14.7(18.0)°C'
+[10:04:05.722][S][text_sensor]: 'Display row 4' >> '6.0            15:03'
+[10:04:05.838][I][nibe:617]: ex 00FA @1885570075 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[10:04:05.840][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[10:04:05.858][I][nibe:617]: ex 00F5 @1885692912 | rx 06 ACK | rx 000A 55[41 23] | rx 06 ACK | rx 03 ETX*
+[10:04:05.893][I][nibe:617]: ex 00F9 @1885702182 | rx 06 ACK | rx 03 ETX*
+[10:04:05.912][I][nibe:617]: ex 00FA @1885751199 | tx 06 ACK | rx 03 ETX*
+[10:04:05.948][I][nibe:617]: ex 00F9 @1885762488 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:04:05.966][I][nibe:617]: ex 00F1 @1885805713 | rx 06 ACK | rx 000A A1[19] | rx 06 ACK | rx 03 ETX*
+[10:04:05.986][I][nibe:617]: ex 00F9 @1885829084 | rx 06 ACK | rx 03 ETX*
+[10:04:06.004][I][nibe:617]: ex 00FA @1885833758 | tx 06 ACK | rx 03 ETX*
+[10:04:06.040][I][nibe:617]: ex 00F9 @1885854601 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:04:06.050][I][nibe:617]: ex 00F9 @1885892608 | rx 06 ACK | rx 03 ETX*
+[10:04:06.058][I][nibe:617]: ex 00FA @1885896210 | tx 06 ACK | rx 03 ETX*
+[10:04:06.094][I][nibe:617]: ex 00F9 @1885909238 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:04:06.095][I][nibe:617]: ex 00F9 @1885948140 | rx 06 ACK | rx 03 ETX*
+[10:04:06.114][I][nibe:617]: ex 00FA @1885951771 | tx 06 ACK | rx 03 ETX*
+[10:04:06.152][I][nibe:617]: ex 00F9 @1885964506 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:04:06.157][I][nibe:617]: ex 00F9 @1886003585 | rx 06 ACK | rx 03 ETX*
+[10:04:06.168][I][nibe:617]: ex 00FA @1886007216 | tx 06 ACK | rx 03 ETX*
+[10:04:06.205][I][nibe:617]: ex 00F9 @1886019220 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:04:06.211][I][nibe:617]: ex 00F9 @1886057511 | rx 06 ACK | rx 03 ETX*
+[10:04:06.223][I][nibe:617]: ex 00FA @1886061116 | tx 06 ACK | rx 03 ETX*
+[10:04:06.259][I][nibe:617]: ex 00F9 @1886073893 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:04:06.264][I][nibe:617]: ex 00F9 @1886111459 | rx 06 ACK | rx 03 ETX*
+[10:04:06.278][I][nibe:617]: ex 00FA @1886115093 | tx 06 ACK | rx 03 ETX*
+[10:04:06.378][I][nibe:617]: ex 00F9 @1886128523 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:04:06.397][I][nibe:617]: ex 00F5 @1886236548 | rx 06 ACK | rx 000A 55[41 23] | rx 06 ACK | rx 03 ETX*
+[10:04:06.402][I][nibe:617]: ex 00F9 @1886246096 | rx 06 ACK | rx 03 ETX*
+[10:04:06.416][I][nibe:617]: ex 00FA @1886249566 | tx 06 ACK | rx 03 ETX*
+[10:04:06.451][I][nibe:617]: ex 00F9 @1886266978 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:04:06.454][I][nibe:617]: ex 00F9 @1886304866 | rx 06 ACK | rx 03 ETX*
+[10:04:06.473][I][nibe:617]: ex 00FA @1886308504 | tx 06 ACK | rx 03 ETX*
+[10:04:06.510][I][nibe:617]: ex 00F9 @1886322348 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:04:06.524][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[10:04:06.545][I][nibe:617]: ex 00F9 @1886360568 | rx 06 ACK | rx 03 ETX*
+[10:04:06.564][I][nibe:617]: ex 00FA @1886408223 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[10:04:06.584][I][nibe:617]: ex 00FA @1886428352 | tx 06 ACK | rx 03 ETX*
+[10:04:06.619][I][nibe:617]: ex 00F9 @1886433805 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:04:06.620][I][nibe:617]: ex 00F9 @1886472495 | rx 06 ACK | rx 03 ETX*
+[10:04:06.640][I][nibe:617]: ex 00FA @1886476129 | tx 06 ACK | rx 03 ETX*
+[10:04:06.674][I][nibe:617]: ex 00F9 @1886489424 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:04:06.679][I][nibe:617]: ex 00F9 @1886528056 | rx 06 ACK | rx 03 ETX*
+[10:04:06.695][I][nibe:617]: ex 00FA @1886531690 | tx 06 ACK | rx 03 ETX*
+[10:04:06.729][I][nibe:617]: ex 00F9 @1886544570 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:04:06.734][I][nibe:617]: ex 00F9 @1886583604 | rx 06 ACK | rx 03 ETX*
+[10:04:06.753][I][nibe:617]: ex 00FA @1886587209 | tx 06 ACK | rx 03 ETX*
+[10:04:06.850][I][nibe:617]: ex 00F9 @1886599616 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:04:06.868][I][nibe:617]: ex 00F5 @1886707289 | rx 06 ACK | rx 000A 55[41 23] | rx 06 ACK | rx 03 ETX*
+[10:04:06.874][I][nibe:617]: ex 00F9 @1886717046 | rx 06 ACK | rx 03 ETX*
+[10:04:06.889][I][nibe:617]: ex 00FA @1886721971 | tx 06 ACK | rx 03 ETX*
+[10:04:06.924][I][nibe:617]: ex 00F9 @1886737748 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:04:06.941][I][nibe:617]: ex 00F1 @1886779927 | rx 06 ACK | rx 000A A1[19] | rx 06 ACK | rx 03 ETX*
+[10:04:06.963][I][nibe:617]: ex 00F9 @1886803256 | rx 06 ACK | rx 03 ETX*
+[10:04:06.980][I][nibe:617]: ex 00FA @1886806890 | tx 06 ACK | rx 03 ETX*
+[10:04:07.016][I][nibe:617]: ex 00F9 @1886829130 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:04:07.022][I][nibe:617]: ex 00F9 @1886867479 | rx 06 ACK | rx 03 ETX*
+[10:04:07.034][I][nibe:617]: ex 00FA @1886871084 | tx 06 ACK | rx 03 ETX*
+[10:04:07.070][I][nibe:617]: ex 00F9 @1886885139 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:04:07.073][I][nibe:617]: ex 00F9 @1886923027 | rx 06 ACK | rx 03 ETX*
+[10:04:07.090][I][nibe:617]: ex 00FA @1886926664 | tx 06 ACK | rx 03 ETX*
+[10:04:07.124][I][nibe:617]: ex 00F9 @1886940247 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:04:07.131][I][nibe:617]: ex 00F9 @1886978443 | rx 06 ACK | rx 03 ETX*
+[10:04:07.144][I][nibe:617]: ex 00FA @1886982074 | tx 06 ACK | rx 03 ETX*
+[10:04:07.179][I][nibe:617]: ex 00F9 @1886994509 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:04:07.185][I][nibe:617]: ex 00F9 @1887032342 | rx 06 ACK | rx 03 ETX*
+[10:04:07.199][I][nibe:617]: ex 00FA @1887035945 | tx 06 ACK | rx 03 ETX*
+[10:04:07.234][I][nibe:617]: ex 00F9 @1887049510 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:04:07.239][I][nibe:617]: ex 00F9 @1887087923 | rx 06 ACK | rx 03 ETX*
+[10:04:07.254][I][nibe:617]: ex 00FA @1887091554 | tx 06 ACK | rx 03 ETX*
+[10:04:07.358][I][nibe:617]: ex 00F9 @1887104614 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:04:07.372][I][nibe:617]: ex 00F5 @1887212983 | rx 05 ENQ | rx 06 ACK | rx 00F5 45[01] | rx 06 ACK | rx 03 ETX
+[10:04:07.384][I][nibe:617]: ex 00F5 @1887222380 | rx 06 ACK | rx 000A 55[41 23] | rx 06 ACK | rx 03 ETX*
+[10:04:07.384][I][nibe:617]: ex 00F9 @1887231586 | rx 06 ACK | rx 03 ETX*
+[10:04:07.394][I][nibe:617]: ex 00FA @1887236392 | tx 06 ACK | rx 03 ETX*
+[10:04:07.428][I][nibe:617]: ex 00F9 @1887244105 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:04:07.433][I][nibe:617]: ex 00F9 @1887283184 | rx 06 ACK | rx 03 ETX*
+[10:04:07.448][I][nibe:617]: ex 00FA @1887286815 | tx 06 ACK | rx 03 ETX*
+[10:04:07.484][I][nibe:617]: ex 00F9 @1887298491 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:04:07.521][I][nibe:617]: ex 00F9 @1887336888 | rx 06 ACK | rx 03 ETX*
+[10:04:07.530][I][nibe:617]: ex 00FA @1887384452 | tx 06 ACK | rx 03 ETX*
+[10:04:07.557][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[10:04:07.577][I][nibe:617]: ex 00F9 @1887390591 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:04:07.577][I][nibe:617]: ex 00F9 @1887429612 | rx 06 ACK | rx 03 ETX*
+[10:04:07.599][I][nibe:617]: ex 00FA @1887433243 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[10:04:07.618][I][nibe:617]: ex 00FA @1887458732 | tx 06 ACK | rx 03 ETX*
+[10:04:07.653][I][nibe:617]: ex 00F9 @1887468852 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:04:07.654][I][nibe:617]: ex 00F9 @1887507764 | rx 06 ACK | rx 03 ETX*
+[10:04:07.675][I][nibe:617]: ex 00FA @1887511399 | tx 06 ACK | rx 03 ETX*
+[10:04:07.708][I][nibe:617]: ex 00F9 @1887524533 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:04:07.713][I][nibe:617]: ex 00F9 @1887563377 | rx 06 ACK | rx 03 ETX*
+[10:04:07.728][I][nibe:617]: ex 00FA @1887567008 | tx 06 ACK | rx 03 ETX*
+[10:04:07.830][I][nibe:617]: ex 00F9 @1887578551 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:04:07.847][I][nibe:617]: ex 00F5 @1887687030 | rx 06 ACK | rx 000A 55[41 23] | rx 06 ACK | rx 03 ETX*
+[10:04:07.852][I][nibe:617]: ex 00F9 @1887696253 | rx 06 ACK | rx 03 ETX*
+[10:04:07.866][I][nibe:617]: ex 00FA @1887699874 | tx 06 ACK | rx 03 ETX*
+[10:04:07.901][I][nibe:617]: ex 00F9 @1887716884 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:04:07.920][I][nibe:617]: ex 00F1 @1887759613 | rx 06 ACK | rx 000A A1[19] | rx 06 ACK | rx 03 ETX*
+[10:04:07.941][I][nibe:617]: ex 00F9 @1887782987 | rx 06 ACK | rx 03 ETX*
+[10:04:07.960][I][nibe:617]: ex 00FA @1887786621 | tx 06 ACK | rx 03 ETX*
+[10:04:07.995][I][nibe:617]: ex 00F9 @1887809351 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:04:08.002][I][nibe:617]: ex 00F9 @1887847181 | rx 06 ACK | rx 03 ETX*
+[10:04:08.015][I][nibe:617]: ex 00FA @1887850783 | tx 06 ACK | rx 03 ETX*
+[10:04:08.077][I][nibe:617]: ex 00F9 @1887865791 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:04:08.083][I][nibe:617]: ex 00F9 @1887904468 | rx 06 ACK | rx 03 ETX*
+[10:04:08.083][I][nibe:617]: ex 00FA @1887908098 | tx 06 ACK | rx 03 ETX*
+[10:04:08.107][I][nibe:617]: ex 00F9 @1887921052 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:04:08.112][I][nibe:617]: ex 00F9 @1887959951 | rx 06 ACK | rx 03 ETX*
+[10:04:08.127][I][nibe:617]: ex 00FA @1887963582 | tx 06 ACK | rx 03 ETX*
+[10:04:08.162][I][nibe:617]: ex 00F9 @1887977694 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:04:08.167][I][nibe:617]: ex 00F9 @1888015525 | rx 06 ACK | rx 03 ETX*
+[10:04:08.183][I][nibe:617]: ex 00FA @1888019127 | tx 06 ACK | rx 03 ETX*
+[10:04:08.217][I][nibe:617]: ex 00F9 @1888032425 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:04:08.222][I][nibe:617]: ex 00F9 @1888071237 | rx 06 ACK | rx 03 ETX*
+[10:04:08.238][I][nibe:617]: ex 00FA @1888074839 | tx 06 ACK | rx 03 ETX*
+[10:04:08.338][I][nibe:617]: ex 00F9 @1888087737 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:04:08.359][I][nibe:617]: ex 00F5 @1888196555 | rx 06 ACK | rx 000A 55[41 23] | rx 06 ACK | rx 03 ETX*
+[10:04:08.364][I][nibe:617]: ex 00F9 @1888206118 | rx 06 ACK | rx 03 ETX*
+[10:04:08.375][I][nibe:617]: ex 00FA @1888209588 | tx 06 ACK | rx 03 ETX*
+[10:04:08.410][I][nibe:617]: ex 00F9 @1888226244 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:04:08.415][I][nibe:617]: ex 00F9 @1888265056 | rx 06 ACK | rx 03 ETX*
+[10:04:08.430][I][nibe:617]: ex 00FA @1888268658 | tx 06 ACK | rx 03 ETX*
+[10:04:08.514][I][nibe:617]: ex 00F9 @1888280559 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:04:08.515][I][nibe:617]: ex 00F9 @1888362989 | rx 06 ACK | rx 03 ETX*
+[10:04:08.534][I][nibe:617]: ex 00FA @1888366624 | tx 06 ACK | rx 03 ETX*
+[10:04:08.562][I][nibe:617]: ex 00F9 @1888385149 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:04:08.581][I][nibe:617]: ex 00F9 @1888423723 | rx 06 ACK | rx 03 ETX*
+[10:04:08.601][I][nibe:617]: ex 00FA @1888427357 | tx 06 ACK | rx 03 ETX*
+[10:04:08.636][I][nibe:617]: ex 00F9 @1888450506 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:04:08.641][I][nibe:617]: ex 00F9 @1888489582 | rx 06 ACK | rx 03 ETX*
+[10:04:08.655][I][nibe:617]: ex 00FA @1888493216 | tx 06 ACK | rx 03 ETX*
+[10:04:08.690][I][nibe:617]: ex 00F9 @1888505861 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:04:08.696][I][nibe:617]: ex 00F9 @1888543511 | rx 06 ACK | rx 03 ETX*
+[10:04:08.713][I][nibe:617]: ex 00FA @1888547145 | tx 06 ACK | rx 03 ETX*
+[10:04:08.745][I][nibe:617]: ex 00F9 @1888560521 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:04:08.747][I][nibe:617]: ex 00F9 @1888599149 | rx 06 ACK | rx 03 ETX*
+[10:04:08.766][I][nibe:617]: ex 00FA @1888602751 | tx 06 ACK | rx 03 ETX*
+[10:04:08.801][I][nibe:617]: ex 00F9 @1888616548 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:04:08.901][I][nibe:617]: ex 00F1 @1888659058 | rx 06 ACK | rx 000A A1[19] | rx 06 ACK | rx 03 ETX*
+[10:04:08.902][I][nibe:617]: ex 00F5 @1888752076 | rx 06 ACK | rx 000A 55[41 23] | rx 06 ACK | rx 03 ETX*
+[10:04:08.922][I][nibe:617]: ex 00F9 @1888761418 | rx 06 ACK | rx 03 ETX*
+[10:04:08.941][I][nibe:617]: ex 00FA @1888764891 | tx 06 ACK | rx 03 ETX*
+[10:04:08.976][I][nibe:617]: ex 00F9 @1888791574 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:04:08.979][I][nibe:617]: ex 00F9 @1888830563 | rx 06 ACK | rx 03 ETX*
+[10:04:08.997][I][nibe:617]: ex 00FA @1888834197 | tx 06 ACK | rx 03 ETX*
+[10:04:09.037][I][nibe:617]: ex 00F9 @1888847569 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:04:09.051][I][nibe:617]: ex 00F9 @1888886098 | rx 06 ACK | rx 03 ETX*
+[10:04:09.052][I][nibe:617]: ex 00FA @1888889700 | tx 06 ACK | rx 03 ETX*
+[10:04:09.087][I][nibe:617]: ex 00F9 @1888902270 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:04:09.094][I][nibe:617]: ex 00F9 @1888939982 | rx 06 ACK | rx 03 ETX*
+[10:04:09.114][I][nibe:617]: ex 00FA @1888943616 | tx 06 ACK | rx 03 ETX*
+[10:04:09.144][I][nibe:617]: ex 00F9 @1888957773 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:04:09.149][I][nibe:617]: ex 00F9 @1888995485 | rx 06 ACK | rx 03 ETX*
+[10:04:09.163][I][nibe:617]: ex 00FA @1888999119 | tx 06 ACK | rx 03 ETX*
+[10:04:09.199][I][nibe:617]: ex 00F9 @1889013621 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:04:09.201][I][nibe:617]: ex 00F9 @1889052819 | rx 06 ACK | rx 03 ETX*
+[10:04:09.244][I][nibe:617]: ex 00FA @1889056450 | tx 06 ACK | rx 03 ETX*
+[10:04:09.320][I][nibe:617]: ex 00F9 @1889070756 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:04:09.341][I][nibe:617]: ex 00F5 @1889178208 | rx 06 ACK | rx 000A 55[41 23] | rx 06 ACK | rx 03 ETX*
+[10:04:09.341][I][nibe:617]: ex 00F9 @1889187504 | rx 06 ACK | rx 03 ETX*
+[10:04:09.360][I][nibe:617]: ex 00FA @1889191139 | tx 06 ACK | rx 03 ETX*
+[10:04:09.394][I][nibe:617]: ex 00F9 @1889209812 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:04:09.399][I][nibe:617]: ex 00F9 @1889248177 | rx 06 ACK | rx 03 ETX*
+[10:04:09.416][I][nibe:617]: ex 00FA @1889251808 | tx 06 ACK | rx 03 ETX*
+[10:04:09.499][I][nibe:617]: ex 00F9 @1889264510 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:04:09.506][I][nibe:617]: ex 00F9 @1889346200 | rx 06 ACK | rx 03 ETX*
+[10:04:09.517][I][nibe:617]: ex 00FA @1889349802 | tx 06 ACK | rx 03 ETX*
+[10:04:09.552][I][nibe:617]: ex 00F9 @1889368164 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:04:09.558][I][nibe:617]: ex 00F9 @1889406976 | rx 06 ACK | rx 03 ETX*
+[10:04:09.572][I][nibe:617]: ex 00FA @1889410479 | tx 06 ACK | rx 03 ETX*
+[10:04:09.576][I][nibe:1057]: bus: frames ok=1150788 bad=109 polls_own=848924 other=1887934 tx=935375 txref=26404 replydrop=0 gaps=0 echoes=0 anomalies=531 wire_drop=0
+[10:04:09.576][I][nibe:1060]: bus health: frm_err=33 par_err=10106711 gl=373 min_rx_delta=474 us
+[10:04:09.607][I][nibe:617]: ex 00F9 @1889422586 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:04:09.612][I][nibe:617]: ex 00F9 @1889460641 | rx 06 ACK | rx 03 ETX*
+[10:04:09.626][I][nibe:617]: ex 00FA @1889464275 | tx 06 ACK | rx 03 ETX*
+[10:04:09.662][I][nibe:617]: ex 00F9 @1889476813 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:04:09.667][I][nibe:617]: ex 00F9 @1889514360 | rx 06 ACK | rx 03 ETX*
+[10:04:09.682][I][nibe:617]: ex 00FA @1889517991 | tx 06 ACK | rx 03 ETX*
+[10:04:09.688][S][sensor]: 'Frames OK' >> 1150788 
+[10:04:09.688][S][sensor]: 'Frames bad checksum' >> 109 
+[10:04:09.689][S][sensor]: 'Polls to display' >> 848924 
+[10:04:09.689][S][sensor]: 'Anomalies' >> 531 
+[10:04:09.723][I][nibe:617]: ex 00F9 @1889532552 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:04:09.728][I][nibe:617]: ex 00F9 @1889571676 | rx 06 ACK | rx 03 ETX*
+[10:04:09.741][I][nibe:617]: ex 00FA @1889575278 | tx 06 ACK | rx 03 ETX*
+[10:04:09.777][I][nibe:617]: ex 00F9 @1889591473 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:04:09.878][I][nibe:617]: ex 00F1 @1889633478 | rx 06 ACK | rx 000A A1[19] | rx 06 ACK | rx 03 ETX*
+[10:04:09.884][I][nibe:617]: ex 00F5 @1889726438 | rx 06 ACK | rx 000A 55[41 23] | rx 06 ACK | rx 03 ETX*
+[10:04:09.884][I][nibe:617]: ex 00F9 @1889735689 | rx 06 ACK | rx 03 ETX*
+[10:04:09.897][I][nibe:617]: ex 00FA @1889739324 | tx 06 ACK | rx 03 ETX*
+[10:04:09.932][I][nibe:617]: ex 00F9 @1889748282 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:04:09.941][I][nibe:617]: ex 00F9 @1889786171 | rx 06 ACK | rx 03 ETX*
+[10:04:09.955][I][nibe:617]: ex 00FA @1889789805 | tx 06 ACK | rx 03 ETX*
+[10:04:09.988][I][nibe:617]: ex 00F9 @1889802462 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:04:09.994][I][nibe:617]: ex 00F9 @1889839980 | rx 06 ACK | rx 03 ETX*
+[10:04:10.008][I][nibe:617]: ex 00FA @1889843615 | tx 06 ACK | rx 03 ETX*
+[10:04:10.042][I][nibe:617]: ex 00F9 @1889857643 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:04:10.044][I][nibe:617]: ex 00F9 @1889895651 | rx 06 ACK | rx 03 ETX*
+[10:04:10.063][I][nibe:617]: ex 00FA @1889899256 | tx 06 ACK | rx 03 ETX*
+[10:04:10.099][I][nibe:617]: ex 00F9 @1889913536 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:04:10.105][I][nibe:617]: ex 00F9 @1889951247 | rx 06 ACK | rx 03 ETX*
+[10:04:10.118][I][nibe:617]: ex 00FA @1889954881 | tx 06 ACK | rx 03 ETX*
+[10:04:10.153][I][nibe:617]: ex 00F9 @1889968430 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:04:10.159][I][nibe:617]: ex 00F9 @1890006843 | rx 06 ACK | rx 03 ETX*
+[10:04:10.173][I][nibe:617]: ex 00FA @1890010474 | tx 06 ACK | rx 03 ETX*
+[10:04:10.208][I][nibe:617]: ex 00F9 @1890023756 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:04:10.213][I][nibe:617]: ex 00F9 @1890062420 | rx 06 ACK | rx 03 ETX*
+[10:04:10.234][I][nibe:617]: ex 00FA @1890066022 | tx 06 ACK | rx 03 ETX*
+[10:04:10.398][I][nibe:617]: ex 00F9 @1890078503 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:04:10.459][I][nibe:617]: ex 00F9 @1890255583 | rx 06 ACK | rx 03 ETX*
+[10:04:10.494][I][nibe:617]: ex 41C9 @1890312083 | rx 06 ACK | rx 000A 71[00] | rx 05 ENQ* | rx 06 ACK | rx 41C9 71[02 00 00 2D A0 00 00 40 42 1E 01 0A 05 00 32 EC] | rx 06 ACK | rx 03 ETX
+[10:04:10.531][D][nibe:838]: F2025 sensor block (word0..4: 5.1 5.8 17.2 16.2 24.9)
+[10:04:10.537][I][nibe:617]: ex 41C9 @1890346978 | rx 06 ACK | rx 000A 65[00] | rx 05 ENQ* | rx 06 ACK | rx 41C9 65[33 00 3A 00 AC 00 A2 00 F9 00 00 40 08 5A 01 80 BA 01 20] | rx 06 ACK | rx 03 ETX
+[10:04:10.550][I][nibe:876]: register 0x11 answer: 00 
+[10:04:10.557][I][nibe:617]: ex 41C9 @1890384184 | rx 06 ACK | rx 000A 72[05 11] | rx 05 ENQ* | rx 06 ACK | rx 41C9 72[00] | rx 06 ACK | rx 03 ETX
+[10:04:10.570][I][nibe:617]: ex 00F9 @1890407583 | rx 06 ACK | rx 03 ETX*
+[10:04:10.576][I][nibe:617]: ex 00F9 @1890419355 | rx 06 ACK | rx 03 ETX*
+[10:04:10.590][I][nibe:617]: ex 00F9 @1890431661 | rx 06 ACK | rx 03 ETX*
+[10:04:10.614][I][nibe:617]: ex 00F9 @1890444171 | rx 06 ACK | rx 000A 50[00 00 80] | rx 06 ACK | rx 03 ETX*
+[10:04:10.638][I][nibe:617]: ex 00FA @1890475483 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[10:04:10.689][I][nibe:617]: ex 00FA @1890495183 | tx 06 ACK | rx 000A 50[00 00 80] | tx 06 ACK | rx 03 ETX*
+[10:04:10.691][I][nibe:617]: ex 00F5 @1890541785 | rx 06 ACK | rx 000A 55[41 23] | rx 06 ACK | rx 03 ETX*
+[10:04:10.710][I][nibe:617]: ex 00F9 @1890551034 | rx 06 ACK | rx 03 ETX*
+[10:04:10.729][I][nibe:617]: ex 00FA @1890555634 | tx 06 ACK | rx 03 ETX*
+[10:04:10.764][I][nibe:617]: ex 00F9 @1890579658 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:04:10.768][S][text_sensor]: 'Compressor state' >> 'off'
+[10:04:10.768][S][text_sensor]: 'Display row 1 (symbols, hex)' >> '00 00 80 '
+[10:04:10.785][I][nibe:617]: ex 00F1 @1890622216 | rx 06 ACK | rx 000A A1[19] | rx 06 ACK | rx 03 ETX*
+[10:04:10.854][I][nibe:617]: ex 00F9 @1890641061 | rx 06 ACK | rx 000A 51[    50.5.C] | rx 06 ACK | rx 03 ETX*
+[10:04:10.904][I][nibe:617]: ex 00F9 @1890709256 | rx 06 ACK | rx 03 ETX*
+[10:04:10.989][I][nibe:617]: ex 00F9 @1890754117 | rx 06 ACK | rx 000A 53[1.0            15:03] | rx 06 ACK | rx 03 ETX*
+[10:04:11.059][I][nibe:617]: ex 00F9 @1890835717 | rx 06 ACK | rx 000A 52[Varmvattentemperatur] | rx 06 ACK | rx 03 ETX*
+[10:04:11.107][I][nibe:617]: ex 00FA @1890916766 | tx 06 ACK | rx 000A 51[ 14.7(18.0).C] | tx 06 ACK | rx 03 ETX*
+[10:04:11.126][I][nibe:617]: ex 00FA @1890958044 | tx 06 ACK | rx 03 ETX*
+[10:04:11.178][S][text_sensor]: 'Display row 2' >> ' 14.7(18.0)°C'
+[10:04:11.178][S][text_sensor]: 'Display row 4' >> '6.0            15:03'
+[10:04:11.197][I][nibe:617]: ex 00FA @1890981807 | tx 06 ACK | rx 000A 53[6.0            15:03] | tx 06 ACK | rx 03 ETX*
+[10:04:11.316][I][nibe:617]: ex 00FA @1891046595 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[10:04:11.331][I][nibe:617]: ex 00F5 @1891168319 | rx 06 ACK | rx 000A 55[41 23] | rx 06 ACK | rx 03 ETX*
+[10:04:11.333][I][nibe:617]: ex 00F9 @1891177567 | rx 06 ACK | rx 03 ETX*
+[10:04:11.339][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[10:04:11.359][I][nibe:617]: ex 00FA @1891182554 | tx 06 ACK | rx 03 ETX*
+[10:04:11.426][I][nibe:617]: ex 00F9 @1891202727 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:04:11.445][I][nibe:617]: ex 00F9 @1891285026 | rx 06 ACK | rx 03 ETX*
+[10:04:11.453][I][nibe:617]: ex 00FA @1891302801 | tx 06 ACK | rx 03 ETX*
+[10:04:11.495][I][nibe:617]: ex 00F9 @1891314419 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:04:11.500][I][nibe:617]: ex 00F9 @1891352890 | rx 06 ACK | rx 03 ETX*
+[10:04:11.516][I][nibe:617]: ex 00FA @1891356315 | tx 06 ACK | rx 03 ETX*
+[10:04:11.554][I][nibe:617]: ex 00F9 @1891365618 | rx 06 ACK | rx 000A FF[] | rx 06 ACK | rx 03 ETX*
+[10:04:11.559][I][nibe:617]: ex 00F9 @1891403133 | rx 06 ACK | rx 03 ETX*
+[10:04:11.573][I][nibe:617]: ex 00FA @1891406619 | tx 06 ACK | rx 03 ETX*

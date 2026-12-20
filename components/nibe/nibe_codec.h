@@ -3,6 +3,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include <string>
+
 #include "nibe_protocol.h"
 
 // Decode and encode helpers over a frame view — no ESPHome, so they unit-test
@@ -18,6 +20,11 @@ struct FrameView {
   const uint8_t* data;
   uint8_t len;
 };
+
+/// Decode a NUL-padded Latin-1 display row to the UTF-8 bytes used by
+/// ScreenState and entities. Conversion stops at the first NUL; a null input
+/// produces an empty string.
+std::string latin1_to_utf8(const uint8_t* data, size_t len);
 
 /// Row-1 symbol-strip annunciators (cmd 0x50). These are the panel's
 /// indicators, not a plant model.
@@ -67,6 +74,20 @@ float celsius_from_tenths(int16_t raw);
 /// is too short.
 bool f2025_register(const FrameView& f, uint8_t offset, bool is_signed,
                     float scale, float* value);
+
+/// RE 10 empirical LOWER-BRANCH inverse (docs/re10-temperature-encoding.md):
+/// rounded linear interpolation of a dense capture-derived lookup table, not an
+/// exact firmware transfer law. Input is tenths of a degree; the observed
+/// numeric range is -79.0..88.7 C. False outside that range or for a null
+/// output; input is never clamped. Duplicate temperatures return the lowest
+/// count.
+bool re10_count_from_tenths(int16_t celsius_tenths, uint16_t* count);
+/// Build `[id, relay, count_hi, count_lo]` for either RE 10 report path. False
+/// when the temperature is outside the empirical range or `out` is null; `out`
+/// is written only on success.
+bool re10_encode_report(int16_t celsius_tenths, uint8_t id, uint8_t relay,
+                        uint8_t out[4]);
+
 /// 0x72 request payload `05 <reg>`; false when the frame is not a register
 /// request.
 bool parse_register_request(const FrameView& f, uint8_t* reg);
@@ -88,12 +109,18 @@ class RegisterPairing {
   /// A poll opens an exchange; a poll to another node closes the pending
   /// pairing.
   void poll(uint16_t node) {
-    if (node != this->node_) this->valid_ = false;
+    if (node != this->node_) {
+      this->valid_ = false;
+    }
   }
   /// True (and yields the register) when this frame is that node's answer.
   bool answer(const FrameView& f, uint8_t* reg) const {
-    if (!this->valid_ || !is_register_answer(f, this->node_)) return false;
-    if (reg != nullptr) *reg = this->reg_;
+    if (!this->valid_ || !is_register_answer(f, this->node_)) {
+      return false;
+    }
+    if (reg != nullptr) {
+      *reg = this->reg_;
+    }
     return true;
   }
 

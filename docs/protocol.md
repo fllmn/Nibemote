@@ -83,6 +83,10 @@ master polls the slot at boot and in steady state (~0.6 s cadence). A node
 answering there with panel grammar gets the row pushes (0x50-0x53) and 0x33
 one-shot notifications in its slot, and its cmd-0x40 key/knob frames are
 granted; row 2 uses the temperature format `-----(<setpoint>).C`.
+Known IDs 0x03, 0x05 and 0x06 carry
+`[id, setpoint/knob, measured_hi, measured_lo]`. The last two bytes are a
+big-endian measured-field count. Menu 6.0 renders actual room temperature
+first and the setpoint in parenthesis.
 
 ## The clock
 

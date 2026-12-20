@@ -35,6 +35,23 @@ int main() {
           0);  // too small
   }
 
+  // --- display rows: Latin-1 bytes become UTF-8 and the first NUL ends the row
+  // ---
+  {
+    const uint8_t row[] = {'A', 0xB0, 'C', 0x00, 'X'};
+    const std::string text = latin1_to_utf8(row, sizeof(row));
+    CHECK(text.size() == 4);
+    CHECK((uint8_t)text[0] == 0x41);
+    CHECK((uint8_t)text[1] == 0xC2 && (uint8_t)text[2] == 0xB0);  // degree sign
+    CHECK((uint8_t)text[3] == 0x43);
+    CHECK(latin1_to_utf8(nullptr, 0).empty());
+
+    const uint8_t highest[] = {0xFF};
+    const std::string utf8 = latin1_to_utf8(highest, sizeof(highest));
+    CHECK(utf8.size() == 2);
+    CHECK((uint8_t)utf8[0] == 0xC3 && (uint8_t)utf8[1] == 0xBF);
+  }
+
   // --- F2025 sensor block: 19 bytes, signed LE words ---
   {
     const uint8_t block[19] = {0xBA, 0xFF, 0x0A, 0x00, 0x64, 0x00, 0x11,
@@ -196,6 +213,68 @@ int main() {
     CHECK(panel_register_value(0x41, &reg) && reg == 0x00);
     CHECK(!panel_register_value(0x3F, &reg));
     CHECK(!panel_register_value(0xC0, &reg));
+  }
+
+  // --- RE 10 dense lower-branch inverse: captures, interpolation, and safety
+  // bounds ---
+  {
+    uint16_t count = 0;
+    CHECK(re10_count_from_tenths(180, &count) && count == 0x01DE);
+    const struct {
+      int16_t tenths;
+      uint16_t count;
+    } anchors[] = {
+        {887, 0x0018},  // warm endpoint: captured 88.7 C
+        {860, 0x0024},  // dense capture: 86.0 C
+        {404, 0x0100},  // captured 40.4 C
+        {215, 0x01B6},  // dense capture: 21.5 C
+        {294, 0x015F},  // duplicate 29.4 C: deterministic lowest count
+        {280, 0x0170},  // duplicate 28.0 C: deterministic lowest count
+        {181, 0x01DC},  // duplicate 18.1 C: deterministic lowest count
+        {179, 0x01DF},  // duplicate 17.9 C: deterministic lowest count
+        {176, 0x01E3},  // duplicate 17.6 C: deterministic lowest count
+        {154, 0x01FF},  // duplicate 15.4 C: deterministic lowest count
+        {140, 0x0210},  // captured 14.0 C
+        {-16, 0x02C9},  // 0x02C7/-1.5 C + round(3 * 1 / 2) toward 0x02CA/-1.7 C
+        {-104, 0x0320},  // captured -10.4 C
+        {-499, 0x03E0},  // captured -49.9 C
+        {-790, 0x03EF},  // cold endpoint: captured -79.0 C
+    };
+    for (const auto& anchor : anchors) {
+      count = 0;
+      CHECK(re10_count_from_tenths(anchor.tenths, &count) &&
+            count == anchor.count);
+    }
+    uint16_t previous = 0x03EF;
+    for (int16_t tenths = -790; tenths <= 887; tenths++) {
+      uint16_t current = 0;
+      CHECK(re10_count_from_tenths(tenths, &current));
+      CHECK(current >= 0x0018 && current <= 0x03EF);
+      CHECK(current <=
+            previous);  // increasing temperature never increases the count
+      previous = current;
+    }
+
+    uint8_t data[4] = {0};
+    CHECK(re10_encode_report(180, 0x05, 0x67, data));
+    CHECK(data[0] == 0x05 && data[1] == 0x67 && data[2] == 0x01 &&
+          data[3] == 0xDE);
+    CHECK(re10_encode_report(215, 0x05, 0x67, data));
+    CHECK(data[0] == 0x05 && data[1] == 0x67 && data[2] == 0x01 &&
+          data[3] == 0xB6);
+
+    count = 0x1234;
+    CHECK(!re10_count_from_tenths(888, &count) &&
+          count == 0x1234);  // above 88.7 C
+    CHECK(!re10_count_from_tenths(-791, &count) &&
+          count == 0x1234);  // below -79.0 C
+    CHECK(!re10_count_from_tenths(180, nullptr));
+    const uint8_t sentinel[4] = {0xAA, 0xBB, 0xCC, 0xDD};
+    uint8_t invalid[4] = {0xAA, 0xBB, 0xCC, 0xDD};
+    CHECK(!re10_encode_report(888, 0x05, 0x67, invalid));
+    CHECK(std::memcmp(invalid, sentinel, sizeof(invalid)) ==
+          0);  // failure writes nothing
+    CHECK(!re10_encode_report(180, 0x05, 0x67, nullptr));
   }
 
   // --- D4 clock answer: BCD yy mm dd hh mm ss + tail ---

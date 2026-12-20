@@ -1,0 +1,1574 @@
+# RE 10 targeted low-region scan and EF-island discovery (2026-12-19)
+
+## Method
+- Menu 6.0, actual first/setpoint parenthesis; payload [05,67,third,fourth].
+- Twenty-one targeted counts, ten seconds each, with raw 05 67 84 00 restoration
+  after every candidate. All 21 restorations passed; process exited 0.
+- The normal 5-second 05 67 84 00 volunteer remained active. Ten-second summary
+  windows can miss a lagged candidate repaint; the filtered raw logs below are
+  authoritative where the summary and raw timing differ.
+
+## Result
+- 00 EF -> 43.0(18.0), repeated in the raw candidate window.
+- 01 EF -> 16.7(18.0), repeated in the raw candidate window.
+- 10 00/10 FF through 60 00/60 FF dashed. Raw timing also shows 70 EF dashed
+  although its short summary captured only baseline. 7F 00, 7F EF, 7F FF,
+  80 EF and 83 EF dashed.
+- 84 EF captured only 14.7 baseline repaints; its candidate-specific response is
+  INCONCLUSIVE, not a passed positive control.
+- These two low EF values disprove a global `u >= 0x8400` rendering rule and
+  reveal a separate low-count render island. They do not by themselves identify
+  the transfer law or prove that the field is absolute rather than compensation.
+
+## Raw summary
+phase	candidate	expected_payload	observed_wire_payloads	row2_values	restored	status	error
+low-regions	00EF	05 67 00 EF	["05 67 00 EF", "05 67 84 00"]	["43.0(18.0)°C"]	true	ok	
+low-regions	01EF	05 67 01 EF	["05 67 01 EF", "05 67 84 00"]	["16.7(18.0)°C"]	true	ok	
+low-regions	1000	05 67 10 00	["05 67 10 00", "05 67 84 00"]	["-----(18.0)°C", "14.7(18.0)°C"]	true	ok	
+low-regions	10FF	05 67 10 FF	["05 67 10 FF", "05 67 84 00"]	["-----(18.0)°C"]	true	ok	
+low-regions	2000	05 67 20 00	["05 67 20 00", "05 67 84 00"]	["-----(18.0)°C"]	true	ok	
+low-regions	20FF	05 67 20 FF	["05 67 20 FF", "05 67 84 00"]	["-----(18.0)°C"]	true	ok	
+low-regions	3000	05 67 30 00	["05 67 30 00", "05 67 84 00"]	["14.7(18.0)°C", "-----(18.0)°C"]	true	ok	
+low-regions	30FF	05 67 30 FF	["05 67 30 FF", "05 67 84 00"]	["14.7(18.0)°C", "-----(18.0)°C"]	true	ok	
+low-regions	4000	05 67 40 00	["05 67 40 00", "05 67 84 00"]	["-----(18.0)°C", "14.7(18.0)°C"]	true	ok	
+low-regions	40FF	05 67 40 FF	["05 67 40 FF", "05 67 84 00"]	["-----(18.0)°C"]	true	ok	
+low-regions	5000	05 67 50 00	["05 67 50 00", "05 67 84 00"]	["-----(18.0)°C"]	true	ok	
+low-regions	50FF	05 67 50 FF	["05 67 50 FF", "05 67 84 00"]	["-----(18.0)°C", "14.7(18.0)°C"]	true	ok	
+low-regions	6000	05 67 60 00	["05 67 60 00", "05 67 84 00"]	["-----(18.0)°C"]	true	ok	
+low-regions	60FF	05 67 60 FF	["05 67 60 FF", "05 67 84 00"]	["-----(18.0)°C"]	true	ok	
+low-regions	70EF	05 67 70 EF	["05 67 70 EF", "05 67 84 00"]	["14.7(18.0)°C"]	true	ok	
+low-regions	7F00	05 67 7F 00	["05 67 7F 00", "05 67 84 00"]	["14.7(18.0)°C", "-----(18.0)°C"]	true	ok	
+low-regions	7FEF	05 67 7F EF	["05 67 7F EF", "05 67 84 00"]	["-----(18.0)°C"]	true	ok	
+low-regions	7FFF	05 67 7F FF	["05 67 7F FF", "05 67 84 00"]	["-----(18.0)°C"]	true	ok	
+low-regions	80EF	05 67 80 EF	["05 67 80 EF", "05 67 84 00"]	["-----(18.0)°C"]	true	ok	
+low-regions	83EF	05 67 83 EF	["05 67 83 EF", "05 67 84 00"]	["-----(18.0)°C"]	true	ok	
+low-regions	84EF	05 67 84 EF	["05 67 84 EF", "05 67 84 00"]	["14.7(18.0)°C"]	true	ok	
+
+## Filtered wire/display evidence
+
+### 00EF
+# status=ok error=
+[09:13:01.852][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 00 EF 33  (armed experiment)
+[09:13:01.897][I][nibe:617]: ex 00FA @3116720849 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 00 EF] | rx 06 ACK | tx 03 ETX
+[09:13:01.970][I][nibe:617]: ex 00FA @3116795424 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:13:02.896][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 00 EF 33  (armed experiment)
+[09:13:02.954][I][nibe:617]: ex 00FA @3117782497 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 00 EF] | rx 06 ACK | tx 03 ETX
+[09:13:03.709][I][nibe:617]: ex 00F9 @3118476725 | rx 06 ACK | rx 000A 51[    51.7.C] | rx 06 ACK | rx 03 ETX*
+[09:13:03.827][I][nibe:617]: ex 00F9 @3118590074 | rx 06 ACK | rx 000A 53[1.0            14:12] | rx 06 ACK | rx 03 ETX*
+[09:13:03.912][I][nibe:617]: ex 00F9 @3118671690 | rx 06 ACK | rx 000A 52[Varmvattentemperatur] | rx 06 ACK | rx 03 ETX*
+[09:13:03.932][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 00 EF 33  (armed experiment)
+[09:13:03.968][I][nibe:617]: ex 00FA @3118752746 | tx 06 ACK | rx 000A 51[ 43.0(18.0).C] | tx 06 ACK | rx 03 ETX*
+[09:13:03.987][I][nibe:617]: ex 00FA @3118803430 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 00 EF] | rx 06 ACK | tx 03 ETX
+[09:13:04.042][S][text_sensor]: 'Display row 2' >> ' 43.0(18.0)°C'
+[09:13:04.042][S][text_sensor]: 'Display row 4' >> '6.0            14:12'
+[09:13:04.061][I][nibe:617]: ex 00FA @3118849365 | tx 06 ACK | rx 000A 53[6.0            14:12] | tx 06 ACK | rx 03 ETX*
+[09:13:04.179][I][nibe:617]: ex 00FA @3118898340 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[09:13:04.203][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[09:13:04.967][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 00 EF 33  (armed experiment)
+[09:13:05.078][I][nibe:617]: ex 00FA @3119899308 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 00 EF] | rx 06 ACK | tx 03 ETX
+[09:13:06.007][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 00 EF 33  (armed experiment)
+[09:13:06.096][I][nibe:617]: ex 00FA @3120921378 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 00 EF] | rx 06 ACK | tx 03 ETX
+[09:13:07.048][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 00 EF 33  (armed experiment)
+[09:13:07.070][I][nibe:617]: ex 00FA @3121873732 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:13:07.089][I][nibe:617]: ex 00FA @3121907275 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 00 EF] | rx 06 ACK | tx 03 ETX
+[09:13:08.092][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 00 EF 33  (armed experiment)
+[09:13:08.199][I][nibe:617]: ex 00FA @3123027481 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 00 EF] | rx 06 ACK | tx 03 ETX
+[09:13:08.981][I][nibe:617]: ex 00F9 @3123747259 | rx 06 ACK | rx 000A 51[    51.7.C] | rx 06 ACK | rx 03 ETX*
+[09:13:09.098][I][nibe:617]: ex 00F9 @3123860853 | rx 06 ACK | rx 000A 53[1.0            14:12] | rx 06 ACK | rx 03 ETX*
+[09:13:09.127][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 00 EF 33  (armed experiment)
+[09:13:09.231][I][nibe:617]: ex 00F9 @3123942333 | rx 06 ACK | rx 000A 52[Varmvattentemperatur] | rx 06 ACK | rx 03 ETX*
+[09:13:09.248][I][nibe:617]: ex 00FA @3124067573 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 00 EF] | rx 06 ACK | tx 03 ETX
+[09:13:09.299][I][nibe:617]: ex 00FA @3124097852 | tx 06 ACK | rx 000A 51[ 43.0(18.0).C] | tx 06 ACK | rx 03 ETX*
+[09:13:09.372][I][nibe:617]: ex 00FA @3124161051 | tx 06 ACK | rx 000A 53[6.0            14:12] | tx 06 ACK | rx 03 ETX*
+[09:13:09.378][S][text_sensor]: 'Display row 2' >> ' 43.0(18.0)°C'
+[09:13:09.378][S][text_sensor]: 'Display row 4' >> '6.0            14:12'
+[09:13:09.489][I][nibe:617]: ex 00FA @3124210341 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[09:13:09.493][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[09:13:10.164][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 00 EF 33  (armed experiment)
+[09:13:10.209][I][nibe:617]: ex 00FA @3125035952 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 00 EF] | rx 06 ACK | tx 03 ETX
+[09:13:11.201][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 00 EF 33  (armed experiment)
+[09:13:11.244][I][nibe:617]: ex 00FA @3126065090 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 00 EF] | rx 06 ACK | tx 03 ETX
+[09:13:12.106][I][nibe:617]: ex 00FA @3126933361 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:13:13.024][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[09:13:13.080][I][nibe:617]: ex 00FA @3127903429 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:13:14.063][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[09:13:14.239][I][nibe:617]: ex 00FA @3129069258 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:13:14.452][I][nibe:617]: ex 00F9 @3129228083 | rx 06 ACK | rx 000A 51[    51.7.C] | rx 06 ACK | rx 03 ETX*
+[09:13:14.588][I][nibe:617]: ex 00F9 @3129341110 | rx 06 ACK | rx 000A 53[1.0            14:12] | rx 06 ACK | rx 03 ETX*
+[09:13:14.658][I][nibe:617]: ex 00F9 @3129422713 | rx 06 ACK | rx 000A 52[Varmvattentemperatur] | rx 06 ACK | rx 03 ETX*
+[09:13:14.715][I][nibe:617]: ex 00FA @3129503765 | tx 06 ACK | rx 000A 51[ 14.7(18.0).C] | tx 06 ACK | rx 03 ETX*
+[09:13:14.778][I][nibe:617]: ex 00FA @3129568803 | tx 06 ACK | rx 000A 53[6.0            14:12] | tx 06 ACK | rx 03 ETX*
+[09:13:14.783][S][text_sensor]: 'Display row 2' >> ' 14.7(18.0)°C'
+[09:13:14.783][S][text_sensor]: 'Display row 4' >> '6.0            14:12'
+[09:13:14.926][I][nibe:617]: ex 00FA @3129617320 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[09:13:14.927][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[09:13:15.107][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[09:13:15.181][I][nibe:617]: ex 00FA @3130000670 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:13:16.150][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[09:13:16.204][I][nibe:617]: ex 00FA @3131031090 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:13:17.066][I][nibe:617]: ex 00FA @3131889937 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:13:17.188][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[09:13:17.263][I][nibe:617]: ex 00FA @3132075795 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:13:18.231][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[09:13:18.307][I][nibe:617]: ex 00FA @3133122188 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:13:19.835][I][nibe:617]: ex 00F9 @3134598793 | rx 06 ACK | rx 000A 51[    51.7.C] | rx 06 ACK | rx 03 ETX*
+[09:13:19.999][I][nibe:617]: ex 00F9 @3134756204 | rx 06 ACK | rx 000A 53[1.0            14:12] | rx 06 ACK | rx 03 ETX*
+[09:13:20.083][I][nibe:617]: ex 00F9 @3134837820 | rx 06 ACK | rx 000A 52[Varmvattentemperatur] | rx 06 ACK | rx 03 ETX*
+[09:13:20.129][I][nibe:617]: ex 00FA @3134918988 | tx 06 ACK | rx 000A 51[ 14.7(18.0).C] | tx 06 ACK | rx 03 ETX*
+[09:13:20.206][I][nibe:617]: ex 00FA @3134990445 | tx 06 ACK | rx 000A 53[6.0            14:12] | tx 06 ACK | rx 03 ETX*
+[09:13:20.211][S][text_sensor]: 'Display row 2' >> ' 14.7(18.0)°C'
+[09:13:20.212][S][text_sensor]: 'Display row 4' >> '6.0            14:12'
+[09:13:20.325][I][nibe:617]: ex 00FA @3135045332 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[09:13:20.327][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[09:13:22.030][I][nibe:617]: ex 00FA @3136842432 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+
+### 01EF
+# status=ok error=
+[09:13:22.996][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 01 EF 32  (armed experiment)
+[09:13:23.073][I][nibe:617]: ex 00FA @3137888413 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 01 EF] | rx 06 ACK* | tx 03 ETX
+[09:13:24.040][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 01 EF 32  (armed experiment)
+[09:13:24.117][I][nibe:617]: ex 00FA @3138932510 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 01 EF] | rx 06 ACK* | tx 03 ETX
+[09:13:25.080][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 01 EF 32  (armed experiment)
+[09:13:25.212][I][nibe:617]: ex 00FA @3139987127 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 01 EF] | rx 06 ACK* | tx 03 ETX
+[09:13:25.347][I][nibe:617]: ex 00F9 @3140121243 | rx 06 ACK | rx 000A 51[    51.7.C] | rx 06 ACK | rx 03 ETX*
+[09:13:25.483][I][nibe:617]: ex 00F9 @3140234566 | rx 06 ACK | rx 000A 53[1.0            14:12] | rx 06 ACK | rx 03 ETX*
+[09:13:25.550][I][nibe:617]: ex 00F9 @3140316185 | rx 06 ACK | rx 000A 52[Varmvattentemperatur] | rx 06 ACK | rx 03 ETX*
+[09:13:25.604][I][nibe:617]: ex 00FA @3140397234 | tx 06 ACK | rx 000A 51[ 16.7(18.0).C] | tx 06 ACK | rx 03 ETX*
+[09:13:25.680][I][nibe:617]: ex 00FA @3140463108 | tx 06 ACK | rx 000A 53[6.0            14:12] | tx 06 ACK | rx 03 ETX*
+[09:13:25.683][S][text_sensor]: 'Display row 2' >> ' 16.7(18.0)°C'
+[09:13:25.684][S][text_sensor]: 'Display row 4' >> '6.0            14:12'
+[09:13:25.800][I][nibe:617]: ex 00FA @3140520864 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[09:13:25.802][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[09:13:26.120][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 01 EF 32  (armed experiment)
+[09:13:26.198][I][nibe:617]: ex 00FA @3141013012 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 01 EF] | rx 06 ACK* | tx 03 ETX
+[09:13:26.970][I][nibe:617]: ex 00FA @3141791316 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:13:27.161][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 01 EF 32  (armed experiment)
+[09:13:27.223][I][nibe:617]: ex 00FA @3142037759 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 01 EF] | rx 06 ACK* | tx 03 ETX
+[09:13:28.199][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 01 EF 32  (armed experiment)
+[09:13:28.287][I][nibe:617]: ex 00FA @3143073239 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 01 EF] | rx 06 ACK* | tx 03 ETX
+[09:13:29.231][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 01 EF 32  (armed experiment)
+[09:13:29.341][I][nibe:617]: ex 00FA @3144164843 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 01 EF] | rx 06 ACK* | tx 03 ETX
+[09:13:30.293][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 01 EF 32  (armed experiment)
+[09:13:30.576][I][nibe:617]: ex 00FA @3145406127 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 01 EF] | rx 06 ACK* | tx 03 ETX
+[09:13:30.826][I][nibe:617]: ex 00F9 @3145596656 | rx 06 ACK | rx 000A 51[    51.7.C] | rx 06 ACK | rx 03 ETX*
+[09:13:30.946][I][nibe:617]: ex 00F9 @3145709966 | rx 06 ACK | rx 000A 53[1.0            14:12] | rx 06 ACK | rx 03 ETX*
+[09:13:31.028][I][nibe:617]: ex 00F9 @3145791569 | rx 06 ACK | rx 000A 52[Varmvattentemperatur] | rx 06 ACK | rx 03 ETX*
+[09:13:31.079][I][nibe:617]: ex 00FA @3145872731 | tx 06 ACK | rx 000A 51[ 16.7(18.0).C] | tx 06 ACK | rx 03 ETX*
+[09:13:31.150][I][nibe:617]: ex 00FA @3145940131 | tx 06 ACK | rx 000A 53[6.0            14:12] | tx 06 ACK | rx 03 ETX*
+[09:13:31.153][S][text_sensor]: 'Display row 2' >> ' 16.7(18.0)°C'
+[09:13:31.154][S][text_sensor]: 'Display row 4' >> '6.0            14:12'
+[09:13:31.315][I][nibe:617]: ex 00FA @3145989331 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[09:13:31.316][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[09:13:31.329][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 01 EF 32  (armed experiment)
+[09:13:31.375][I][nibe:617]: ex 00FA @3146189324 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 01 EF] | rx 06 ACK* | tx 03 ETX
+[09:13:31.993][I][nibe:617]: ex 00FA @3146816545 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:13:32.371][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 01 EF 32  (armed experiment)
+[09:13:32.430][I][nibe:617]: ex 00FA @3147249816 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 01 EF] | rx 06 ACK* | tx 03 ETX
+[09:13:34.175][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[09:13:34.316][I][nibe:617]: ex 00FA @3149144730 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:13:35.208][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[09:13:35.284][I][nibe:617]: ex 00FA @3150111474 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:13:36.188][I][nibe:617]: ex 00F9 @3150960764 | rx 06 ACK | rx 000A 51[    51.7.C] | rx 06 ACK | rx 03 ETX*
+[09:13:36.244][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[09:13:36.316][I][nibe:617]: ex 00F9 @3151074091 | rx 06 ACK | rx 000A 53[1.0            14:12] | rx 06 ACK | rx 03 ETX*
+[09:13:36.398][I][nibe:617]: ex 00F9 @3151155690 | rx 06 ACK | rx 000A 52[Varmvattentemperatur] | rx 06 ACK | rx 03 ETX*
+[09:13:36.449][I][nibe:617]: ex 00FA @3151236739 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:13:36.640][I][nibe:617]: ex 00FA @3151266287 | tx 06 ACK | rx 000A 51[ 14.7(18.0).C] | tx 06 ACK | rx 03 ETX*
+[09:13:36.641][I][nibe:617]: ex 00FA @3151330291 | tx 06 ACK | rx 000A 53[6.0            14:12] | tx 06 ACK | rx 03 ETX*
+[09:13:36.641][S][text_sensor]: 'Display row 2' >> ' 14.7(18.0)°C'
+[09:13:36.641][S][text_sensor]: 'Display row 4' >> '6.0            14:12'
+[09:13:36.867][I][nibe:617]: ex 00FA @3151379652 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[09:13:36.868][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[09:13:37.035][I][nibe:617]: ex 00FA @3151856676 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:13:37.284][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[09:13:37.357][I][nibe:617]: ex 00FA @3152177638 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:13:38.319][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[09:13:38.373][I][nibe:617]: ex 00FA @3153175281 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:13:39.361][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[09:13:39.419][I][nibe:617]: ex 00FA @3154239176 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:13:41.799][I][nibe:617]: ex 00F9 @3156572977 | rx 06 ACK | rx 000A 51[    51.7.C] | rx 06 ACK | rx 03 ETX*
+[09:13:41.932][I][nibe:617]: ex 00F9 @3156686210 | rx 06 ACK | rx 000A 53[1.0            14:12] | rx 06 ACK | rx 03 ETX*
+[09:13:42.001][I][nibe:617]: ex 00F9 @3156767813 | rx 06 ACK | rx 000A 52[Varmvattentemperatur] | rx 06 ACK | rx 03 ETX*
+[09:13:42.019][I][nibe:617]: ex 00FA @3156848984 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:13:42.070][I][nibe:617]: ex 00FA @3156868530 | tx 06 ACK | rx 000A 51[ 14.7(18.0).C] | tx 06 ACK | rx 03 ETX*
+[09:13:42.154][I][nibe:617]: ex 00FA @3156932029 | tx 06 ACK | rx 000A 53[6.0            14:12] | tx 06 ACK | rx 03 ETX*
+[09:13:42.155][S][text_sensor]: 'Display row 2' >> ' 14.7(18.0)°C'
+[09:13:42.155][S][text_sensor]: 'Display row 4' >> '6.0            14:12'
+[09:13:42.270][I][nibe:617]: ex 00FA @3156991826 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[09:13:42.272][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+
+### 1000
+# status=ok error=
+[09:13:44.081][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 10 00 CC  (armed experiment)
+[09:13:44.280][I][nibe:617]: ex 00FA @3159104583 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 10 00] | rx 06 ACK | tx 03 ETX
+[09:13:45.116][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 10 00 CC  (armed experiment)
+[09:13:45.264][I][nibe:617]: ex 00FA @3160084428 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 10 00] | rx 06 ACK | tx 03 ETX
+[09:13:46.168][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 10 00 CC  (armed experiment)
+[09:13:46.256][I][nibe:617]: ex 00FA @3161066421 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 10 00] | rx 06 ACK | tx 03 ETX
+[09:13:47.006][I][nibe:617]: ex 00FA @3161819149 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:13:47.114][I][nibe:617]: ex 00F9 @3161895914 | rx 06 ACK | rx 000A 51[    51.7.C] | rx 06 ACK | rx 03 ETX*
+[09:13:47.228][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 10 00 CC  (armed experiment)
+[09:13:47.294][I][nibe:617]: ex 00F9 @3162052958 | rx 06 ACK | rx 000A 53[1.0            14:12] | rx 06 ACK | rx 03 ETX*
+[09:13:47.382][I][nibe:617]: ex 00F9 @3162134561 | rx 06 ACK | rx 000A 52[Varmvattentemperatur] | rx 06 ACK | rx 03 ETX*
+[09:13:47.397][I][nibe:617]: ex 00FA @3162214960 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 10 00] | rx 06 ACK | tx 03 ETX
+[09:13:47.450][I][nibe:617]: ex 00FA @3162245367 | tx 06 ACK | rx 000A 51[-----(18.0).C] | tx 06 ACK | rx 03 ETX*
+[09:13:47.519][I][nibe:617]: ex 00FA @3162308937 | tx 06 ACK | rx 000A 53[6.0            14:12] | tx 06 ACK | rx 03 ETX*
+[09:13:47.523][S][text_sensor]: 'Display row 2' >> '-----(18.0)°C'
+[09:13:47.524][S][text_sensor]: 'Display row 4' >> '6.0            14:12'
+[09:13:47.638][I][nibe:617]: ex 00FA @3162358330 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[09:13:47.640][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[09:13:48.269][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 10 00 CC  (armed experiment)
+[09:13:48.332][I][nibe:617]: ex 00FA @3163155903 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 10 00] | rx 06 ACK | tx 03 ETX
+[09:13:49.315][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 10 00 CC  (armed experiment)
+[09:13:49.381][I][nibe:617]: ex 00FA @3164203390 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 10 00] | rx 06 ACK | tx 03 ETX
+[09:13:50.342][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 10 00 CC  (armed experiment)
+[09:13:50.409][I][nibe:617]: ex 00FA @3165233948 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 10 00] | rx 06 ACK | tx 03 ETX
+[09:13:51.384][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 10 00 CC  (armed experiment)
+[09:13:51.438][I][nibe:617]: ex 00FA @3166257808 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 10 00] | rx 06 ACK | tx 03 ETX
+[09:13:52.013][I][nibe:617]: ex 00FA @3166837152 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:13:52.489][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 10 00 CC  (armed experiment)
+[09:13:52.611][I][nibe:617]: ex 00FA @3167442043 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 10 00] | rx 06 ACK | tx 03 ETX
+[09:13:52.846][I][nibe:617]: ex 00F9 @3167614516 | rx 06 ACK | rx 000A 51[    51.7.C] | rx 06 ACK | rx 03 ETX*
+[09:13:52.964][I][nibe:617]: ex 00F9 @3167728065 | rx 06 ACK | rx 000A 53[1.0            14:13] | rx 06 ACK | rx 03 ETX*
+[09:13:53.047][I][nibe:617]: ex 00F9 @3167809680 | rx 06 ACK | rx 000A 52[Varmvattentemperatur] | rx 06 ACK | rx 03 ETX*
+[09:13:53.098][I][nibe:617]: ex 00FA @3167890888 | tx 06 ACK | rx 000A 51[ 14.7(18.0).C] | tx 06 ACK | rx 03 ETX*
+[09:13:53.169][I][nibe:617]: ex 00FA @3167958990 | tx 06 ACK | rx 000A 53[6.0            14:13] | tx 06 ACK | rx 03 ETX*
+[09:13:53.172][S][text_sensor]: 'Display row 2' >> ' 14.7(18.0)°C'
+[09:13:53.172][S][text_sensor]: 'Display row 4' >> '6.0            14:13'
+[09:13:53.354][I][nibe:617]: ex 00FA @3168008321 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[09:13:53.354][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[09:13:53.529][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 10 00 CC  (armed experiment)
+[09:13:53.607][I][nibe:617]: ex 00FA @3168432552 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 10 00] | rx 06 ACK | tx 03 ETX
+[09:13:55.323][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[09:13:55.377][I][nibe:617]: ex 00FA @3170206015 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:13:56.355][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[09:13:56.408][I][nibe:617]: ex 00FA @3171226064 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:13:57.105][I][nibe:617]: ex 00FA @3171922845 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:13:57.405][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[09:13:57.457][I][nibe:617]: ex 00FA @3172279338 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:13:58.055][I][nibe:617]: ex 00F9 @3172835374 | rx 06 ACK | rx 000A 51[    51.7.C] | rx 06 ACK | rx 03 ETX*
+[09:13:58.190][I][nibe:617]: ex 00F9 @3172948710 | rx 06 ACK | rx 000A 53[1.0            14:13] | rx 06 ACK | rx 03 ETX*
+[09:13:58.274][I][nibe:617]: ex 00F9 @3173030309 | rx 06 ACK | rx 000A 52[Varmvattentemperatur] | rx 06 ACK | rx 03 ETX*
+[09:13:58.326][I][nibe:617]: ex 00FA @3173111365 | tx 06 ACK | rx 000A 51[ 14.7(18.0).C] | tx 06 ACK | rx 03 ETX*
+[09:13:58.393][I][nibe:617]: ex 00FA @3173184824 | tx 06 ACK | rx 000A 53[6.0            14:13] | tx 06 ACK | rx 03 ETX*
+[09:13:58.397][S][text_sensor]: 'Display row 2' >> ' 14.7(18.0)°C'
+[09:13:58.397][S][text_sensor]: 'Display row 4' >> '6.0            14:13'
+[09:13:58.440][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[09:13:58.509][I][nibe:617]: ex 00FA @3173233354 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[09:13:58.532][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[09:13:58.549][I][nibe:617]: ex 00FA @3173369281 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:13:59.475][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[09:13:59.600][I][nibe:617]: ex 00FA @3174413038 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:14:00.513][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[09:14:00.590][I][nibe:617]: ex 00FA @3175406664 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:14:02.025][I][nibe:617]: ex 00FA @3176844315 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:14:03.401][I][nibe:617]: ex 00F9 @3178165425 | rx 06 ACK | rx 000A 51[    51.7.C] | rx 06 ACK | rx 03 ETX*
+[09:14:03.519][I][nibe:617]: ex 00F9 @3178278751 | rx 06 ACK | rx 000A 53[1.0            14:13] | rx 06 ACK | rx 03 ETX*
+[09:14:03.603][I][nibe:617]: ex 00F9 @3178360354 | rx 06 ACK | rx 000A 52[Varmvattentemperatur] | rx 06 ACK | rx 03 ETX*
+[09:14:03.653][I][nibe:617]: ex 00FA @3178441403 | tx 06 ACK | rx 000A 51[ 14.7(18.0).C] | tx 06 ACK | rx 03 ETX*
+[09:14:03.723][I][nibe:617]: ex 00FA @3178514095 | tx 06 ACK | rx 000A 53[6.0            14:13] | tx 06 ACK | rx 03 ETX*
+[09:14:03.728][S][text_sensor]: 'Display row 2' >> ' 14.7(18.0)°C'
+[09:14:03.728][S][text_sensor]: 'Display row 4' >> '6.0            14:13'
+[09:14:03.844][I][nibe:617]: ex 00FA @3178563379 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[09:14:03.846][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+
+### 10FF
+# status=ok error=
+[09:14:05.164][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 10 FF 33  (armed experiment)
+[09:14:05.226][I][nibe:617]: ex 00FA @3180034714 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 10 FF] | rx 06 ACK | tx 03 ETX
+[09:14:06.200][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 10 FF 33  (armed experiment)
+[09:14:06.259][I][nibe:617]: ex 00FA @3181086084 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 10 FF] | rx 06 ACK | tx 03 ETX
+[09:14:07.021][I][nibe:617]: ex 00FA @3181841942 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:14:07.242][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 10 FF 33  (armed experiment)
+[09:14:07.286][I][nibe:617]: ex 00FA @3182086985 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 10 FF] | rx 06 ACK | tx 03 ETX
+[09:14:08.288][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 10 FF 33  (armed experiment)
+[09:14:08.348][I][nibe:617]: ex 00FA @3183162000 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 10 FF] | rx 06 ACK | tx 03 ETX
+[09:14:08.965][I][nibe:617]: ex 00F9 @3183746899 | rx 06 ACK | rx 000A 51[    51.7.C] | rx 06 ACK | rx 03 ETX*
+[09:14:09.105][I][nibe:617]: ex 00F9 @3183860309 | rx 06 ACK | rx 000A 53[1.0            14:13] | rx 06 ACK | rx 03 ETX*
+[09:14:09.174][I][nibe:617]: ex 00F9 @3183941928 | rx 06 ACK | rx 000A 52[Varmvattentemperatur] | rx 06 ACK | rx 03 ETX*
+[09:14:09.225][I][nibe:617]: ex 00FA @3184022449 | tx 06 ACK | rx 000A 51[-----(18.0).C] | tx 06 ACK | rx 03 ETX*
+[09:14:09.297][I][nibe:617]: ex 00FA @3184086096 | tx 06 ACK | rx 000A 53[6.0            14:13] | tx 06 ACK | rx 03 ETX*
+[09:14:09.300][S][text_sensor]: 'Display row 2' >> '-----(18.0)°C'
+[09:14:09.300][S][text_sensor]: 'Display row 4' >> '6.0            14:13'
+[09:14:09.330][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 10 FF 33  (armed experiment)
+[09:14:09.428][I][nibe:617]: ex 00FA @3184135367 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[09:14:09.433][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[09:14:09.470][I][nibe:617]: ex 00FA @3184281878 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 10 FF] | rx 06 ACK | tx 03 ETX
+[09:14:10.364][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 10 FF 33  (armed experiment)
+[09:14:10.523][I][nibe:617]: ex 00FA @3185336171 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 10 FF] | rx 06 ACK | tx 03 ETX
+[09:14:11.400][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 10 FF 33  (armed experiment)
+[09:14:11.508][I][nibe:617]: ex 00FA @3186322532 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 10 FF] | rx 06 ACK | tx 03 ETX
+[09:14:12.047][I][nibe:617]: ex 00FA @3186867757 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:14:12.436][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 10 FF 33  (armed experiment)
+[09:14:12.545][I][nibe:617]: ex 00FA @3187367430 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 10 FF] | rx 06 ACK | tx 03 ETX
+[09:14:13.482][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 10 FF 33  (armed experiment)
+[09:14:13.550][I][nibe:617]: ex 00FA @3188372812 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 10 FF] | rx 06 ACK | tx 03 ETX
+[09:14:14.403][I][nibe:617]: ex 00F9 @3189177458 | rx 06 ACK | rx 000A 51[    51.7.C] | rx 06 ACK | rx 03 ETX*
+[09:14:14.518][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 10 FF 33  (armed experiment)
+[09:14:14.571][I][nibe:617]: ex 00F9 @3189334892 | rx 06 ACK | rx 000A 53[1.0            14:13] | rx 06 ACK | rx 03 ETX*
+[09:14:14.657][I][nibe:617]: ex 00F9 @3189416511 | rx 06 ACK | rx 000A 52[Varmvattentemperatur] | rx 06 ACK | rx 03 ETX*
+[09:14:14.673][I][nibe:617]: ex 00FA @3189496794 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 10 FF] | rx 06 ACK | tx 03 ETX
+[09:14:14.725][I][nibe:617]: ex 00FA @3189522681 | tx 06 ACK | rx 000A 51[-----(18.0).C] | tx 06 ACK | rx 03 ETX*
+[09:14:14.796][I][nibe:617]: ex 00FA @3189586071 | tx 06 ACK | rx 000A 53[6.0            14:13] | tx 06 ACK | rx 03 ETX*
+[09:14:14.799][S][text_sensor]: 'Display row 2' >> '-----(18.0)°C'
+[09:14:14.800][S][text_sensor]: 'Display row 4' >> '6.0            14:13'
+[09:14:14.916][I][nibe:617]: ex 00FA @3189635348 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[09:14:14.918][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[09:14:16.308][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[09:14:16.500][I][nibe:617]: ex 00FA @3191323528 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:14:17.096][I][nibe:617]: ex 00FA @3191918369 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:14:17.346][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[09:14:17.483][I][nibe:617]: ex 00FA @3192309960 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:14:18.417][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[09:14:18.477][I][nibe:617]: ex 00FA @3193293689 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:14:19.458][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[09:14:19.665][I][nibe:617]: ex 00FA @3194490165 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:14:19.860][I][nibe:617]: ex 00F9 @3194626166 | rx 06 ACK | rx 000A 51[    51.7.C] | rx 06 ACK | rx 03 ETX*
+[09:14:19.980][I][nibe:617]: ex 00F9 @3194739621 | rx 06 ACK | rx 000A 53[1.0            14:13] | rx 06 ACK | rx 03 ETX*
+[09:14:20.063][I][nibe:617]: ex 00F9 @3194821105 | rx 06 ACK | rx 000A 52[Varmvattentemperatur] | rx 06 ACK | rx 03 ETX*
+[09:14:20.114][I][nibe:617]: ex 00FA @3194902441 | tx 06 ACK | rx 000A 51[ 14.7(18.0).C] | tx 06 ACK | rx 03 ETX*
+[09:14:20.189][I][nibe:617]: ex 00FA @3194975075 | tx 06 ACK | rx 000A 53[6.0            14:13] | tx 06 ACK | rx 03 ETX*
+[09:14:20.189][S][text_sensor]: 'Display row 2' >> ' 14.7(18.0)°C'
+[09:14:20.189][S][text_sensor]: 'Display row 4' >> '6.0            14:13'
+[09:14:20.388][I][nibe:617]: ex 00FA @3195024375 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[09:14:20.388][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[09:14:20.500][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[09:14:20.576][I][nibe:617]: ex 00FA @3195391993 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:14:21.632][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[09:14:21.696][I][nibe:617]: ex 00FA @3196478724 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:14:22.134][I][nibe:617]: ex 00FA @3196922463 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:14:25.424][I][nibe:617]: ex 00F9 @3200090351 | rx 06 ACK | rx 000A 51[    51.7.C] | rx 06 ACK | rx 03 ETX*
+[09:14:25.477][I][nibe:617]: ex 00F9 @3200203591 | rx 06 ACK | rx 000A 53[1.0            14:13] | rx 06 ACK | rx 03 ETX*
+
+### 2000
+# status=ok error=
+[09:14:26.374][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 20 00 FC  (armed experiment)
+[09:14:26.417][I][nibe:617]: ex 00FA @3201241446 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 20 00] | rx 06 ACK | tx 03 ETX
+[09:14:27.069][I][nibe:617]: ex 00FA @3201896123 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:14:27.416][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 20 00 FC  (armed experiment)
+[09:14:27.491][I][nibe:617]: ex 00FA @3202302000 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 20 00] | rx 06 ACK | tx 03 ETX
+[09:14:28.570][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 20 00 FC  (armed experiment)
+[09:14:28.704][I][nibe:617]: ex 00FA @3203464777 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 20 00] | rx 06 ACK | tx 03 ETX
+[09:14:29.742][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 20 00 FC  (armed experiment)
+[09:14:29.819][I][nibe:617]: ex 00FA @3204633111 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 20 00] | rx 06 ACK | tx 03 ETX
+[09:14:30.779][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 20 00 FC  (armed experiment)
+[09:14:30.834][I][nibe:617]: ex 00F9 @3205602027 | rx 06 ACK | rx 000A 51[    51.7.C] | rx 06 ACK | rx 03 ETX*
+[09:14:30.954][I][nibe:617]: ex 00F9 @3205715351 | rx 06 ACK | rx 000A 53[1.0            14:13] | rx 06 ACK | rx 03 ETX*
+[09:14:31.037][I][nibe:617]: ex 00F9 @3205796969 | rx 06 ACK | rx 000A 52[Varmvattentemperatur] | rx 06 ACK | rx 03 ETX*
+[09:14:31.055][I][nibe:617]: ex 00FA @3205877285 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 20 00] | rx 06 ACK | tx 03 ETX
+[09:14:31.106][I][nibe:617]: ex 00FA @3205903739 | tx 06 ACK | rx 000A 51[-----(18.0).C] | tx 06 ACK | rx 03 ETX*
+[09:14:31.178][I][nibe:617]: ex 00FA @3205967190 | tx 06 ACK | rx 000A 53[6.0            14:13] | tx 06 ACK | rx 03 ETX*
+[09:14:31.181][S][text_sensor]: 'Display row 2' >> '-----(18.0)°C'
+[09:14:31.181][S][text_sensor]: 'Display row 4' >> '6.0            14:13'
+[09:14:31.344][I][nibe:617]: ex 00FA @3206016544 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[09:14:31.345][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[09:14:31.820][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 20 00 FC  (armed experiment)
+[09:14:31.878][I][nibe:617]: ex 00FA @3206704415 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 20 00] | rx 06 ACK | tx 03 ETX
+[09:14:32.112][I][nibe:617]: ex 00FA @3206934545 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:14:32.858][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 20 00 FC  (armed experiment)
+[09:14:32.902][I][nibe:617]: ex 00FA @3207719368 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 20 00] | rx 06 ACK | tx 03 ETX
+[09:14:33.898][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 20 00 FC  (armed experiment)
+[09:14:33.989][I][nibe:617]: ex 00FA @3208810589 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 20 00] | rx 06 ACK | tx 03 ETX
+[09:14:34.938][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 20 00 FC  (armed experiment)
+[09:14:34.977][I][nibe:617]: ex 00FA @3209804511 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 20 00] | rx 06 ACK | tx 03 ETX
+[09:14:35.979][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 20 00 FC  (armed experiment)
+[09:14:36.036][I][nibe:617]: ex 00FA @3210860159 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 20 00] | rx 06 ACK | tx 03 ETX
+[09:14:36.252][I][nibe:617]: ex 00F9 @3211025614 | rx 06 ACK | rx 000A 51[    51.7.C] | rx 06 ACK | rx 03 ETX*
+[09:14:36.385][I][nibe:617]: ex 00F9 @3211138909 | rx 06 ACK | rx 000A 53[1.0            14:13] | rx 06 ACK | rx 03 ETX*
+[09:14:36.453][I][nibe:617]: ex 00F9 @3211220508 | rx 06 ACK | rx 000A 52[Varmvattentemperatur] | rx 06 ACK | rx 03 ETX*
+[09:14:36.523][I][nibe:617]: ex 00FA @3211300894 | tx 06 ACK | rx 000A 51[-----(18.0).C] | tx 06 ACK | rx 03 ETX*
+[09:14:36.578][I][nibe:617]: ex 00FA @3211365060 | tx 06 ACK | rx 000A 53[6.0            14:13] | tx 06 ACK | rx 03 ETX*
+[09:14:36.603][S][text_sensor]: 'Display row 2' >> '-----(18.0)°C'
+[09:14:36.603][S][text_sensor]: 'Display row 4' >> '6.0            14:13'
+[09:14:36.694][I][nibe:617]: ex 00FA @3211413529 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[09:14:36.697][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[09:14:37.240][I][nibe:617]: ex 00FA @3212050852 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:14:37.749][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[09:14:37.806][I][nibe:617]: ex 00FA @3212627669 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:14:38.788][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[09:14:38.892][I][nibe:617]: ex 00FA @3213714393 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:14:39.821][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[09:14:39.879][I][nibe:617]: ex 00FA @3214706793 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:14:40.860][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[09:14:40.918][I][nibe:617]: ex 00FA @3215745853 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:14:41.943][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[09:14:41.999][I][nibe:617]: ex 00FA @3216819806 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:14:42.103][I][nibe:617]: ex 00FA @3216901516 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:14:42.246][I][nibe:617]: ex 00F9 @3217017936 | rx 06 ACK | rx 000A 51[    51.7.C] | rx 06 ACK | rx 03 ETX*
+[09:14:42.380][I][nibe:617]: ex 00F9 @3217131198 | rx 06 ACK | rx 000A 53[1.0            14:13] | rx 06 ACK | rx 03 ETX*
+[09:14:42.446][I][nibe:617]: ex 00F9 @3217212682 | rx 06 ACK | rx 000A 52[Varmvattentemperatur] | rx 06 ACK | rx 03 ETX*
+[09:14:42.499][I][nibe:617]: ex 00FA @3217293853 | tx 06 ACK | rx 000A 51[ 14.7(18.0).C] | tx 06 ACK | rx 03 ETX*
+[09:14:42.572][I][nibe:617]: ex 00FA @3217358733 | tx 06 ACK | rx 000A 53[6.0            14:13] | tx 06 ACK | rx 03 ETX*
+[09:14:42.575][S][text_sensor]: 'Display row 2' >> ' 14.7(18.0)°C'
+[09:14:42.576][S][text_sensor]: 'Display row 4' >> '6.0            14:13'
+[09:14:42.711][I][nibe:617]: ex 00FA @3217407327 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[09:14:42.712][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[09:14:42.980][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[09:14:43.024][I][nibe:617]: ex 00FA @3217836629 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+
+### 20FF
+# status=ok error=
+[09:14:47.735][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 20 FF 03  (armed experiment)
+[09:14:47.797][I][nibe:617]: ex 00FA @3222608212 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 20 FF] | rx 06 ACK | tx 03 ETX
+[09:14:48.777][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 20 FF 03  (armed experiment)
+[09:14:48.837][I][nibe:617]: ex 00FA @3223659514 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 20 FF] | rx 06 ACK | tx 03 ETX
+[09:14:49.815][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 20 FF 03  (armed experiment)
+[09:14:49.870][I][nibe:617]: ex 00FA @3224684455 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 20 FF] | rx 06 ACK | tx 03 ETX
+[09:14:50.851][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 20 FF 03  (armed experiment)
+[09:14:50.912][I][nibe:617]: ex 00FA @3225731131 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 20 FF] | rx 06 ACK | tx 03 ETX
+[09:14:51.896][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 20 FF 03  (armed experiment)
+[09:14:51.947][I][nibe:617]: ex 00FA @3226762620 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 20 FF] | rx 06 ACK | tx 03 ETX
+[09:14:52.405][I][nibe:617]: ex 00FA @3227236601 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:14:52.621][I][nibe:617]: ex 00F9 @3227399669 | rx 06 ACK | rx 000A 51[    51.7.C] | rx 06 ACK | rx 03 ETX*
+[09:14:52.757][I][nibe:617]: ex 00F9 @3227512832 | rx 06 ACK | rx 000A 53[1.0            14:14] | rx 06 ACK | rx 03 ETX*
+[09:14:52.838][I][nibe:617]: ex 00F9 @3227594434 | rx 06 ACK | rx 000A 52[Varmvattentemperatur] | rx 06 ACK | rx 03 ETX*
+[09:14:52.890][I][nibe:617]: ex 00FA @3227674717 | tx 06 ACK | rx 000A 51[-----(18.0).C] | tx 06 ACK | rx 03 ETX*
+[09:14:52.926][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 20 FF 03  (armed experiment)
+[09:14:52.965][I][nibe:617]: ex 00FA @3227751079 | tx 06 ACK | rx 000A 53[6.0            14:14] | tx 06 ACK | rx 03 ETX*
+[09:14:52.968][S][text_sensor]: 'Display row 2' >> '-----(18.0)°C'
+[09:14:52.968][S][text_sensor]: 'Display row 4' >> '6.0            14:14'
+[09:14:52.986][I][nibe:617]: ex 00FA @3227801660 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 20 FF] | rx 06 ACK | tx 03 ETX
+[09:14:53.118][I][nibe:617]: ex 00FA @3227833043 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[09:14:53.122][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[09:14:54.004][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 20 FF 03  (armed experiment)
+[09:14:54.100][I][nibe:617]: ex 00FA @3228924476 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 20 FF] | rx 06 ACK | tx 03 ETX
+[09:14:55.057][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 20 FF 03  (armed experiment)
+[09:14:55.130][I][nibe:617]: ex 00FA @3229947663 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 20 FF] | rx 06 ACK | tx 03 ETX
+[09:14:56.096][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 20 FF 03  (armed experiment)
+[09:14:56.176][I][nibe:617]: ex 00FA @3230989765 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 20 FF] | rx 06 ACK | tx 03 ETX
+[09:14:57.138][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 20 FF 03  (armed experiment)
+[09:14:57.154][I][nibe:617]: ex 00FA @3231969652 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:14:57.177][I][nibe:617]: ex 00FA @3231999213 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 20 FF] | rx 06 ACK | tx 03 ETX
+[09:14:58.042][I][nibe:617]: ex 00F9 @3232814185 | rx 06 ACK | rx 000A 51[    51.7.C] | rx 06 ACK | rx 03 ETX*
+[09:14:58.173][I][nibe:617]: ex 00F9 @3232927595 | rx 06 ACK | rx 000A 53[1.0            14:14] | rx 06 ACK | rx 03 ETX*
+[09:14:58.243][I][nibe:617]: ex 00F9 @3233009214 | rx 06 ACK | rx 000A 52[Varmvattentemperatur] | rx 06 ACK | rx 03 ETX*
+[09:14:58.293][I][nibe:617]: ex 00FA @3233089619 | tx 06 ACK | rx 000A 51[-----(18.0).C] | tx 06 ACK | rx 03 ETX*
+[09:14:58.364][I][nibe:617]: ex 00FA @3233154084 | tx 06 ACK | rx 000A 53[6.0            14:14] | tx 06 ACK | rx 03 ETX*
+[09:14:58.367][S][text_sensor]: 'Display row 2' >> '-----(18.0)°C'
+[09:14:58.367][S][text_sensor]: 'Display row 4' >> '6.0            14:14'
+[09:14:58.483][I][nibe:617]: ex 00FA @3233203416 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[09:14:58.485][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[09:14:58.941][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[09:14:59.049][I][nibe:617]: ex 00FA @3233876552 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:15:00.008][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[09:15:00.085][I][nibe:617]: ex 00FA @3234898485 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:15:01.041][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[09:15:01.087][I][nibe:617]: ex 00FA @3235900662 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:15:02.157][I][nibe:617]: ex 00FA @3236959979 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:15:02.170][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[09:15:02.266][I][nibe:617]: ex 00FA @3237080378 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:15:03.206][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[09:15:03.279][I][nibe:617]: ex 00FA @3238103999 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:15:03.421][I][nibe:617]: ex 00F9 @3238196852 | rx 06 ACK | rx 000A 51[    51.7.C] | rx 06 ACK | rx 03 ETX*
+[09:15:03.556][I][nibe:617]: ex 00F9 @3238309970 | rx 06 ACK | rx 000A 53[1.0            14:14] | rx 06 ACK | rx 03 ETX*
+[09:15:03.625][I][nibe:617]: ex 00F9 @3238391569 | rx 06 ACK | rx 000A 52[Varmvattentemperatur] | rx 06 ACK | rx 03 ETX*
+[09:15:03.675][I][nibe:617]: ex 00FA @3238472618 | tx 06 ACK | rx 000A 51[ 14.7(18.0).C] | tx 06 ACK | rx 03 ETX*
+[09:15:03.745][I][nibe:617]: ex 00FA @3238536191 | tx 06 ACK | rx 000A 53[6.0            14:14] | tx 06 ACK | rx 03 ETX*
+[09:15:03.748][S][text_sensor]: 'Display row 2' >> ' 14.7(18.0)°C'
+[09:15:03.749][S][text_sensor]: 'Display row 4' >> '6.0            14:14'
+[09:15:03.866][I][nibe:617]: ex 00FA @3238584319 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[09:15:03.870][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[09:15:04.243][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[09:15:04.305][I][nibe:617]: ex 00FA @3239091976 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:15:07.167][I][nibe:617]: ex 00FA @3241981205 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+
+### 3000
+# status=ok error=
+[09:15:08.910][I][nibe:617]: ex 00F9 @3243683884 | rx 06 ACK | rx 000A 51[    51.7.C] | rx 06 ACK | rx 03 ETX*
+[09:15:08.935][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 30 00 EC  (armed experiment)
+[09:15:09.035][I][nibe:617]: ex 00F9 @3243797101 | rx 06 ACK | rx 000A 53[1.0            14:14] | rx 06 ACK | rx 03 ETX*
+[09:15:09.234][I][nibe:617]: ex 00F9 @3243878761 | rx 06 ACK | rx 000A 52[Varmvattentemperatur] | rx 06 ACK | rx 03 ETX*
+[09:15:09.234][I][nibe:617]: ex 00FA @3244004105 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 30 00] | rx 06 ACK* | tx 03 ETX
+[09:15:09.235][I][nibe:617]: ex 00FA @3244032725 | tx 06 ACK | rx 000A 51[ 14.7(18.0).C] | tx 06 ACK | rx 03 ETX*
+[09:15:09.306][I][nibe:617]: ex 00FA @3244095033 | tx 06 ACK | rx 000A 53[6.0            14:14] | tx 06 ACK | rx 03 ETX*
+[09:15:09.308][S][text_sensor]: 'Display row 2' >> ' 14.7(18.0)°C'
+[09:15:09.309][S][text_sensor]: 'Display row 4' >> '6.0            14:14'
+[09:15:09.438][I][nibe:617]: ex 00FA @3244144397 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[09:15:09.439][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[09:15:09.988][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 30 00 EC  (armed experiment)
+[09:15:10.095][I][nibe:617]: ex 00FA @3244913328 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 30 00] | rx 06 ACK* | tx 03 ETX
+[09:15:11.017][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 30 00 EC  (armed experiment)
+[09:15:11.088][I][nibe:617]: ex 00FA @3245900438 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 30 00] | rx 06 ACK* | tx 03 ETX
+[09:15:12.062][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 30 00 EC  (armed experiment)
+[09:15:12.133][I][nibe:617]: ex 00FA @3246952686 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 30 00] | rx 06 ACK* | tx 03 ETX
+[09:15:12.152][I][nibe:617]: ex 00FA @3246981906 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:15:13.121][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 30 00 EC  (armed experiment)
+[09:15:13.166][I][nibe:617]: ex 00FA @3247965814 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 30 00] | rx 06 ACK* | tx 03 ETX
+[09:15:14.157][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 30 00 EC  (armed experiment)
+[09:15:14.299][I][nibe:617]: ex 00F9 @3249069309 | rx 06 ACK | rx 000A 51[    51.7.C] | rx 06 ACK | rx 03 ETX*
+[09:15:14.418][I][nibe:617]: ex 00F9 @3249182556 | rx 06 ACK | rx 000A 53[1.0            14:14] | rx 06 ACK | rx 03 ETX*
+[09:15:14.501][I][nibe:617]: ex 00F9 @3249264171 | rx 06 ACK | rx 000A 52[Varmvattentemperatur] | rx 06 ACK | rx 03 ETX*
+[09:15:14.521][I][nibe:617]: ex 00FA @3249344544 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 30 00] | rx 06 ACK* | tx 03 ETX
+[09:15:14.571][I][nibe:617]: ex 00FA @3249368063 | tx 06 ACK | rx 000A 51[-----(18.0).C] | tx 06 ACK | rx 03 ETX*
+[09:15:14.643][I][nibe:617]: ex 00FA @3249432092 | tx 06 ACK | rx 000A 53[6.0            14:14] | tx 06 ACK | rx 03 ETX*
+[09:15:14.647][S][text_sensor]: 'Display row 2' >> '-----(18.0)°C'
+[09:15:14.648][S][text_sensor]: 'Display row 4' >> '6.0            14:14'
+[09:15:14.865][I][nibe:617]: ex 00FA @3249481428 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[09:15:14.865][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[09:15:15.195][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 30 00 EC  (armed experiment)
+[09:15:15.246][I][nibe:617]: ex 00FA @3250056620 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 30 00] | rx 06 ACK* | tx 03 ETX
+[09:15:16.236][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 30 00 EC  (armed experiment)
+[09:15:16.363][I][nibe:617]: ex 00FA @3251175444 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 30 00] | rx 06 ACK* | tx 03 ETX
+[09:15:17.199][I][nibe:617]: ex 00FA @3252020991 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:15:17.271][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 30 00 EC  (armed experiment)
+[09:15:17.365][I][nibe:617]: ex 00FA @3252186827 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 30 00] | rx 06 ACK* | tx 03 ETX
+[09:15:18.320][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 30 00 EC  (armed experiment)
+[09:15:18.387][I][nibe:617]: ex 00FA @3253210500 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 30 00] | rx 06 ACK* | tx 03 ETX
+[09:15:19.904][I][nibe:617]: ex 00F9 @3254632240 | rx 06 ACK | rx 000A 51[    51.7.C] | rx 06 ACK | rx 03 ETX*
+[09:15:20.022][I][nibe:617]: ex 00F9 @3254789716 | rx 06 ACK | rx 000A 53[1.0            14:14] | rx 06 ACK | rx 03 ETX*
+[09:15:20.106][I][nibe:617]: ex 00F9 @3254871199 | rx 06 ACK | rx 000A 52[Varmvattentemperatur] | rx 06 ACK | rx 03 ETX*
+[09:15:20.129][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[09:15:20.151][I][nibe:617]: ex 00FA @3254951662 | tx 06 ACK | rx 000A 51[-----(18.0).C] | tx 06 ACK | rx 03 ETX*
+[09:15:20.184][I][nibe:617]: ex 00FA @3254999417 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:15:20.239][S][text_sensor]: 'Display row 2' >> '-----(18.0)°C'
+[09:15:20.239][S][text_sensor]: 'Display row 4' >> '6.0            14:14'
+[09:15:20.259][I][nibe:617]: ex 00FA @3255044876 | tx 06 ACK | rx 000A 53[6.0            14:14] | tx 06 ACK | rx 03 ETX*
+[09:15:20.394][I][nibe:617]: ex 00FA @3255093313 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[09:15:20.395][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[09:15:21.161][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[09:15:21.270][I][nibe:617]: ex 00FA @3256082146 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:15:22.217][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[09:15:22.267][I][nibe:617]: ex 00FA @3257093094 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:15:22.286][I][nibe:617]: ex 00FA @3257116741 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:15:23.265][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[09:15:23.324][I][nibe:617]: ex 00FA @3258142265 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:15:24.331][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[09:15:24.409][I][nibe:617]: ex 00FA @3259222993 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:15:25.205][I][nibe:617]: ex 00F9 @3259976790 | rx 06 ACK | rx 000A 51[    51.7.C] | rx 06 ACK | rx 03 ETX*
+[09:15:25.338][I][nibe:617]: ex 00F9 @3260090262 | rx 06 ACK | rx 000A 53[1.0            14:14] | rx 06 ACK | rx 03 ETX*
+[09:15:25.387][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[09:15:25.405][I][nibe:617]: ex 00F9 @3260171745 | rx 06 ACK | rx 000A 52[Varmvattentemperatur] | rx 06 ACK | rx 03 ETX*
+[09:15:25.428][I][nibe:617]: ex 00FA @3260253094 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:15:25.482][I][nibe:617]: ex 00FA @3260273638 | tx 06 ACK | rx 000A 51[ 14.7(18.0).C] | tx 06 ACK | rx 03 ETX*
+[09:15:25.550][I][nibe:617]: ex 00FA @3260340835 | tx 06 ACK | rx 000A 53[6.0            14:14] | tx 06 ACK | rx 03 ETX*
+[09:15:25.553][S][text_sensor]: 'Display row 2' >> ' 14.7(18.0)°C'
+[09:15:25.553][S][text_sensor]: 'Display row 4' >> '6.0            14:14'
+[09:15:25.667][I][nibe:617]: ex 00FA @3260389334 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[09:15:25.690][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[09:15:27.223][I][nibe:617]: ex 00FA @3262049329 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+
+### 30FF
+# status=ok error=
+[09:15:30.134][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 30 FF 13  (armed experiment)
+[09:15:30.415][I][nibe:617]: ex 00FA @3265233941 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 30 FF] | rx 06 ACK* | tx 03 ETX
+[09:15:30.643][I][nibe:617]: ex 00F9 @3265405374 | rx 06 ACK | rx 000A 51[    51.7.C] | rx 06 ACK | rx 03 ETX*
+[09:15:30.765][I][nibe:617]: ex 00F9 @3265518843 | rx 06 ACK | rx 000A 53[1.0            14:14] | rx 06 ACK | rx 03 ETX*
+[09:15:30.833][I][nibe:617]: ex 00F9 @3265600326 | rx 06 ACK | rx 000A 52[Varmvattentemperatur] | rx 06 ACK | rx 03 ETX*
+[09:15:30.885][I][nibe:617]: ex 00FA @3265681662 | tx 06 ACK | rx 000A 51[ 14.7(18.0).C] | tx 06 ACK | rx 03 ETX*
+[09:15:30.958][S][text_sensor]: 'Display row 2' >> ' 14.7(18.0)°C'
+[09:15:30.959][S][text_sensor]: 'Display row 4' >> '6.0            14:14'
+[09:15:30.976][I][nibe:617]: ex 00FA @3265745038 | tx 06 ACK | rx 000A 53[6.0            14:14] | tx 06 ACK | rx 03 ETX*
+[09:15:31.091][I][nibe:617]: ex 00FA @3265810845 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[09:15:31.115][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[09:15:31.175][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 30 FF 13  (armed experiment)
+[09:15:31.254][I][nibe:617]: ex 00FA @3266068723 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 30 FF] | rx 06 ACK* | tx 03 ETX
+[09:15:32.226][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 30 FF 13  (armed experiment)
+[09:15:32.245][I][nibe:617]: ex 00FA @3267066232 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:15:32.268][I][nibe:617]: ex 00FA @3267088379 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 30 FF] | rx 06 ACK* | tx 03 ETX
+[09:15:33.270][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 30 FF 13  (armed experiment)
+[09:15:33.313][I][nibe:617]: ex 00FA @3268135106 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 30 FF] | rx 06 ACK* | tx 03 ETX
+[09:15:34.315][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 30 FF 13  (armed experiment)
+[09:15:34.371][I][nibe:617]: ex 00FA @3269186048 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 30 FF] | rx 06 ACK* | tx 03 ETX
+[09:15:35.350][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 30 FF 13  (armed experiment)
+[09:15:35.409][I][nibe:617]: ex 00FA @3270226840 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 30 FF] | rx 06 ACK* | tx 03 ETX
+[09:15:36.083][I][nibe:617]: ex 00F9 @3270848563 | rx 06 ACK | rx 000A 51[    51.7.C] | rx 06 ACK | rx 03 ETX*
+[09:15:36.201][I][nibe:617]: ex 00F9 @3270961757 | rx 06 ACK | rx 000A 53[1.0            14:14] | rx 06 ACK | rx 03 ETX*
+[09:15:36.284][I][nibe:617]: ex 00F9 @3271043360 | rx 06 ACK | rx 000A 52[Varmvattentemperatur] | rx 06 ACK | rx 03 ETX*
+[09:15:36.336][I][nibe:617]: ex 00FA @3271123643 | tx 06 ACK | rx 000A 51[-----(18.0).C] | tx 06 ACK | rx 03 ETX*
+[09:15:36.384][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 30 FF 13  (armed experiment)
+[09:15:36.407][S][text_sensor]: 'Display row 2' >> '-----(18.0)°C'
+[09:15:36.407][S][text_sensor]: 'Display row 4' >> '6.0            14:14'
+[09:15:36.412][I][nibe:617]: ex 00FA @3271195257 | tx 06 ACK | rx 000A 53[6.0            14:14] | tx 06 ACK | rx 03 ETX*
+[09:15:36.499][I][nibe:617]: ex 00FA @3271257948 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 30 FF] | rx 06 ACK* | tx 03 ETX
+[09:15:36.592][I][nibe:617]: ex 00FA @3271276355 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[09:15:36.677][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[09:15:37.261][I][nibe:617]: ex 00FA @3272083489 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:15:37.426][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 30 FF 13  (armed experiment)
+[09:15:37.504][I][nibe:617]: ex 00FA @3272318701 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 30 FF] | rx 06 ACK* | tx 03 ETX
+[09:15:38.466][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 30 FF 13  (armed experiment)
+[09:15:38.645][I][nibe:617]: ex 00FA @3273466085 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 30 FF] | rx 06 ACK* | tx 03 ETX
+[09:15:39.510][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 30 FF 13  (armed experiment)
+[09:15:39.604][I][nibe:617]: ex 00FA @3274421801 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 30 FF] | rx 06 ACK* | tx 03 ETX
+[09:15:41.290][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[09:15:41.440][I][nibe:617]: ex 00FA @3276255695 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:15:41.656][I][nibe:617]: ex 00F9 @3276426076 | rx 06 ACK | rx 000A 51[    51.7.C] | rx 06 ACK | rx 03 ETX*
+[09:15:41.788][I][nibe:617]: ex 00F9 @3276539399 | rx 06 ACK | rx 000A 53[1.0            14:14] | rx 06 ACK | rx 03 ETX*
+[09:15:41.854][I][nibe:617]: ex 00F9 @3276621015 | rx 06 ACK | rx 000A 52[Varmvattentemperatur] | rx 06 ACK | rx 03 ETX*
+[09:15:41.905][I][nibe:617]: ex 00FA @3276701414 | tx 06 ACK | rx 000A 51[-----(18.0).C] | tx 06 ACK | rx 03 ETX*
+[09:15:41.975][I][nibe:617]: ex 00FA @3276766071 | tx 06 ACK | rx 000A 53[6.0            14:14] | tx 06 ACK | rx 03 ETX*
+[09:15:41.979][S][text_sensor]: 'Display row 2' >> '-----(18.0)°C'
+[09:15:41.979][S][text_sensor]: 'Display row 4' >> '6.0            14:14'
+[09:15:42.103][I][nibe:617]: ex 00FA @3276814325 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[09:15:42.104][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[09:15:42.257][I][nibe:617]: ex 00FA @3277081519 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:15:42.330][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[09:15:42.389][I][nibe:617]: ex 00FA @3277209222 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:15:43.369][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[09:15:43.425][I][nibe:617]: ex 00FA @3278247564 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:15:44.408][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[09:15:44.586][I][nibe:617]: ex 00FA @3279406910 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:15:45.449][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[09:15:45.543][I][nibe:617]: ex 00FA @3280354526 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:15:46.624][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[09:15:46.759][I][nibe:617]: ex 00FA @3281582306 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:15:46.981][I][nibe:617]: ex 00F9 @3281751509 | rx 06 ACK | rx 000A 51[    51.6.C] | rx 06 ACK | rx 03 ETX*
+[09:15:47.098][I][nibe:617]: ex 00F9 @3281864652 | rx 06 ACK | rx 000A 53[1.0            14:14] | rx 06 ACK | rx 03 ETX*
+[09:15:47.235][I][nibe:617]: ex 00F9 @3281946152 | rx 06 ACK | rx 000A 52[Varmvattentemperatur] | rx 06 ACK | rx 03 ETX*
+[09:15:47.251][I][nibe:617]: ex 00FA @3282071298 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:15:47.302][I][nibe:617]: ex 00FA @3282100250 | tx 06 ACK | rx 000A 51[ 14.7(18.0).C] | tx 06 ACK | rx 03 ETX*
+[09:15:47.383][I][nibe:617]: ex 00FA @3282163141 | tx 06 ACK | rx 000A 53[6.0            14:14] | tx 06 ACK | rx 03 ETX*
+[09:15:47.390][S][text_sensor]: 'Display row 2' >> ' 14.7(18.0)°C'
+[09:15:47.390][S][text_sensor]: 'Display row 4' >> '6.0            14:14'
+[09:15:47.530][I][nibe:617]: ex 00FA @3282222961 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[09:15:47.531][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+
+### 4000
+# status=ok error=
+[09:15:51.276][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 40 00 9C  (armed experiment)
+[09:15:51.331][I][nibe:617]: ex 00FA @3286146830 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 40 00] | rx 06 ACK | tx 03 ETX
+[09:15:52.315][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 40 00 9C  (armed experiment)
+[09:15:52.331][I][nibe:617]: ex 00FA @3287155441 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:15:52.354][I][nibe:617]: ex 00FA @3287176523 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 40 00] | rx 06 ACK | tx 03 ETX
+[09:15:52.695][I][nibe:617]: ex 00F9 @3287464512 | rx 06 ACK | rx 000A 51[    51.6.C] | rx 06 ACK | rx 03 ETX*
+[09:15:52.814][I][nibe:617]: ex 00F9 @3287576676 | rx 06 ACK | rx 000A 53[1.0            14:15] | rx 06 ACK | rx 03 ETX*
+[09:15:52.897][I][nibe:617]: ex 00F9 @3287658295 | rx 06 ACK | rx 000A 52[Varmvattentemperatur] | rx 06 ACK | rx 03 ETX*
+[09:15:52.948][I][nibe:617]: ex 00FA @3287738571 | tx 06 ACK | rx 000A 51[-----(18.0).C] | tx 06 ACK | rx 03 ETX*
+[09:15:53.017][I][nibe:617]: ex 00FA @3287807669 | tx 06 ACK | rx 000A 53[6.0            14:15] | tx 06 ACK | rx 03 ETX*
+[09:15:53.023][S][text_sensor]: 'Display row 2' >> '-----(18.0)°C'
+[09:15:53.023][S][text_sensor]: 'Display row 4' >> '6.0            14:15'
+[09:15:53.163][I][nibe:617]: ex 00FA @3287856334 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[09:15:53.163][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[09:15:53.352][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 40 00 9C  (armed experiment)
+[09:15:53.457][I][nibe:617]: ex 00FA @3288280720 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 40 00] | rx 06 ACK | tx 03 ETX
+[09:15:54.383][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 40 00 9C  (armed experiment)
+[09:15:54.509][I][nibe:617]: ex 00FA @3289322259 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 40 00] | rx 06 ACK | tx 03 ETX
+[09:15:55.419][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 40 00 9C  (armed experiment)
+[09:15:55.519][I][nibe:617]: ex 00FA @3290340916 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 40 00] | rx 06 ACK | tx 03 ETX
+[09:15:56.515][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 40 00 9C  (armed experiment)
+[09:15:56.576][I][nibe:617]: ex 00FA @3291386740 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 40 00] | rx 06 ACK | tx 03 ETX
+[09:15:57.289][I][nibe:617]: ex 00FA @3292111962 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:15:57.537][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 40 00 9C  (armed experiment)
+[09:15:57.786][I][nibe:617]: ex 00FA @3292602763 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 40 00] | rx 06 ACK | tx 03 ETX
+[09:15:58.000][I][nibe:617]: ex 00F9 @3292779148 | rx 06 ACK | rx 000A 51[    51.6.C] | rx 06 ACK | rx 03 ETX*
+[09:15:58.135][I][nibe:617]: ex 00F9 @3292892465 | rx 06 ACK | rx 000A 53[1.0            14:15] | rx 06 ACK | rx 03 ETX*
+[09:15:58.218][I][nibe:617]: ex 00F9 @3292974080 | rx 06 ACK | rx 000A 52[Varmvattentemperatur] | rx 06 ACK | rx 03 ETX*
+[09:15:58.269][I][nibe:617]: ex 00FA @3293055129 | tx 06 ACK | rx 000A 51[ 14.7(18.0).C] | tx 06 ACK | rx 03 ETX*
+[09:15:58.340][I][nibe:617]: ex 00FA @3293129113 | tx 06 ACK | rx 000A 53[6.0            14:15] | tx 06 ACK | rx 03 ETX*
+[09:15:58.343][S][text_sensor]: 'Display row 2' >> ' 14.7(18.0)°C'
+[09:15:58.344][S][text_sensor]: 'Display row 4' >> '6.0            14:15'
+[09:15:58.459][I][nibe:617]: ex 00FA @3293178345 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[09:15:58.460][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[09:15:58.576][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 40 00 9C  (armed experiment)
+[09:15:58.654][I][nibe:617]: ex 00FA @3293468159 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 40 00] | rx 06 ACK | tx 03 ETX
+[09:15:59.622][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 40 00 9C  (armed experiment)
+[09:15:59.693][I][nibe:617]: ex 00FA @3294508500 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 40 00] | rx 06 ACK | tx 03 ETX
+[09:16:00.661][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 40 00 9C  (armed experiment)
+[09:16:00.768][I][nibe:617]: ex 00FA @3295596287 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 40 00] | rx 06 ACK | tx 03 ETX
+[09:16:02.285][I][nibe:617]: ex 00FA @3297105131 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:16:02.499][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[09:16:02.540][I][nibe:617]: ex 00FA @3297354482 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:16:03.313][I][nibe:617]: ex 00F9 @3298080402 | rx 06 ACK | rx 000A 51[    51.6.C] | rx 06 ACK | rx 03 ETX*
+[09:16:03.432][I][nibe:617]: ex 00F9 @3298193749 | rx 06 ACK | rx 000A 53[1.0            14:15] | rx 06 ACK | rx 03 ETX*
+[09:16:03.516][I][nibe:617]: ex 00F9 @3298275348 | rx 06 ACK | rx 000A 52[Varmvattentemperatur] | rx 06 ACK | rx 03 ETX*
+[09:16:03.537][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[09:16:03.562][I][nibe:617]: ex 00FA @3298356403 | tx 06 ACK | rx 000A 51[ 14.7(18.0).C] | tx 06 ACK | rx 03 ETX*
+[09:16:03.579][I][nibe:617]: ex 00FA @3298409421 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:16:03.648][I][nibe:617]: ex 00FA @3298438219 | tx 06 ACK | rx 000A 53[6.0            14:15] | tx 06 ACK | rx 03 ETX*
+[09:16:03.653][S][text_sensor]: 'Display row 2' >> ' 14.7(18.0)°C'
+[09:16:03.653][S][text_sensor]: 'Display row 4' >> '6.0            14:15'
+[09:16:03.767][I][nibe:617]: ex 00FA @3298487580 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[09:16:03.769][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[09:16:04.589][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[09:16:04.692][I][nibe:617]: ex 00FA @3299494797 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:16:05.622][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[09:16:05.664][I][nibe:617]: ex 00FA @3300483089 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:16:06.684][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[09:16:06.738][I][nibe:617]: ex 00FA @3301531581 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:16:07.374][I][nibe:617]: ex 00FA @3302192725 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:16:07.724][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[09:16:07.856][I][nibe:617]: ex 00FA @3302668561 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:16:09.014][I][nibe:617]: ex 00F9 @3303779937 | rx 06 ACK | rx 000A 51[    51.6.C] | rx 06 ACK | rx 03 ETX*
+[09:16:09.133][I][nibe:617]: ex 00F9 @3303893289 | rx 06 ACK | rx 000A 53[1.0            14:15] | rx 06 ACK | rx 03 ETX*
+[09:16:09.214][I][nibe:617]: ex 00F9 @3303974773 | rx 06 ACK | rx 000A 52[Varmvattentemperatur] | rx 06 ACK | rx 03 ETX*
+[09:16:09.265][I][nibe:617]: ex 00FA @3304055980 | tx 06 ACK | rx 000A 51[ 14.7(18.0).C] | tx 06 ACK | rx 03 ETX*
+[09:16:09.336][I][nibe:617]: ex 00FA @3304126059 | tx 06 ACK | rx 000A 53[6.0            14:15] | tx 06 ACK | rx 03 ETX*
+[09:16:09.340][S][text_sensor]: 'Display row 2' >> ' 14.7(18.0)°C'
+[09:16:09.340][S][text_sensor]: 'Display row 4' >> '6.0            14:15'
+[09:16:09.457][I][nibe:617]: ex 00FA @3304175419 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[09:16:09.473][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+
+### 40FF
+# status=ok error=
+[09:16:12.608][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 40 FF 63  (armed experiment)
+[09:16:12.609][I][nibe:617]: ex 00FA @3307379346 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 40 FF] | rx 06 ACK | tx 03 ETX
+[09:16:13.641][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 40 FF 63  (armed experiment)
+[09:16:14.022][I][nibe:617]: ex 00FA @3308838875 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 40 FF] | rx 06 ACK | tx 03 ETX
+[09:16:14.214][I][nibe:617]: ex 00F9 @3308981742 | rx 06 ACK | rx 000A 51[    51.6.C] | rx 06 ACK | rx 03 ETX*
+[09:16:14.375][I][nibe:617]: ex 00F9 @3309095230 | rx 06 ACK | rx 000A 53[1.0            14:15] | rx 06 ACK | rx 03 ETX*
+[09:16:14.583][I][nibe:617]: ex 00F9 @3309176714 | rx 06 ACK | rx 000A 52[Varmvattentemperatur] | rx 06 ACK | rx 03 ETX*
+[09:16:14.584][I][nibe:617]: ex 00FA @3309301214 | tx 06 ACK | rx 000A 51[-----(18.0).C] | tx 06 ACK | rx 03 ETX*
+[09:16:14.584][I][nibe:617]: ex 00FA @3309369032 | tx 06 ACK | rx 000A 53[6.0            14:15] | tx 06 ACK | rx 03 ETX*
+[09:16:14.584][S][text_sensor]: 'Display row 2' >> '-----(18.0)°C'
+[09:16:14.585][S][text_sensor]: 'Display row 4' >> '6.0            14:15'
+[09:16:14.784][I][nibe:617]: ex 00FA @3309417324 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[09:16:14.785][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[09:16:14.801][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 40 FF 63  (armed experiment)
+[09:16:14.845][I][nibe:617]: ex 00FA @3309667139 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 40 FF] | rx 06 ACK | tx 03 ETX
+[09:16:15.850][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 40 FF 63  (armed experiment)
+[09:16:15.929][I][nibe:617]: ex 00FA @3310743475 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 40 FF] | rx 06 ACK | tx 03 ETX
+[09:16:16.892][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 40 FF 63  (armed experiment)
+[09:16:16.946][I][nibe:617]: ex 00FA @3311777520 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 40 FF] | rx 06 ACK | tx 03 ETX
+[09:16:17.347][I][nibe:617]: ex 00FA @3312168187 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:16:17.920][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 40 FF 63  (armed experiment)
+[09:16:17.966][I][nibe:617]: ex 00FA @3312783301 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 40 FF] | rx 06 ACK | tx 03 ETX
+[09:16:18.956][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 40 FF 63  (armed experiment)
+[09:16:19.018][I][nibe:617]: ex 00FA @3313830599 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 40 FF] | rx 06 ACK | tx 03 ETX
+[09:16:19.688][I][nibe:617]: ex 00F9 @3314462617 | rx 06 ACK | rx 000A 51[    51.6.C] | rx 06 ACK | rx 03 ETX*
+[09:16:19.821][I][nibe:617]: ex 00F9 @3314575776 | rx 06 ACK | rx 000A 53[1.0            14:15] | rx 06 ACK | rx 03 ETX*
+[09:16:19.890][I][nibe:617]: ex 00F9 @3314657379 | rx 06 ACK | rx 000A 52[Varmvattentemperatur] | rx 06 ACK | rx 03 ETX*
+[09:16:19.940][I][nibe:617]: ex 00FA @3314737668 | tx 06 ACK | rx 000A 51[-----(18.0).C] | tx 06 ACK | rx 03 ETX*
+[09:16:19.989][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 40 FF 63  (armed experiment)
+[09:16:20.014][S][text_sensor]: 'Display row 2' >> '-----(18.0)°C'
+[09:16:20.014][S][text_sensor]: 'Display row 4' >> '6.0            14:15'
+[09:16:20.017][I][nibe:617]: ex 00FA @3314802030 | tx 06 ACK | rx 000A 53[6.0            14:15] | tx 06 ACK | rx 03 ETX*
+[09:16:20.037][I][nibe:617]: ex 00FA @3314863945 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 40 FF] | rx 06 ACK | tx 03 ETX
+[09:16:20.153][I][nibe:617]: ex 00FA @3314885822 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[09:16:20.178][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[09:16:21.029][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 40 FF 63  (armed experiment)
+[09:16:21.108][I][nibe:617]: ex 00FA @3315922403 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 40 FF] | rx 06 ACK | tx 03 ETX
+[09:16:22.071][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 40 FF 63  (armed experiment)
+[09:16:22.284][I][nibe:617]: ex 00FA @3317114036 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 40 FF] | rx 06 ACK | tx 03 ETX
+[09:16:22.303][I][nibe:617]: ex 00FA @3317132903 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:16:23.892][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[09:16:23.938][I][nibe:617]: ex 00FA @3318753030 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:16:24.928][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[09:16:24.975][I][nibe:617]: ex 00FA @3319795592 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:16:25.083][I][nibe:617]: ex 00F9 @3319863794 | rx 06 ACK | rx 000A 51[    51.6.C] | rx 06 ACK | rx 03 ETX*
+[09:16:25.265][I][nibe:617]: ex 00F9 @3320021087 | rx 06 ACK | rx 000A 53[1.0            14:15] | rx 06 ACK | rx 03 ETX*
+[09:16:25.350][I][nibe:617]: ex 00F9 @3320102686 | rx 06 ACK | rx 000A 52[Varmvattentemperatur] | rx 06 ACK | rx 03 ETX*
+[09:16:25.399][I][nibe:617]: ex 00FA @3320183858 | tx 06 ACK | rx 000A 51[ 14.7(18.0).C] | tx 06 ACK | rx 03 ETX*
+[09:16:25.470][I][nibe:617]: ex 00FA @3320261140 | tx 06 ACK | rx 000A 53[6.0            14:15] | tx 06 ACK | rx 03 ETX*
+[09:16:25.475][S][text_sensor]: 'Display row 2' >> ' 14.7(18.0)°C'
+[09:16:25.475][S][text_sensor]: 'Display row 4' >> '6.0            14:15'
+[09:16:25.593][I][nibe:617]: ex 00FA @3320310334 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[09:16:25.593][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[09:16:25.968][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[09:16:26.029][I][nibe:617]: ex 00FA @3320852659 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:16:26.999][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[09:16:27.091][I][nibe:617]: ex 00FA @3321910738 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:16:27.330][I][nibe:617]: ex 00FA @3322154458 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:16:28.047][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[09:16:28.086][I][nibe:617]: ex 00FA @3322905990 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:16:29.080][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[09:16:29.207][I][nibe:617]: ex 00FA @3324021599 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:16:30.602][I][nibe:617]: ex 00F9 @3325367836 | rx 06 ACK | rx 000A 51[    51.6.C] | rx 06 ACK | rx 03 ETX*
+[09:16:30.720][I][nibe:617]: ex 00F9 @3325481340 | rx 06 ACK | rx 000A 53[1.0            14:15] | rx 06 ACK | rx 03 ETX*
+[09:16:30.807][I][nibe:617]: ex 00F9 @3325562943 | rx 06 ACK | rx 000A 52[Varmvattentemperatur] | rx 06 ACK | rx 03 ETX*
+[09:16:30.856][I][nibe:617]: ex 00FA @3325644111 | tx 06 ACK | rx 000A 51[ 14.7(18.0).C] | tx 06 ACK | rx 03 ETX*
+[09:16:30.920][I][nibe:617]: ex 00FA @3325717457 | tx 06 ACK | rx 000A 53[6.0            14:15] | tx 06 ACK | rx 03 ETX*
+[09:16:30.930][S][text_sensor]: 'Display row 2' >> ' 14.7(18.0)°C'
+[09:16:30.931][S][text_sensor]: 'Display row 4' >> '6.0            14:15'
+[09:16:31.046][I][nibe:617]: ex 00FA @3325766953 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[09:16:31.050][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[09:16:32.353][I][nibe:617]: ex 00FA @3327178750 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+
+### 5000
+# status=ok error=
+[09:16:33.723][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 50 00 8C  (armed experiment)
+[09:16:33.783][I][nibe:617]: ex 00FA @3328607131 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 50 00] | rx 06 ACK* | tx 03 ETX
+[09:16:34.759][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 50 00 8C  (armed experiment)
+[09:16:34.817][I][nibe:617]: ex 00FA @3329642921 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 50 00] | rx 06 ACK* | tx 03 ETX
+[09:16:35.792][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 50 00 8C  (armed experiment)
+[09:16:35.881][I][nibe:617]: ex 00FA @3330699132 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 50 00] | rx 06 ACK* | tx 03 ETX
+[09:16:36.103][I][nibe:617]: ex 00F9 @3330875072 | rx 06 ACK | rx 000A 51[    51.6.C] | rx 06 ACK | rx 03 ETX*
+[09:16:36.221][I][nibe:617]: ex 00F9 @3330988234 | rx 06 ACK | rx 000A 53[1.0            14:15] | rx 06 ACK | rx 03 ETX*
+[09:16:36.305][I][nibe:617]: ex 00F9 @3331069850 | rx 06 ACK | rx 000A 52[Varmvattentemperatur] | rx 06 ACK | rx 03 ETX*
+[09:16:36.355][I][nibe:617]: ex 00FA @3331150133 | tx 06 ACK | rx 000A 51[-----(18.0).C] | tx 06 ACK | rx 03 ETX*
+[09:16:36.426][I][nibe:617]: ex 00FA @3331216243 | tx 06 ACK | rx 000A 53[6.0            14:15] | tx 06 ACK | rx 03 ETX*
+[09:16:36.433][S][text_sensor]: 'Display row 2' >> '-----(18.0)°C'
+[09:16:36.433][S][text_sensor]: 'Display row 4' >> '6.0            14:15'
+[09:16:36.625][I][nibe:617]: ex 00FA @3331265321 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[09:16:36.625][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[09:16:36.826][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 50 00 8C  (armed experiment)
+[09:16:36.946][I][nibe:617]: ex 00FA @3331719286 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 50 00] | rx 06 ACK* | tx 03 ETX
+[09:16:37.378][I][nibe:617]: ex 00FA @3332199356 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:16:37.921][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 50 00 8C  (armed experiment)
+[09:16:38.097][I][nibe:617]: ex 00FA @3332909906 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 50 00] | rx 06 ACK* | tx 03 ETX
+[09:16:38.956][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 50 00 8C  (armed experiment)
+[09:16:39.080][I][nibe:617]: ex 00FA @3333901726 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 50 00] | rx 06 ACK* | tx 03 ETX
+[09:16:39.984][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 50 00 8C  (armed experiment)
+[09:16:40.078][I][nibe:617]: ex 00FA @3334894001 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 50 00] | rx 06 ACK* | tx 03 ETX
+[09:16:41.064][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 50 00 8C  (armed experiment)
+[09:16:41.299][I][nibe:617]: ex 00FA @3336119003 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 50 00] | rx 06 ACK* | tx 03 ETX
+[09:16:41.493][I][nibe:617]: ex 00F9 @3336260177 | rx 06 ACK | rx 000A 51[    51.6.C] | rx 06 ACK | rx 03 ETX*
+[09:16:41.613][I][nibe:617]: ex 00F9 @3336373501 | rx 06 ACK | rx 000A 53[1.0            14:15] | rx 06 ACK | rx 03 ETX*
+[09:16:41.696][I][nibe:617]: ex 00F9 @3336455116 | rx 06 ACK | rx 000A 52[Varmvattentemperatur] | rx 06 ACK | rx 03 ETX*
+[09:16:41.746][I][nibe:617]: ex 00FA @3336535412 | tx 06 ACK | rx 000A 51[-----(18.0).C] | tx 06 ACK | rx 03 ETX*
+[09:16:41.818][S][text_sensor]: 'Display row 2' >> '-----(18.0)°C'
+[09:16:41.818][S][text_sensor]: 'Display row 4' >> '6.0            14:15'
+[09:16:41.836][I][nibe:617]: ex 00FA @3336608092 | tx 06 ACK | rx 000A 53[6.0            14:15] | tx 06 ACK | rx 03 ETX*
+[09:16:42.038][I][nibe:617]: ex 00FA @3336672830 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[09:16:42.039][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[09:16:42.099][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 50 00 8C  (armed experiment)
+[09:16:42.178][I][nibe:617]: ex 00FA @3336991313 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 50 00] | rx 06 ACK* | tx 03 ETX
+[09:16:42.364][I][nibe:617]: ex 00FA @3337187421 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:16:43.135][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 50 00 8C  (armed experiment)
+[09:16:43.197][I][nibe:617]: ex 00FA @3338015945 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 50 00] | rx 06 ACK* | tx 03 ETX
+[09:16:44.992][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[09:16:45.071][I][nibe:617]: ex 00FA @3339885677 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:16:46.027][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[09:16:46.087][I][nibe:617]: ex 00FA @3340904570 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:16:47.045][I][nibe:617]: ex 00F9 @3341818319 | rx 06 ACK | rx 000A 51[    51.6.C] | rx 06 ACK | rx 03 ETX*
+[09:16:47.057][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[09:16:47.165][I][nibe:617]: ex 00F9 @3341931646 | rx 06 ACK | rx 000A 53[1.0            14:15] | rx 06 ACK | rx 03 ETX*
+[09:16:47.251][I][nibe:617]: ex 00F9 @3342013384 | rx 06 ACK | rx 000A 52[Varmvattentemperatur] | rx 06 ACK | rx 03 ETX*
+[09:16:47.274][I][nibe:617]: ex 00FA @3342094436 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:16:47.321][I][nibe:617]: ex 00FA @3342119956 | tx 06 ACK | rx 000A 51[ 14.7(18.0).C] | tx 06 ACK | rx 03 ETX*
+[09:16:47.363][I][nibe:617]: ex 00FA @3342183140 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:16:47.397][S][text_sensor]: 'Display row 2' >> ' 14.7(18.0)°C'
+[09:16:47.397][S][text_sensor]: 'Display row 4' >> '6.0            14:15'
+[09:16:47.415][I][nibe:617]: ex 00FA @3342209259 | tx 06 ACK | rx 000A 53[6.0            14:15] | tx 06 ACK | rx 03 ETX*
+[09:16:47.530][I][nibe:617]: ex 00FA @3342251358 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[09:16:47.552][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[09:16:48.095][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[09:16:48.174][I][nibe:617]: ex 00FA @3342989598 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:16:49.138][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[09:16:49.212][I][nibe:617]: ex 00FA @3344026840 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:16:50.171][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[09:16:50.218][I][nibe:617]: ex 00FA @3345030654 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:16:52.397][I][nibe:617]: ex 00F9 @3347177633 | rx 06 ACK | rx 000A 51[    51.6.C] | rx 06 ACK | rx 03 ETX*
+[09:16:52.575][I][nibe:617]: ex 00F9 @3347334922 | rx 06 ACK | rx 000A 53[1.0            14:16] | rx 06 ACK | rx 03 ETX*
+[09:16:52.659][I][nibe:617]: ex 00F9 @3347416525 | rx 06 ACK | rx 000A 52[Varmvattentemperatur] | rx 06 ACK | rx 03 ETX*
+[09:16:52.677][I][nibe:617]: ex 00FA @3347497574 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:16:52.729][I][nibe:617]: ex 00FA @3347527434 | tx 06 ACK | rx 000A 51[ 14.7(18.0).C] | tx 06 ACK | rx 03 ETX*
+[09:16:52.799][I][nibe:617]: ex 00FA @3347589771 | tx 06 ACK | rx 000A 53[6.0            14:16] | tx 06 ACK | rx 03 ETX*
+[09:16:52.802][S][text_sensor]: 'Display row 2' >> ' 14.7(18.0)°C'
+[09:16:52.802][S][text_sensor]: 'Display row 4' >> '6.0            14:16'
+[09:16:52.964][I][nibe:617]: ex 00FA @3347638337 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[09:16:52.968][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+
+### 50FF
+# status=ok error=
+[09:16:54.933][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 50 FF 73  (armed experiment)
+[09:16:54.979][I][nibe:617]: ex 00FA @3349805441 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 50 FF] | rx 06 ACK* | tx 03 ETX
+[09:16:55.969][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 50 FF 73  (armed experiment)
+[09:16:56.028][I][nibe:617]: ex 00FA @3350848345 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 50 FF] | rx 06 ACK* | tx 03 ETX
+[09:16:57.008][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 50 FF 73  (armed experiment)
+[09:16:57.088][I][nibe:617]: ex 00FA @3351902416 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 50 FF] | rx 06 ACK* | tx 03 ETX
+[09:16:57.631][I][nibe:617]: ex 00FA @3352450545 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:16:57.815][I][nibe:617]: ex 00F9 @3352581650 | rx 06 ACK | rx 000A 51[    51.6.C] | rx 06 ACK | rx 03 ETX*
+[09:16:57.935][I][nibe:617]: ex 00F9 @3352694710 | rx 06 ACK | rx 000A 53[1.0            14:16] | rx 06 ACK | rx 03 ETX*
+[09:16:58.017][I][nibe:617]: ex 00F9 @3352776309 | rx 06 ACK | rx 000A 52[Varmvattentemperatur] | rx 06 ACK | rx 03 ETX*
+[09:16:58.045][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 50 FF 73  (armed experiment)
+[09:16:58.066][I][nibe:617]: ex 00FA @3352856598 | tx 06 ACK | rx 000A 51[-----(18.0).C] | tx 06 ACK | rx 03 ETX*
+[09:16:58.088][I][nibe:617]: ex 00FA @3352916421 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 50 FF] | rx 06 ACK* | tx 03 ETX
+[09:16:58.143][S][text_sensor]: 'Display row 2' >> '-----(18.0)°C'
+[09:16:58.143][S][text_sensor]: 'Display row 4' >> '6.0            14:16'
+[09:16:58.161][I][nibe:617]: ex 00FA @3352949146 | tx 06 ACK | rx 000A 53[6.0            14:16] | tx 06 ACK | rx 03 ETX*
+[09:16:58.319][I][nibe:617]: ex 00FA @3352998333 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[09:16:58.320][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[09:16:59.085][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 50 FF 73  (armed experiment)
+[09:16:59.144][I][nibe:617]: ex 00FA @3353965528 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 50 FF] | rx 06 ACK* | tx 03 ETX
+[09:17:00.115][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 50 FF 73  (armed experiment)
+[09:17:00.161][I][nibe:617]: ex 00FA @3354975948 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 50 FF] | rx 06 ACK* | tx 03 ETX
+[09:17:01.149][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 50 FF 73  (armed experiment)
+[09:17:01.206][I][nibe:617]: ex 00FA @3356026198 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 50 FF] | rx 06 ACK* | tx 03 ETX
+[09:17:02.183][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 50 FF 73  (armed experiment)
+[09:17:02.323][I][nibe:617]: ex 00FA @3357147334 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 50 FF] | rx 06 ACK* | tx 03 ETX
+[09:17:02.397][I][nibe:617]: ex 00FA @3357220422 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:17:03.216][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 50 FF 73  (armed experiment)
+[09:17:03.285][I][nibe:617]: ex 00F9 @3358061009 | rx 06 ACK | rx 000A 51[    51.6.C] | rx 06 ACK | rx 03 ETX*
+[09:17:03.420][I][nibe:617]: ex 00F9 @3358174436 | rx 06 ACK | rx 000A 53[1.0            14:16] | rx 06 ACK | rx 03 ETX*
+[09:17:03.489][I][nibe:617]: ex 00F9 @3358256051 | rx 06 ACK | rx 000A 52[Varmvattentemperatur] | rx 06 ACK | rx 03 ETX*
+[09:17:03.507][I][nibe:617]: ex 00FA @3358337219 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 50 FF] | rx 06 ACK* | tx 03 ETX
+[09:17:03.559][I][nibe:617]: ex 00FA @3358356450 | tx 06 ACK | rx 000A 51[ 14.7(18.0).C] | tx 06 ACK | rx 03 ETX*
+[09:17:03.628][I][nibe:617]: ex 00FA @3358419756 | tx 06 ACK | rx 000A 53[6.0            14:16] | tx 06 ACK | rx 03 ETX*
+[09:17:03.633][S][text_sensor]: 'Display row 2' >> ' 14.7(18.0)°C'
+[09:17:03.633][S][text_sensor]: 'Display row 4' >> '6.0            14:16'
+[09:17:03.749][I][nibe:617]: ex 00FA @3358468344 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[09:17:03.751][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[09:17:04.264][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 50 FF 73  (armed experiment)
+[09:17:04.339][I][nibe:617]: ex 00FA @3359157143 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 50 FF] | rx 06 ACK* | tx 03 ETX
+[09:17:06.064][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[09:17:06.143][I][nibe:617]: ex 00FA @3360957884 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:17:07.105][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[09:17:07.153][I][nibe:617]: ex 00FA @3361956729 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:17:07.425][I][nibe:617]: ex 00FA @3362247409 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:17:08.137][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[09:17:08.492][I][nibe:617]: ex 00FA @3363308455 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:17:08.673][I][nibe:617]: ex 00F9 @3363454883 | rx 06 ACK | rx 000A 51[    51.6.C] | rx 06 ACK | rx 03 ETX*
+[09:17:08.809][I][nibe:617]: ex 00F9 @3363568348 | rx 06 ACK | rx 000A 53[1.0            14:16] | rx 06 ACK | rx 03 ETX*
+[09:17:08.893][I][nibe:617]: ex 00F9 @3363649967 | rx 06 ACK | rx 000A 52[Varmvattentemperatur] | rx 06 ACK | rx 03 ETX*
+[09:17:08.931][I][nibe:617]: ex 00FA @3363731138 | tx 06 ACK | rx 000A 51[ 14.7(18.0).C] | tx 06 ACK | rx 03 ETX*
+[09:17:09.008][I][nibe:617]: ex 00FA @3363792287 | tx 06 ACK | rx 000A 53[6.0            14:16] | tx 06 ACK | rx 03 ETX*
+[09:17:09.026][S][text_sensor]: 'Display row 2' >> ' 14.7(18.0)°C'
+[09:17:09.027][S][text_sensor]: 'Display row 4' >> '6.0            14:16'
+[09:17:09.126][I][nibe:617]: ex 00FA @3363846329 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[09:17:09.147][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[09:17:09.167][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[09:17:09.213][I][nibe:617]: ex 00FA @3364024793 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:17:10.236][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[09:17:10.277][I][nibe:617]: ex 00FA @3365085163 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:17:11.270][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[09:17:11.315][I][nibe:617]: ex 00FA @3366133980 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:17:12.425][I][nibe:617]: ex 00FA @3367247300 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:17:14.191][I][nibe:617]: ex 00F9 @3368967295 | rx 06 ACK | rx 000A 51[    51.6.C] | rx 06 ACK | rx 03 ETX*
+[09:17:14.327][I][nibe:617]: ex 00F9 @3369080576 | rx 06 ACK | rx 000A 53[1.0            14:16] | rx 06 ACK | rx 03 ETX*
+[09:17:14.393][I][nibe:617]: ex 00F9 @3369162196 | rx 06 ACK | rx 000A 52[Varmvattentemperatur] | rx 06 ACK | rx 03 ETX*
+[09:17:14.445][I][nibe:617]: ex 00FA @3369243370 | tx 06 ACK | rx 000A 51[ 14.7(18.0).C] | tx 06 ACK | rx 03 ETX*
+[09:17:14.515][I][nibe:617]: ex 00FA @3369306187 | tx 06 ACK | rx 000A 53[6.0            14:16] | tx 06 ACK | rx 03 ETX*
+[09:17:14.520][S][text_sensor]: 'Display row 2' >> ' 14.7(18.0)°C'
+[09:17:14.520][S][text_sensor]: 'Display row 4' >> '6.0            14:16'
+[09:17:14.703][I][nibe:617]: ex 00FA @3369355309 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[09:17:14.703][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+
+### 6000
+# status=ok error=
+[09:17:15.890][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 60 00 BC  (armed experiment)
+[09:17:15.952][I][nibe:617]: ex 00FA @3370765011 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 60 00] | rx 06 ACK* | tx 03 ETX
+[09:17:16.929][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 60 00 BC  (armed experiment)
+[09:17:17.006][I][nibe:617]: ex 00FA @3371820671 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 60 00] | rx 06 ACK* | tx 03 ETX
+[09:17:17.446][I][nibe:617]: ex 00FA @3372267507 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:17:17.962][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 60 00 BC  (armed experiment)
+[09:17:18.008][I][nibe:617]: ex 00FA @3372828034 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 60 00] | rx 06 ACK* | tx 03 ETX
+[09:17:19.000][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 60 00 BC  (armed experiment)
+[09:17:19.062][I][nibe:617]: ex 00FA @3373873976 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 60 00] | rx 06 ACK* | tx 03 ETX
+[09:17:19.645][I][nibe:617]: ex 00F9 @3374414937 | rx 06 ACK | rx 000A 51[    51.6.C] | rx 06 ACK | rx 03 ETX*
+[09:17:19.808][I][nibe:617]: ex 00F9 @3374572367 | rx 06 ACK | rx 000A 53[1.0            14:16] | rx 06 ACK | rx 03 ETX*
+[09:17:19.892][I][nibe:617]: ex 00F9 @3374653986 | rx 06 ACK | rx 000A 52[Varmvattentemperatur] | rx 06 ACK | rx 03 ETX*
+[09:17:19.943][I][nibe:617]: ex 00FA @3374734269 | tx 06 ACK | rx 000A 51[-----(18.0).C] | tx 06 ACK | rx 03 ETX*
+[09:17:20.013][I][nibe:617]: ex 00FA @3374803711 | tx 06 ACK | rx 000A 53[6.0            14:16] | tx 06 ACK | rx 03 ETX*
+[09:17:20.016][S][text_sensor]: 'Display row 2' >> '-----(18.0)°C'
+[09:17:20.016][S][text_sensor]: 'Display row 4' >> '6.0            14:16'
+[09:17:20.030][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 60 00 BC  (armed experiment)
+[09:17:20.132][I][nibe:617]: ex 00FA @3374852318 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[09:17:20.157][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[09:17:20.194][I][nibe:617]: ex 00FA @3375018257 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 60 00] | rx 06 ACK* | tx 03 ETX
+[09:17:21.063][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 60 00 BC  (armed experiment)
+[09:17:21.171][I][nibe:617]: ex 00FA @3375991134 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 60 00] | rx 06 ACK* | tx 03 ETX
+[09:17:22.132][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 60 00 BC  (armed experiment)
+[09:17:22.212][I][nibe:617]: ex 00FA @3377023080 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 60 00] | rx 06 ACK* | tx 03 ETX
+[09:17:22.451][I][nibe:617]: ex 00FA @3377273174 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:17:23.165][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 60 00 BC  (armed experiment)
+[09:17:23.211][I][nibe:617]: ex 00FA @3378029840 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 60 00] | rx 06 ACK* | tx 03 ETX
+[09:17:24.206][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 60 00 BC  (armed experiment)
+[09:17:24.286][I][nibe:617]: ex 00FA @3379099172 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 60 00] | rx 06 ACK* | tx 03 ETX
+[09:17:25.075][I][nibe:617]: ex 00F9 @3379856131 | rx 06 ACK | rx 000A 51[    51.6.C] | rx 06 ACK | rx 03 ETX*
+[09:17:25.211][I][nibe:617]: ex 00F9 @3379969409 | rx 06 ACK | rx 000A 53[1.0            14:16] | rx 06 ACK | rx 03 ETX*
+[09:17:25.240][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 60 00 BC  (armed experiment)
+[09:17:25.293][I][nibe:617]: ex 00F9 @3380050893 | rx 06 ACK | rx 000A 52[Varmvattentemperatur] | rx 06 ACK | rx 03 ETX*
+[09:17:25.311][I][nibe:617]: ex 00FA @3380131411 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 60 00] | rx 06 ACK* | tx 03 ETX
+[09:17:25.365][I][nibe:617]: ex 00FA @3380160688 | tx 06 ACK | rx 000A 51[-----(18.0).C] | tx 06 ACK | rx 03 ETX*
+[09:17:25.436][I][nibe:617]: ex 00FA @3380223640 | tx 06 ACK | rx 000A 53[6.0            14:16] | tx 06 ACK | rx 03 ETX*
+[09:17:25.437][S][text_sensor]: 'Display row 2' >> '-----(18.0)°C'
+[09:17:25.437][S][text_sensor]: 'Display row 4' >> '6.0            14:16'
+[09:17:25.566][I][nibe:617]: ex 00FA @3380273313 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[09:17:25.569][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[09:17:27.074][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[09:17:27.133][I][nibe:617]: ex 00FA @3381957396 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:17:27.441][I][nibe:617]: ex 00FA @3382264729 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:17:28.106][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[09:17:28.152][I][nibe:617]: ex 00FA @3382973724 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:17:29.144][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[09:17:29.204][I][nibe:617]: ex 00FA @3384016354 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:17:30.187][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[09:17:30.251][I][nibe:617]: ex 00FA @3385080909 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:17:30.433][I][nibe:617]: ex 00F9 @3385213643 | rx 06 ACK | rx 000A 51[    51.6.C] | rx 06 ACK | rx 03 ETX*
+[09:17:30.614][I][nibe:617]: ex 00F9 @3385370861 | rx 06 ACK | rx 000A 53[1.0            14:16] | rx 06 ACK | rx 03 ETX*
+[09:17:30.694][I][nibe:617]: ex 00F9 @3385452480 | rx 06 ACK | rx 000A 52[Varmvattentemperatur] | rx 06 ACK | rx 03 ETX*
+[09:17:30.745][I][nibe:617]: ex 00FA @3385533652 | tx 06 ACK | rx 000A 51[ 14.7(18.0).C] | tx 06 ACK | rx 03 ETX*
+[09:17:30.819][I][nibe:617]: ex 00FA @3385606141 | tx 06 ACK | rx 000A 53[6.0            14:16] | tx 06 ACK | rx 03 ETX*
+[09:17:30.819][S][text_sensor]: 'Display row 2' >> ' 14.7(18.0)°C'
+[09:17:30.820][S][text_sensor]: 'Display row 4' >> '6.0            14:16'
+[09:17:30.934][I][nibe:617]: ex 00FA @3385655373 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[09:17:30.937][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[09:17:31.238][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[09:17:31.302][I][nibe:617]: ex 00FA @3386128216 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:17:32.270][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[09:17:32.315][I][nibe:617]: ex 00FA @3387128413 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:17:32.528][I][nibe:617]: ex 00FA @3387336441 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:17:36.070][I][nibe:617]: ex 00F9 @3390849886 | rx 06 ACK | rx 000A 51[    51.6.C] | rx 06 ACK | rx 03 ETX*
+
+### 60FF
+# status=ok error=
+[09:17:37.082][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 60 FF 43  (armed experiment)
+[09:17:37.199][I][nibe:617]: ex 00FA @3391974782 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 60 FF] | rx 06 ACK* | tx 03 ETX
+[09:17:37.521][I][nibe:617]: ex 00FA @3392332151 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:17:38.120][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 60 FF 43  (armed experiment)
+[09:17:38.188][I][nibe:617]: ex 00FA @3393013594 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 60 FF] | rx 06 ACK* | tx 03 ETX
+[09:17:39.159][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 60 FF 43  (armed experiment)
+[09:17:39.231][I][nibe:617]: ex 00FA @3394047874 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 60 FF] | rx 06 ACK* | tx 03 ETX
+[09:17:40.197][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 60 FF 43  (armed experiment)
+[09:17:40.276][I][nibe:617]: ex 00FA @3395090189 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 60 FF] | rx 06 ACK* | tx 03 ETX
+[09:17:41.231][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 60 FF 43  (armed experiment)
+[09:17:41.275][I][nibe:617]: ex 00FA @3396099457 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 60 FF] | rx 06 ACK* | tx 03 ETX
+[09:17:41.383][I][nibe:617]: ex 00F9 @3396164472 | rx 06 ACK | rx 000A 51[    51.6.C] | rx 06 ACK | rx 03 ETX*
+[09:17:41.519][I][nibe:617]: ex 00F9 @3396277644 | rx 06 ACK | rx 000A 53[1.0            14:16] | rx 06 ACK | rx 03 ETX*
+[09:17:41.603][I][nibe:617]: ex 00F9 @3396359259 | rx 06 ACK | rx 000A 52[Varmvattentemperatur] | rx 06 ACK | rx 03 ETX*
+[09:17:41.654][I][nibe:617]: ex 00FA @3396439542 | tx 06 ACK | rx 000A 51[-----(18.0).C] | tx 06 ACK | rx 03 ETX*
+[09:17:41.725][I][nibe:617]: ex 00FA @3396515029 | tx 06 ACK | rx 000A 53[6.0            14:16] | tx 06 ACK | rx 03 ETX*
+[09:17:41.728][S][text_sensor]: 'Display row 2' >> '-----(18.0)°C'
+[09:17:41.728][S][text_sensor]: 'Display row 4' >> '6.0            14:16'
+[09:17:41.848][I][nibe:617]: ex 00FA @3396564377 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[09:17:41.849][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[09:17:42.275][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 60 FF 43  (armed experiment)
+[09:17:42.337][I][nibe:617]: ex 00FA @3397148863 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 60 FF] | rx 06 ACK* | tx 03 ETX
+[09:17:42.557][I][nibe:617]: ex 00FA @3397342180 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:17:43.315][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 60 FF 43  (armed experiment)
+[09:17:43.424][I][nibe:617]: ex 00FA @3398238616 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 60 FF] | rx 06 ACK* | tx 03 ETX
+[09:17:44.391][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 60 FF 43  (armed experiment)
+[09:17:44.434][I][nibe:617]: ex 00FA @3399239090 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 60 FF] | rx 06 ACK* | tx 03 ETX
+[09:17:45.430][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 60 FF 43  (armed experiment)
+[09:17:45.509][I][nibe:617]: ex 00FA @3400323381 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 60 FF] | rx 06 ACK* | tx 03 ETX
+[09:17:46.501][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 60 FF 43  (armed experiment)
+[09:17:46.670][I][nibe:617]: ex 00FA @3401488837 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 60 FF] | rx 06 ACK* | tx 03 ETX
+[09:17:46.868][I][nibe:617]: ex 00F9 @3401633411 | rx 06 ACK | rx 000A 51[    51.6.C] | rx 06 ACK | rx 03 ETX*
+[09:17:46.987][I][nibe:617]: ex 00F9 @3401746886 | rx 06 ACK | rx 000A 53[1.0            14:16] | rx 06 ACK | rx 03 ETX*
+[09:17:47.119][I][nibe:617]: ex 00F9 @3401828414 | rx 06 ACK | rx 000A 52[Varmvattentemperatur] | rx 06 ACK | rx 03 ETX*
+[09:17:47.176][I][nibe:617]: ex 00FA @3401952799 | tx 06 ACK | rx 000A 51[-----(18.0).C] | tx 06 ACK | rx 03 ETX*
+[09:17:47.251][S][text_sensor]: 'Display row 2' >> '-----(18.0)°C'
+[09:17:47.251][S][text_sensor]: 'Display row 4' >> '6.0            14:16'
+[09:17:47.268][I][nibe:617]: ex 00FA @3402037215 | tx 06 ACK | rx 000A 53[6.0            14:16] | tx 06 ACK | rx 03 ETX*
+[09:17:47.385][I][nibe:617]: ex 00FA @3402106003 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[09:17:47.411][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[09:17:47.518][I][nibe:617]: ex 00FA @3402331246 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:17:48.276][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[09:17:48.371][I][nibe:617]: ex 00FA @3403191317 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:17:49.309][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[09:17:49.406][I][nibe:617]: ex 00FA @3404221293 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:17:50.367][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[09:17:50.446][I][nibe:617]: ex 00FA @3405260350 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:17:51.406][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[09:17:51.470][I][nibe:617]: ex 00FA @3406297778 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:17:52.447][I][nibe:617]: ex 00F9 @3407220827 | rx 06 ACK | rx 000A 51[    51.6.C] | rx 06 ACK | rx 03 ETX*
+[09:17:52.455][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[09:17:52.577][I][nibe:617]: ex 00F9 @3407333646 | rx 06 ACK | rx 000A 53[1.0            14:17] | rx 06 ACK | rx 03 ETX*
+[09:17:52.662][I][nibe:617]: ex 00F9 @3407415126 | rx 06 ACK | rx 000A 52[Varmvattentemperatur] | rx 06 ACK | rx 03 ETX*
+[09:17:52.679][I][nibe:617]: ex 00FA @3407496462 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:17:52.700][I][nibe:617]: ex 00FA @3407529399 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:17:52.750][I][nibe:617]: ex 00FA @3407547464 | tx 06 ACK | rx 000A 51[ 14.7(18.0).C] | tx 06 ACK | rx 03 ETX*
+[09:17:52.822][I][nibe:617]: ex 00FA @3407611137 | tx 06 ACK | rx 000A 53[6.0            14:17] | tx 06 ACK | rx 03 ETX*
+[09:17:52.824][S][text_sensor]: 'Display row 2' >> ' 14.7(18.0)°C'
+[09:17:52.824][S][text_sensor]: 'Display row 4' >> '6.0            14:17'
+[09:17:52.939][I][nibe:617]: ex 00FA @3407660375 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[09:17:52.943][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[09:17:53.497][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[09:17:53.574][I][nibe:617]: ex 00FA @3408387291 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+
+### 70EF
+# status=ok error=
+[09:17:58.229][I][nibe:617]: ex 00FA @3412948839 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[09:17:58.244][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 70 EF 43  (armed experiment)
+[09:17:58.251][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[09:17:58.343][I][nibe:617]: ex 00FA @3413166276 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 70 EF] | rx 06 ACK* | tx 03 ETX
+[09:17:59.306][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 70 EF 43  (armed experiment)
+[09:17:59.346][I][nibe:617]: ex 00FA @3414151211 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 70 EF] | rx 06 ACK* | tx 03 ETX
+[09:18:00.340][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 70 EF 43  (armed experiment)
+[09:18:00.400][I][nibe:617]: ex 00FA @3415217653 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 70 EF] | rx 06 ACK* | tx 03 ETX
+[09:18:01.382][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 70 EF 43  (armed experiment)
+[09:18:01.439][I][nibe:617]: ex 00FA @3416264951 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 70 EF] | rx 06 ACK* | tx 03 ETX
+[09:18:02.419][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 70 EF 43  (armed experiment)
+[09:18:02.499][I][nibe:617]: ex 00FA @3417312448 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 70 EF] | rx 06 ACK* | tx 03 ETX
+[09:18:02.515][I][nibe:617]: ex 00FA @3417344857 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:18:03.174][I][nibe:617]: ex 00F9 @3417939113 | rx 06 ACK | rx 000A 51[    51.6.C] | rx 06 ACK | rx 03 ETX*
+[09:18:03.293][I][nibe:617]: ex 00F9 @3418052584 | rx 06 ACK | rx 000A 53[1.0            14:17] | rx 06 ACK | rx 03 ETX*
+[09:18:03.377][I][nibe:617]: ex 00F9 @3418134184 | rx 06 ACK | rx 000A 52[Varmvattentemperatur] | rx 06 ACK | rx 03 ETX*
+[09:18:03.427][I][nibe:617]: ex 00FA @3418215233 | tx 06 ACK | rx 000A 51[ 14.7(18.0).C] | tx 06 ACK | rx 03 ETX*
+[09:18:03.453][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 70 EF 43  (armed experiment)
+[09:18:03.507][I][nibe:617]: ex 00FA @3418288148 | tx 06 ACK | rx 000A 53[6.0            14:17] | tx 06 ACK | rx 03 ETX*
+[09:18:03.510][S][text_sensor]: 'Display row 2' >> ' 14.7(18.0)°C'
+[09:18:03.511][S][text_sensor]: 'Display row 4' >> '6.0            14:17'
+[09:18:03.529][I][nibe:617]: ex 00FA @3418346960 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 70 EF] | rx 06 ACK* | tx 03 ETX
+[09:18:03.663][I][nibe:617]: ex 00FA @3418375088 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[09:18:03.669][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[09:18:04.484][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 70 EF 43  (armed experiment)
+[09:18:04.560][I][nibe:617]: ex 00FA @3419389876 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 70 EF] | rx 06 ACK* | tx 03 ETX
+[09:18:05.520][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 70 EF 43  (armed experiment)
+[09:18:05.560][I][nibe:617]: ex 00FA @3420376756 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 70 EF] | rx 06 ACK* | tx 03 ETX
+[09:18:06.560][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 70 EF 43  (armed experiment)
+[09:18:06.703][I][nibe:617]: ex 00FA @3421518684 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 70 EF] | rx 06 ACK* | tx 03 ETX
+[09:18:07.571][I][nibe:617]: ex 00FA @3422395095 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:18:07.594][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 70 EF 43  (armed experiment)
+[09:18:07.737][I][nibe:617]: ex 00FA @3422548892 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 70 EF] | rx 06 ACK* | tx 03 ETX
+[09:18:08.635][I][nibe:617]: ex 00F9 @3423416879 | rx 06 ACK | rx 000A 51[    51.6.C] | rx 06 ACK | rx 03 ETX*
+[09:18:08.771][I][nibe:617]: ex 00F9 @3423530196 | rx 06 ACK | rx 000A 53[1.0            14:17] | rx 06 ACK | rx 03 ETX*
+[09:18:08.851][I][nibe:617]: ex 00F9 @3423611811 | rx 06 ACK | rx 000A 52[Varmvattentemperatur] | rx 06 ACK | rx 03 ETX*
+[09:18:08.894][I][nibe:617]: ex 00FA @3423692210 | tx 06 ACK | rx 000A 51[-----(18.0).C] | tx 06 ACK | rx 03 ETX*
+[09:18:08.977][I][nibe:617]: ex 00FA @3423755114 | tx 06 ACK | rx 000A 53[6.0            14:17] | tx 06 ACK | rx 03 ETX*
+[09:18:08.986][S][text_sensor]: 'Display row 2' >> '-----(18.0)°C'
+[09:18:08.986][S][text_sensor]: 'Display row 4' >> '6.0            14:17'
+[09:18:09.083][I][nibe:617]: ex 00FA @3423804327 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[09:18:09.088][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[09:18:09.411][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[09:18:09.486][I][nibe:617]: ex 00FA @3424312656 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:18:10.465][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[09:18:10.522][I][nibe:617]: ex 00FA @3425344650 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:18:11.503][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[09:18:11.650][I][nibe:617]: ex 00FA @3426473129 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:18:12.534][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[09:18:12.643][I][nibe:617]: ex 00FA @3427468526 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:18:12.662][I][nibe:617]: ex 00FA @3427492933 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:18:13.566][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[09:18:13.957][I][nibe:617]: ex 00FA @3428775936 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:18:14.181][I][nibe:617]: ex 00F9 @3428953689 | rx 06 ACK | rx 000A 51[    51.6.C] | rx 06 ACK | rx 03 ETX*
+[09:18:14.300][I][nibe:617]: ex 00F9 @3429066835 | rx 06 ACK | rx 000A 53[1.0            14:17] | rx 06 ACK | rx 03 ETX*
+[09:18:14.432][I][nibe:617]: ex 00F9 @3429148496 | rx 06 ACK | rx 000A 52[Varmvattentemperatur] | rx 06 ACK | rx 03 ETX*
+[09:18:14.482][I][nibe:617]: ex 00FA @3429273839 | tx 06 ACK | rx 000A 51[ 14.7(18.0).C] | tx 06 ACK | rx 03 ETX*
+[09:18:14.553][I][nibe:617]: ex 00FA @3429343071 | tx 06 ACK | rx 000A 53[6.0            14:17] | tx 06 ACK | rx 03 ETX*
+[09:18:14.557][S][text_sensor]: 'Display row 2' >> ' 14.7(18.0)°C'
+[09:18:14.557][S][text_sensor]: 'Display row 4' >> '6.0            14:17'
+[09:18:14.596][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[09:18:14.665][I][nibe:617]: ex 00FA @3429392326 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[09:18:14.692][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[09:18:14.708][I][nibe:617]: ex 00FA @3429529287 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:18:17.632][I][nibe:617]: ex 00FA @3432451200 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+
+### 7F00
+# status=ok error=
+[09:18:19.361][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 7F 00 A3  (armed experiment)
+[09:18:19.404][I][nibe:617]: ex 00FA @3434231024 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 7F 00] | rx 06 ACK | tx 03 ETX
+[09:18:19.584][I][nibe:617]: ex 00F9 @3434365416 | rx 06 ACK | rx 000A 51[    51.6.C] | rx 06 ACK | rx 03 ETX*
+[09:18:19.720][I][nibe:617]: ex 00F9 @3434478845 | rx 06 ACK | rx 000A 53[1.0            14:17] | rx 06 ACK | rx 03 ETX*
+[09:18:19.804][I][nibe:617]: ex 00F9 @3434560465 | rx 06 ACK | rx 000A 52[Varmvattentemperatur] | rx 06 ACK | rx 03 ETX*
+[09:18:19.856][I][nibe:617]: ex 00FA @3434641636 | tx 06 ACK | rx 000A 51[ 14.7(18.0).C] | tx 06 ACK | rx 03 ETX*
+[09:18:19.924][I][nibe:617]: ex 00FA @3434714644 | tx 06 ACK | rx 000A 53[6.0            14:17] | tx 06 ACK | rx 03 ETX*
+[09:18:19.929][S][text_sensor]: 'Display row 2' >> ' 14.7(18.0)°C'
+[09:18:19.929][S][text_sensor]: 'Display row 4' >> '6.0            14:17'
+[09:18:20.044][I][nibe:617]: ex 00FA @3434763396 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[09:18:20.048][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[09:18:20.392][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 7F 00 A3  (armed experiment)
+[09:18:20.436][I][nibe:617]: ex 00FA @3435259210 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 7F 00] | rx 06 ACK | tx 03 ETX
+[09:18:21.430][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 7F 00 A3  (armed experiment)
+[09:18:21.555][I][nibe:617]: ex 00FA @3436375685 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 7F 00] | rx 06 ACK | tx 03 ETX
+[09:18:22.509][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 7F 00 A3  (armed experiment)
+[09:18:22.584][I][nibe:617]: ex 00FA @3437402944 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 7F 00] | rx 06 ACK | tx 03 ETX
+[09:18:22.603][I][nibe:617]: ex 00FA @3437433004 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:18:23.544][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 7F 00 A3  (armed experiment)
+[09:18:23.591][I][nibe:617]: ex 00FA @3438405755 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 7F 00] | rx 06 ACK | tx 03 ETX
+[09:18:24.591][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 7F 00 A3  (armed experiment)
+[09:18:24.910][I][nibe:617]: ex 00FA @3439730628 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 7F 00] | rx 06 ACK | tx 03 ETX
+[09:18:25.177][I][nibe:617]: ex 00F9 @3439945261 | rx 06 ACK | rx 000A 51[    51.6.C] | rx 06 ACK | rx 03 ETX*
+[09:18:25.297][I][nibe:617]: ex 00F9 @3440058613 | rx 06 ACK | rx 000A 53[1.0            14:17] | rx 06 ACK | rx 03 ETX*
+[09:18:25.375][I][nibe:617]: ex 00F9 @3440140094 | rx 06 ACK | rx 000A 52[Varmvattentemperatur] | rx 06 ACK | rx 03 ETX*
+[09:18:25.426][I][nibe:617]: ex 00FA @3440220660 | tx 06 ACK | rx 000A 51[-----(18.0).C] | tx 06 ACK | rx 03 ETX*
+[09:18:25.498][I][nibe:617]: ex 00FA @3440287043 | tx 06 ACK | rx 000A 53[6.0            14:17] | tx 06 ACK | rx 03 ETX*
+[09:18:25.502][S][text_sensor]: 'Display row 2' >> '-----(18.0)°C'
+[09:18:25.502][S][text_sensor]: 'Display row 4' >> '6.0            14:17'
+[09:18:25.616][I][nibe:617]: ex 00FA @3440336343 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[09:18:25.622][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[09:18:25.635][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 7F 00 A3  (armed experiment)
+[09:18:25.702][I][nibe:617]: ex 00FA @3440526058 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 7F 00] | rx 06 ACK | tx 03 ETX
+[09:18:26.676][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 7F 00 A3  (armed experiment)
+[09:18:26.734][I][nibe:617]: ex 00FA @3441560048 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 7F 00] | rx 06 ACK | tx 03 ETX
+[09:18:27.652][I][nibe:617]: ex 00FA @3442475944 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:18:27.717][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 7F 00 A3  (armed experiment)
+[09:18:27.794][I][nibe:617]: ex 00FA @3442609553 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 7F 00] | rx 06 ACK | tx 03 ETX
+[09:18:28.782][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 7F 00 A3  (armed experiment)
+[09:18:28.839][I][nibe:617]: ex 00FA @3443658948 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 7F 00] | rx 06 ACK | tx 03 ETX
+[09:18:30.536][I][nibe:617]: ex 00F9 @3445309286 | rx 06 ACK | rx 000A 51[    51.6.C] | rx 06 ACK | rx 03 ETX*
+[09:18:30.594][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[09:18:30.663][I][nibe:617]: ex 00F9 @3445422789 | rx 06 ACK | rx 000A 53[1.0            14:17] | rx 06 ACK | rx 03 ETX*
+[09:18:30.749][I][nibe:617]: ex 00F9 @3445504273 | rx 06 ACK | rx 000A 52[Varmvattentemperatur] | rx 06 ACK | rx 03 ETX*
+[09:18:30.766][I][nibe:617]: ex 00FA @3445584810 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:18:30.820][I][nibe:617]: ex 00FA @3445616721 | tx 06 ACK | rx 000A 51[-----(18.0).C] | tx 06 ACK | rx 03 ETX*
+[09:18:30.888][I][nibe:617]: ex 00FA @3445678704 | tx 06 ACK | rx 000A 53[6.0            14:17] | tx 06 ACK | rx 03 ETX*
+[09:18:30.891][S][text_sensor]: 'Display row 2' >> '-----(18.0)°C'
+[09:18:30.892][S][text_sensor]: 'Display row 4' >> '6.0            14:17'
+[09:18:31.008][I][nibe:617]: ex 00FA @3445727388 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[09:18:31.011][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[09:18:31.639][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[09:18:31.698][I][nibe:617]: ex 00FA @3446525252 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:18:32.672][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[09:18:32.691][I][nibe:617]: ex 00FA @3447510628 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:18:32.714][I][nibe:617]: ex 00FA @3447535572 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:18:33.708][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[09:18:33.752][I][nibe:617]: ex 00FA @3448576525 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:18:34.741][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[09:18:34.918][I][nibe:617]: ex 00FA @3449735373 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:18:35.777][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[09:18:35.864][I][nibe:617]: ex 00F9 @3450643827 | rx 06 ACK | rx 000A 51[    51.6.C] | rx 06 ACK | rx 03 ETX*
+[09:18:36.001][I][nibe:617]: ex 00F9 @3450757154 | rx 06 ACK | rx 000A 53[1.0            14:17] | rx 06 ACK | rx 03 ETX*
+[09:18:36.085][I][nibe:617]: ex 00F9 @3450838772 | rx 06 ACK | rx 000A 52[Varmvattentemperatur] | rx 06 ACK | rx 03 ETX*
+[09:18:36.100][I][nibe:617]: ex 00FA @3450919944 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:18:36.153][I][nibe:617]: ex 00FA @3450950148 | tx 06 ACK | rx 000A 51[ 14.7(18.0).C] | tx 06 ACK | rx 03 ETX*
+[09:18:36.223][I][nibe:617]: ex 00FA @3451013154 | tx 06 ACK | rx 000A 53[6.0            14:17] | tx 06 ACK | rx 03 ETX*
+[09:18:36.227][S][text_sensor]: 'Display row 2' >> ' 14.7(18.0)°C'
+[09:18:36.227][S][text_sensor]: 'Display row 4' >> '6.0            14:17'
+[09:18:36.344][I][nibe:617]: ex 00FA @3451062322 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[09:18:36.359][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[09:18:37.732][I][nibe:617]: ex 00FA @3452558855 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+
+### 7FEF
+# status=ok error=
+[09:18:40.494][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 7F EF 4C  (armed experiment)
+[09:18:40.570][I][nibe:617]: ex 00FA @3455384312 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 7F EF] | rx 06 ACK* | tx 03 ETX
+[09:18:41.299][I][nibe:617]: ex 00F9 @3456080624 | rx 06 ACK | rx 000A 51[    51.6.C] | rx 06 ACK | rx 03 ETX*
+[09:18:41.435][I][nibe:617]: ex 00F9 @3456193970 | rx 06 ACK | rx 000A 53[1.0            14:17] | rx 06 ACK | rx 03 ETX*
+[09:18:41.518][I][nibe:617]: ex 00F9 @3456275692 | rx 06 ACK | rx 000A 52[Varmvattentemperatur] | rx 06 ACK | rx 03 ETX*
+[09:18:41.528][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 7F EF 4C  (armed experiment)
+[09:18:41.566][I][nibe:617]: ex 00FA @3456355981 | tx 06 ACK | rx 000A 51[-----(18.0).C] | tx 06 ACK | rx 03 ETX*
+[09:18:41.585][I][nibe:617]: ex 00FA @3456403062 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 7F EF] | rx 06 ACK* | tx 03 ETX
+[09:18:41.657][I][nibe:617]: ex 00FA @3456446414 | tx 06 ACK | rx 000A 53[6.0            14:17] | tx 06 ACK | rx 03 ETX*
+[09:18:41.660][S][text_sensor]: 'Display row 2' >> '-----(18.0)°C'
+[09:18:41.660][S][text_sensor]: 'Display row 4' >> '6.0            14:17'
+[09:18:41.777][I][nibe:617]: ex 00FA @3456495331 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[09:18:41.783][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[09:18:42.569][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 7F EF 4C  (armed experiment)
+[09:18:42.618][I][nibe:617]: ex 00FA @3457446521 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 7F EF] | rx 06 ACK* | tx 03 ETX
+[09:18:42.694][I][nibe:617]: ex 00FA @3457515901 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:18:43.594][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 7F EF 4C  (armed experiment)
+[09:18:43.637][I][nibe:617]: ex 00FA @3458451137 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 7F EF] | rx 06 ACK* | tx 03 ETX
+[09:18:44.637][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 7F EF 4C  (armed experiment)
+[09:18:44.690][I][nibe:617]: ex 00FA @3459514350 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 7F EF] | rx 06 ACK* | tx 03 ETX
+[09:18:45.674][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 7F EF 4C  (armed experiment)
+[09:18:45.855][I][nibe:617]: ex 00FA @3460672277 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 7F EF] | rx 06 ACK* | tx 03 ETX
+[09:18:46.707][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 7F EF 4C  (armed experiment)
+[09:18:46.820][I][nibe:617]: ex 00F9 @3461592802 | rx 06 ACK | rx 000A 51[    51.3.C] | rx 06 ACK | rx 03 ETX*
+[09:18:46.954][I][nibe:617]: ex 00F9 @3461706303 | rx 06 ACK | rx 000A 53[1.0            14:17] | rx 06 ACK | rx 03 ETX*
+[09:18:47.032][I][nibe:617]: ex 00F9 @3461787787 | rx 06 ACK | rx 000A 52[Varmvattentemperatur] | rx 06 ACK | rx 03 ETX*
+[09:18:47.051][I][nibe:617]: ex 00FA @3461868295 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 7F EF] | rx 06 ACK* | tx 03 ETX
+[09:18:47.103][I][nibe:617]: ex 00FA @3461899352 | tx 06 ACK | rx 000A 51[-----(18.0).C] | tx 06 ACK | rx 03 ETX*
+[09:18:47.173][I][nibe:617]: ex 00FA @3461962938 | tx 06 ACK | rx 000A 53[6.0            14:17] | tx 06 ACK | rx 03 ETX*
+[09:18:47.177][S][text_sensor]: 'Display row 2' >> '-----(18.0)°C'
+[09:18:47.177][S][text_sensor]: 'Display row 4' >> '6.0            14:17'
+[09:18:47.299][I][nibe:617]: ex 00FA @3462012312 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[09:18:47.301][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[09:18:47.680][I][nibe:617]: ex 00FA @3462503104 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:18:47.742][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 7F EF 4C  (armed experiment)
+[09:18:47.869][I][nibe:617]: ex 00FA @3462684781 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 7F EF] | rx 06 ACK* | tx 03 ETX
+[09:18:48.776][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 7F EF 4C  (armed experiment)
+[09:18:48.875][I][nibe:617]: ex 00FA @3463695667 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 7F EF] | rx 06 ACK* | tx 03 ETX
+[09:18:49.813][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 7F EF 4C  (armed experiment)
+[09:18:49.875][I][nibe:617]: ex 00FA @3464686133 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 7F EF] | rx 06 ACK* | tx 03 ETX
+[09:18:51.666][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[09:18:52.078][I][nibe:617]: ex 00FA @3466904311 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:18:52.250][I][nibe:617]: ex 00F9 @3467031770 | rx 06 ACK | rx 000A 51[    51.3.C] | rx 06 ACK | rx 03 ETX*
+[09:18:52.433][I][nibe:617]: ex 00F9 @3467189171 | rx 06 ACK | rx 000A 53[1.0            14:18] | rx 06 ACK | rx 03 ETX*
+[09:18:52.517][I][nibe:617]: ex 00F9 @3467270787 | rx 06 ACK | rx 000A 52[Varmvattentemperatur] | rx 06 ACK | rx 03 ETX*
+[09:18:52.570][I][nibe:617]: ex 00FA @3467351070 | tx 06 ACK | rx 000A 51[-----(18.0).C] | tx 06 ACK | rx 03 ETX*
+[09:18:52.637][I][nibe:617]: ex 00FA @3467427773 | tx 06 ACK | rx 000A 53[6.0            14:18] | tx 06 ACK | rx 03 ETX*
+[09:18:52.642][S][text_sensor]: 'Display row 2' >> '-----(18.0)°C'
+[09:18:52.642][S][text_sensor]: 'Display row 4' >> '6.0            14:18'
+[09:18:52.697][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[09:18:52.750][I][nibe:617]: ex 00FA @3467476317 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[09:18:52.775][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[09:18:52.810][I][nibe:617]: ex 00FA @3467634987 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:18:52.830][I][nibe:617]: ex 00FA @3467659339 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:18:53.726][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[09:18:53.818][I][nibe:617]: ex 00FA @3468642974 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:18:54.787][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[09:18:54.865][I][nibe:617]: ex 00FA @3469677151 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:18:55.828][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[09:18:55.908][I][nibe:617]: ex 00FA @3470720843 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:18:56.860][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[09:18:56.906][I][nibe:617]: ex 00FA @3471718658 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:18:57.675][I][nibe:617]: ex 00F9 @3472441138 | rx 06 ACK | rx 000A 51[    51.3.C] | rx 06 ACK | rx 03 ETX*
+[09:18:57.794][I][nibe:617]: ex 00F9 @3472554281 | rx 06 ACK | rx 000A 53[1.0            14:18] | rx 06 ACK | rx 03 ETX*
+[09:18:57.879][I][nibe:617]: ex 00F9 @3472635765 | rx 06 ACK | rx 000A 52[Varmvattentemperatur] | rx 06 ACK | rx 03 ETX*
+[09:18:57.897][I][nibe:617]: ex 00FA @3472716933 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:18:57.950][I][nibe:617]: ex 00FA @3472746245 | tx 06 ACK | rx 000A 51[ 14.7(18.0).C] | tx 06 ACK | rx 03 ETX*
+[09:18:58.019][I][nibe:617]: ex 00FA @3472809696 | tx 06 ACK | rx 000A 53[6.0            14:18] | tx 06 ACK | rx 03 ETX*
+[09:18:58.023][S][text_sensor]: 'Display row 2' >> ' 14.7(18.0)°C'
+[09:18:58.023][S][text_sensor]: 'Display row 4' >> '6.0            14:18'
+[09:18:58.139][I][nibe:617]: ex 00FA @3472858330 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[09:18:58.143][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+
+### 7FFF
+# status=ok error=
+[09:19:01.631][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 7F FF 5C  (armed experiment)
+[09:19:01.739][I][nibe:617]: ex 00FA @3476559382 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 7F FF] | rx 06 ACK | tx 03 ETX
+[09:19:02.687][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 7F FF 5C  (armed experiment)
+[09:19:03.009][I][nibe:617]: ex 00FA @3477837546 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:19:03.027][I][nibe:617]: ex 00FA @3477857379 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 7F FF] | rx 06 ACK | tx 03 ETX
+[09:19:03.242][I][nibe:617]: ex 00F9 @3478023404 | rx 06 ACK | rx 000A 51[    51.3.C] | rx 06 ACK | rx 03 ETX*
+[09:19:03.378][I][nibe:617]: ex 00F9 @3478136567 | rx 06 ACK | rx 000A 53[1.0            14:18] | rx 06 ACK | rx 03 ETX*
+[09:19:03.455][I][nibe:617]: ex 00F9 @3478218183 | rx 06 ACK | rx 000A 52[Varmvattentemperatur] | rx 06 ACK | rx 03 ETX*
+[09:19:03.506][I][nibe:617]: ex 00FA @3478298466 | tx 06 ACK | rx 000A 51[-----(18.0).C] | tx 06 ACK | rx 03 ETX*
+[09:19:03.577][I][nibe:617]: ex 00FA @3478367044 | tx 06 ACK | rx 000A 53[6.0            14:18] | tx 06 ACK | rx 03 ETX*
+[09:19:03.582][S][text_sensor]: 'Display row 2' >> '-----(18.0)°C'
+[09:19:03.582][S][text_sensor]: 'Display row 4' >> '6.0            14:18'
+[09:19:03.696][I][nibe:617]: ex 00FA @3478416321 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[09:19:03.699][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[09:19:03.726][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 7F FF 5C  (armed experiment)
+[09:19:03.827][I][nibe:617]: ex 00FA @3478646831 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 7F FF] | rx 06 ACK | tx 03 ETX
+[09:19:04.760][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 7F FF 5C  (armed experiment)
+[09:19:04.823][I][nibe:617]: ex 00FA @3479635044 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 7F FF] | rx 06 ACK | tx 03 ETX
+[09:19:05.797][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 7F FF 5C  (armed experiment)
+[09:19:05.876][I][nibe:617]: ex 00FA @3480689333 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 7F FF] | rx 06 ACK | tx 03 ETX
+[09:19:06.828][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 7F FF 5C  (armed experiment)
+[09:19:06.873][I][nibe:617]: ex 00FA @3481697059 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 7F FF] | rx 06 ACK | tx 03 ETX
+[09:19:07.717][I][nibe:617]: ex 00FA @3482537887 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:19:07.861][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 7F FF 5C  (armed experiment)
+[09:19:07.951][I][nibe:617]: ex 00FA @3482768001 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 7F FF] | rx 06 ACK | tx 03 ETX
+[09:19:08.488][I][nibe:617]: ex 00F9 @3483267681 | rx 06 ACK | rx 000A 51[    51.3.C] | rx 06 ACK | rx 03 ETX*
+[09:19:08.628][I][nibe:617]: ex 00F9 @3483381146 | rx 06 ACK | rx 000A 53[1.0            14:18] | rx 06 ACK | rx 03 ETX*
+[09:19:08.696][I][nibe:617]: ex 00F9 @3483462630 | rx 06 ACK | rx 000A 52[Varmvattentemperatur] | rx 06 ACK | rx 03 ETX*
+[09:19:08.751][I][nibe:617]: ex 00FA @3483543209 | tx 06 ACK | rx 000A 51[-----(18.0).C] | tx 06 ACK | rx 03 ETX*
+[09:19:08.819][I][nibe:617]: ex 00FA @3483608105 | tx 06 ACK | rx 000A 53[6.0            14:18] | tx 06 ACK | rx 03 ETX*
+[09:19:08.822][S][text_sensor]: 'Display row 2' >> '-----(18.0)°C'
+[09:19:08.822][S][text_sensor]: 'Display row 4' >> '6.0            14:18'
+[09:19:08.932][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 7F FF 5C  (armed experiment)
+[09:19:08.949][I][nibe:617]: ex 00FA @3483657318 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[09:19:08.957][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[09:19:09.010][I][nibe:617]: ex 00FA @3483837098 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 7F FF] | rx 06 ACK | tx 03 ETX
+[09:19:09.975][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 7F FF 5C  (armed experiment)
+[09:19:10.123][I][nibe:617]: ex 00FA @3484946060 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 7F FF] | rx 06 ACK | tx 03 ETX
+[09:19:11.010][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 7F FF 5C  (armed experiment)
+[09:19:11.119][I][nibe:617]: ex 00FA @3485934353 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 7F FF] | rx 06 ACK | tx 03 ETX
+[09:19:12.757][I][nibe:617]: ex 00FA @3487571468 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:19:12.870][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[09:19:12.950][I][nibe:617]: ex 00FA @3487762923 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:19:13.953][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[09:19:14.081][I][nibe:617]: ex 00FA @3488903303 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:19:14.259][I][nibe:617]: ex 00F9 @3489041021 | rx 06 ACK | rx 000A 51[    51.3.C] | rx 06 ACK | rx 03 ETX*
+[09:19:14.396][I][nibe:617]: ex 00F9 @3489154312 | rx 06 ACK | rx 000A 53[1.0            14:18] | rx 06 ACK | rx 03 ETX*
+[09:19:14.480][I][nibe:617]: ex 00F9 @3489235927 | rx 06 ACK | rx 000A 52[Varmvattentemperatur] | rx 06 ACK | rx 03 ETX*
+[09:19:14.531][I][nibe:617]: ex 00FA @3489316970 | tx 06 ACK | rx 000A 51[ 14.7(18.0).C] | tx 06 ACK | rx 03 ETX*
+[09:19:14.600][S][text_sensor]: 'Display row 2' >> ' 14.7(18.0)°C'
+[09:19:14.600][S][text_sensor]: 'Display row 4' >> '6.0            14:18'
+[09:19:14.621][I][nibe:617]: ex 00FA @3489390796 | tx 06 ACK | rx 000A 53[6.0            14:18] | tx 06 ACK | rx 03 ETX*
+[09:19:14.744][I][nibe:617]: ex 00FA @3489454823 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[09:19:14.777][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[09:19:15.019][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[09:19:15.085][I][nibe:617]: ex 00FA @3489911805 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:19:16.050][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[09:19:16.093][I][nibe:617]: ex 00FA @3490907360 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:19:17.090][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[09:19:17.150][I][nibe:617]: ex 00FA @3491973683 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:19:17.719][I][nibe:617]: ex 00FA @3492536582 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:19:18.122][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[09:19:18.165][I][nibe:617]: ex 00FA @3492978058 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:19:19.428][I][nibe:617]: ex 00F9 @3494208403 | rx 06 ACK | rx 000A 51[    51.3.C] | rx 06 ACK | rx 03 ETX*
+[09:19:19.562][I][nibe:617]: ex 00F9 @3494321634 | rx 06 ACK | rx 000A 53[1.0            14:18] | rx 06 ACK | rx 03 ETX*
+[09:19:19.647][I][nibe:617]: ex 00F9 @3494403252 | rx 06 ACK | rx 000A 52[Varmvattentemperatur] | rx 06 ACK | rx 03 ETX*
+[09:19:19.696][I][nibe:617]: ex 00FA @3494484321 | tx 06 ACK | rx 000A 51[ 14.7(18.0).C] | tx 06 ACK | rx 03 ETX*
+[09:19:19.767][I][nibe:617]: ex 00FA @3494557129 | tx 06 ACK | rx 000A 53[6.0            14:18] | tx 06 ACK | rx 03 ETX*
+[09:19:19.774][S][text_sensor]: 'Display row 2' >> ' 14.7(18.0)°C'
+[09:19:19.774][S][text_sensor]: 'Display row 4' >> '6.0            14:18'
+[09:19:19.888][I][nibe:617]: ex 00FA @3494606326 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[09:19:19.910][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+
+### 80EF
+# status=ok error=
+[09:19:22.962][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 80 EF B3  (armed experiment)
+[09:19:23.037][I][nibe:617]: ex 00FA @3497843484 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 80 EF] | rx 06 ACK* | tx 03 ETX
+[09:19:23.998][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 80 EF B3  (armed experiment)
+[09:19:24.079][I][nibe:617]: ex 00FA @3498892710 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 80 EF] | rx 06 ACK* | tx 03 ETX
+[09:19:24.905][I][nibe:617]: ex 00F9 @3499686585 | rx 06 ACK | rx 000A 51[    51.3.C] | rx 06 ACK | rx 03 ETX*
+[09:19:25.041][I][nibe:617]: ex 00F9 @3499800060 | rx 06 ACK | rx 000A 53[1.0            14:18] | rx 06 ACK | rx 03 ETX*
+[09:19:25.049][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 80 EF B3  (armed experiment)
+[09:19:25.119][I][nibe:617]: ex 00F9 @3499881679 | rx 06 ACK | rx 000A 52[Varmvattentemperatur] | rx 06 ACK | rx 03 ETX*
+[09:19:25.138][I][nibe:617]: ex 00FA @3499962082 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 80 EF] | rx 06 ACK* | tx 03 ETX
+[09:19:25.189][I][nibe:617]: ex 00FA @3499986630 | tx 06 ACK | rx 000A 51[-----(18.0).C] | tx 06 ACK | rx 03 ETX*
+[09:19:25.260][I][nibe:617]: ex 00FA @3500050110 | tx 06 ACK | rx 000A 53[6.0            14:18] | tx 06 ACK | rx 03 ETX*
+[09:19:25.265][S][text_sensor]: 'Display row 2' >> '-----(18.0)°C'
+[09:19:25.265][S][text_sensor]: 'Display row 4' >> '6.0            14:18'
+[09:19:25.380][I][nibe:617]: ex 00FA @3500099323 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[09:19:25.383][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[09:19:26.084][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 80 EF B3  (armed experiment)
+[09:19:26.136][I][nibe:617]: ex 00FA @3500956577 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 80 EF] | rx 06 ACK* | tx 03 ETX
+[09:19:27.108][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 80 EF B3  (armed experiment)
+[09:19:27.170][I][nibe:617]: ex 00FA @3501999549 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 80 EF] | rx 06 ACK* | tx 03 ETX
+[09:19:27.788][I][nibe:617]: ex 00FA @3502609060 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:19:28.130][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 80 EF B3  (armed experiment)
+[09:19:28.174][I][nibe:617]: ex 00FA @3502991879 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 80 EF] | rx 06 ACK* | tx 03 ETX
+[09:19:29.161][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 80 EF B3  (armed experiment)
+[09:19:29.206][I][nibe:617]: ex 00FA @3504032858 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 80 EF] | rx 06 ACK* | tx 03 ETX
+[09:19:30.213][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 80 EF B3  (armed experiment)
+[09:19:30.260][I][nibe:617]: ex 00FA @3505070917 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 80 EF] | rx 06 ACK* | tx 03 ETX
+[09:19:30.451][I][nibe:617]: ex 00F9 @3505177625 | rx 06 ACK | rx 000A 51[    51.3.C] | rx 06 ACK | rx 03 ETX*
+[09:19:30.570][I][nibe:617]: ex 00F9 @3505334750 | rx 06 ACK | rx 000A 53[1.0            14:18] | rx 06 ACK | rx 03 ETX*
+[09:19:30.654][I][nibe:617]: ex 00F9 @3505416369 | rx 06 ACK | rx 000A 52[Varmvattentemperatur] | rx 06 ACK | rx 03 ETX*
+[09:19:30.704][I][nibe:617]: ex 00FA @3505496658 | tx 06 ACK | rx 000A 51[-----(18.0).C] | tx 06 ACK | rx 03 ETX*
+[09:19:30.776][S][text_sensor]: 'Display row 2' >> '-----(18.0)°C'
+[09:19:30.777][S][text_sensor]: 'Display row 4' >> '6.0            14:18'
+[09:19:30.794][I][nibe:617]: ex 00FA @3505565105 | tx 06 ACK | rx 000A 53[6.0            14:18] | tx 06 ACK | rx 03 ETX*
+[09:19:30.909][I][nibe:617]: ex 00FA @3505630880 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[09:19:30.946][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[09:19:31.249][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 80 EF B3  (armed experiment)
+[09:19:31.303][I][nibe:617]: ex 00FA @3506107148 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 80 EF] | rx 06 ACK* | tx 03 ETX
+[09:19:32.287][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 80 EF B3  (armed experiment)
+[09:19:32.407][I][nibe:617]: ex 00FA @3507230605 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 80 EF] | rx 06 ACK* | tx 03 ETX
+[09:19:32.881][I][nibe:617]: ex 00FA @3507698725 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:19:34.296][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[09:19:34.443][I][nibe:617]: ex 00FA @3509229351 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:19:35.313][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[09:19:35.604][I][nibe:617]: ex 00FA @3510431305 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:19:35.802][I][nibe:617]: ex 00F9 @3510567271 | rx 06 ACK | rx 000A 51[    51.3.C] | rx 06 ACK | rx 03 ETX*
+[09:19:35.920][I][nibe:617]: ex 00F9 @3510680713 | rx 06 ACK | rx 000A 53[1.0            14:18] | rx 06 ACK | rx 03 ETX*
+[09:19:36.004][I][nibe:617]: ex 00F9 @3510762332 | rx 06 ACK | rx 000A 52[Varmvattentemperatur] | rx 06 ACK | rx 03 ETX*
+[09:19:36.055][I][nibe:617]: ex 00FA @3510843504 | tx 06 ACK | rx 000A 51[ 14.7(18.0).C] | tx 06 ACK | rx 03 ETX*
+[09:19:36.124][I][nibe:617]: ex 00FA @3510914828 | tx 06 ACK | rx 000A 53[6.0            14:18] | tx 06 ACK | rx 03 ETX*
+[09:19:36.128][S][text_sensor]: 'Display row 2' >> ' 14.7(18.0)°C'
+[09:19:36.129][S][text_sensor]: 'Display row 4' >> '6.0            14:18'
+[09:19:36.247][I][nibe:617]: ex 00FA @3510963317 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[09:19:36.248][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[09:19:36.364][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[09:19:36.408][I][nibe:617]: ex 00FA @3511224572 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:19:37.405][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[09:19:37.465][I][nibe:617]: ex 00FA @3512282879 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:19:37.855][I][nibe:617]: ex 00FA @3512672628 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:19:38.440][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[09:19:38.486][I][nibe:617]: ex 00FA @3513310978 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:19:39.476][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[09:19:39.532][I][nibe:617]: ex 00FA @3514353351 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:19:41.302][I][nibe:617]: ex 00F9 @3516071263 | rx 06 ACK | rx 000A 51[    51.3.C] | rx 06 ACK | rx 03 ETX*
+[09:19:41.433][I][nibe:617]: ex 00F9 @3516184580 | rx 06 ACK | rx 000A 53[1.0            14:18] | rx 06 ACK | rx 03 ETX*
+[09:19:41.500][I][nibe:617]: ex 00F9 @3516266196 | rx 06 ACK | rx 000A 52[Varmvattentemperatur] | rx 06 ACK | rx 03 ETX*
+[09:19:41.551][I][nibe:617]: ex 00FA @3516347245 | tx 06 ACK | rx 000A 51[ 14.7(18.0).C] | tx 06 ACK | rx 03 ETX*
+[09:19:41.624][S][text_sensor]: 'Display row 2' >> ' 14.7(18.0)°C'
+[09:19:41.625][S][text_sensor]: 'Display row 4' >> '6.0            14:18'
+[09:19:41.640][I][nibe:617]: ex 00FA @3516411993 | tx 06 ACK | rx 000A 53[6.0            14:18] | tx 06 ACK | rx 03 ETX*
+[09:19:41.768][I][nibe:617]: ex 00FA @3516476835 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[09:19:41.771][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[09:19:42.797][I][nibe:617]: ex 00FA @3517608304 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+
+### 83EF
+# status=ok error=
+[09:19:44.187][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 83 EF B0  (armed experiment)
+[09:19:44.312][I][nibe:617]: ex 00FA @3519127006 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 83 EF] | rx 06 ACK* | tx 03 ETX
+[09:19:45.220][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 83 EF B0  (armed experiment)
+[09:19:45.298][I][nibe:617]: ex 00FA @3520110377 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 83 EF] | rx 06 ACK* | tx 03 ETX
+[09:19:46.310][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 83 EF B0  (armed experiment)
+[09:19:46.505][I][nibe:617]: ex 00FA @3521322992 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 83 EF] | rx 06 ACK* | tx 03 ETX
+[09:19:46.705][I][nibe:617]: ex 00F9 @3521471410 | rx 06 ACK | rx 000A 51[    51.3.C] | rx 06 ACK | rx 03 ETX*
+[09:19:46.827][I][nibe:617]: ex 00F9 @3521584463 | rx 06 ACK | rx 000A 53[1.0            14:18] | rx 06 ACK | rx 03 ETX*
+[09:19:46.914][I][nibe:617]: ex 00F9 @3521666079 | rx 06 ACK | rx 000A 52[Varmvattentemperatur] | rx 06 ACK | rx 03 ETX*
+[09:19:46.965][I][nibe:617]: ex 00FA @3521746404 | tx 06 ACK | rx 000A 51[-----(18.0).C] | tx 06 ACK | rx 03 ETX*
+[09:19:47.036][I][nibe:617]: ex 00FA @3521825009 | tx 06 ACK | rx 000A 53[6.0            14:18] | tx 06 ACK | rx 03 ETX*
+[09:19:47.039][S][text_sensor]: 'Display row 2' >> '-----(18.0)°C'
+[09:19:47.040][S][text_sensor]: 'Display row 4' >> '6.0            14:18'
+[09:19:47.178][I][nibe:617]: ex 00FA @3521874415 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[09:19:47.178][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[09:19:47.343][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 83 EF B0  (armed experiment)
+[09:19:47.390][I][nibe:617]: ex 00FA @3522200537 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 83 EF] | rx 06 ACK* | tx 03 ETX
+[09:19:47.832][I][nibe:617]: ex 00FA @3522652717 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:19:48.387][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 83 EF B0  (armed experiment)
+[09:19:48.449][I][nibe:617]: ex 00FA @3523277952 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 83 EF] | rx 06 ACK* | tx 03 ETX
+[09:19:49.419][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 83 EF B0  (armed experiment)
+[09:19:49.465][I][nibe:617]: ex 00FA @3524291058 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 83 EF] | rx 06 ACK* | tx 03 ETX
+[09:19:50.457][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 83 EF B0  (armed experiment)
+[09:19:50.533][I][nibe:617]: ex 00FA @3525345290 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 83 EF] | rx 06 ACK* | tx 03 ETX
+[09:19:51.489][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 83 EF B0  (armed experiment)
+[09:19:51.531][I][nibe:617]: ex 00FA @3526347821 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 83 EF] | rx 06 ACK* | tx 03 ETX
+[09:19:52.298][I][nibe:617]: ex 00F9 @3527064561 | rx 06 ACK | rx 000A 51[    51.3.C] | rx 06 ACK | rx 03 ETX*
+[09:19:52.418][I][nibe:617]: ex 00F9 @3527177005 | rx 06 ACK | rx 000A 53[1.0            14:19] | rx 06 ACK | rx 03 ETX*
+[09:19:52.502][I][nibe:617]: ex 00F9 @3527258621 | rx 06 ACK | rx 000A 52[Varmvattentemperatur] | rx 06 ACK | rx 03 ETX*
+[09:19:52.529][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 83 EF B0  (armed experiment)
+[09:19:52.550][I][nibe:617]: ex 00FA @3527338904 | tx 06 ACK | rx 000A 51[-----(18.0).C] | tx 06 ACK | rx 03 ETX*
+[09:19:52.569][I][nibe:617]: ex 00FA @3527397433 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 83 EF] | rx 06 ACK* | tx 03 ETX
+[09:19:52.624][S][text_sensor]: 'Display row 2' >> '-----(18.0)°C'
+[09:19:52.624][S][text_sensor]: 'Display row 4' >> '6.0            14:19'
+[09:19:52.644][I][nibe:617]: ex 00FA @3527429318 | tx 06 ACK | rx 000A 53[6.0            14:19] | tx 06 ACK | rx 03 ETX*
+[09:19:52.759][I][nibe:617]: ex 00FA @3527478370 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[09:19:52.782][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[09:19:52.836][I][nibe:617]: ex 00FA @3527657188 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:19:53.569][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 83 EF B0  (armed experiment)
+[09:19:53.714][I][nibe:617]: ex 00FA @3528529668 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 83 EF] | rx 06 ACK* | tx 03 ETX
+[09:19:55.398][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[09:19:55.455][I][nibe:617]: ex 00FA @3530274927 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:19:56.438][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[09:19:56.496][I][nibe:617]: ex 00FA @3531320780 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:19:57.470][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[09:19:57.581][I][nibe:617]: ex 00F9 @3532353924 | rx 06 ACK | rx 000A 51[    51.3.C] | rx 06 ACK | rx 03 ETX*
+[09:19:57.748][I][nibe:617]: ex 00F9 @3532511358 | rx 06 ACK | rx 000A 53[1.0            14:19] | rx 06 ACK | rx 03 ETX*
+[09:19:57.834][I][nibe:617]: ex 00F9 @3532592974 | rx 06 ACK | rx 000A 52[Varmvattentemperatur] | rx 06 ACK | rx 03 ETX*
+[09:19:57.849][I][nibe:617]: ex 00FA @3532674142 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:19:57.868][I][nibe:617]: ex 00FA @3532698130 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:19:57.920][I][nibe:617]: ex 00FA @3532716476 | tx 06 ACK | rx 000A 51[ 14.7(18.0).C] | tx 06 ACK | rx 03 ETX*
+[09:19:57.991][I][nibe:617]: ex 00FA @3532780078 | tx 06 ACK | rx 000A 53[6.0            14:19] | tx 06 ACK | rx 03 ETX*
+[09:19:57.994][S][text_sensor]: 'Display row 2' >> ' 14.7(18.0)°C'
+[09:19:57.995][S][text_sensor]: 'Display row 4' >> '6.0            14:19'
+[09:19:58.110][I][nibe:617]: ex 00FA @3532829451 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[09:19:58.114][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[09:19:58.509][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[09:19:58.702][I][nibe:617]: ex 00FA @3533525689 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:19:59.545][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[09:19:59.688][I][nibe:617]: ex 00FA @3534510657 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:20:00.619][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[09:20:00.688][I][nibe:617]: ex 00FA @3535506689 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:20:02.932][I][nibe:617]: ex 00FA @3537743145 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:20:03.077][I][nibe:617]: ex 00F9 @3537849380 | rx 06 ACK | rx 000A 51[    51.3.C] | rx 06 ACK | rx 03 ETX*
+[09:20:03.213][I][nibe:617]: ex 00F9 @3537962436 | rx 06 ACK | rx 000A 53[1.0            14:19] | rx 06 ACK | rx 03 ETX*
+[09:20:03.282][I][nibe:617]: ex 00F9 @3538044052 | rx 06 ACK | rx 000A 52[Varmvattentemperatur] | rx 06 ACK | rx 03 ETX*
+[09:20:03.329][I][nibe:617]: ex 00FA @3538125104 | tx 06 ACK | rx 000A 51[ 14.7(18.0).C] | tx 06 ACK | rx 03 ETX*
+[09:20:03.400][I][nibe:617]: ex 00FA @3538189221 | tx 06 ACK | rx 000A 53[6.0            14:19] | tx 06 ACK | rx 03 ETX*
+[09:20:03.403][S][text_sensor]: 'Display row 2' >> ' 14.7(18.0)°C'
+[09:20:03.403][S][text_sensor]: 'Display row 4' >> '6.0            14:19'
+[09:20:03.519][I][nibe:617]: ex 00FA @3538238331 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[09:20:03.523][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+
+### 84EF
+# status=ok error=
+[09:20:05.331][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 EF B7  (armed experiment)
+[09:20:05.382][I][nibe:617]: ex 00FA @3540184938 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 EF] | rx 06 ACK | tx 03 ETX
+[09:20:06.371][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 EF B7  (armed experiment)
+[09:20:06.565][I][nibe:617]: ex 00FA @3541381494 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 EF] | rx 06 ACK | tx 03 ETX
+[09:20:07.400][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 EF B7  (armed experiment)
+[09:20:07.558][I][nibe:617]: ex 00FA @3542370016 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 EF] | rx 06 ACK | tx 03 ETX
+[09:20:07.912][I][nibe:617]: ex 00FA @3542734247 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:20:08.436][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 EF B7  (armed experiment)
+[09:20:08.519][I][nibe:617]: ex 00F9 @3543293737 | rx 06 ACK | rx 000A 51[    51.3.C] | rx 06 ACK | rx 03 ETX*
+[09:20:08.657][I][nibe:617]: ex 00F9 @3543407202 | rx 06 ACK | rx 000A 53[1.0            14:19] | rx 06 ACK | rx 03 ETX*
+[09:20:08.723][I][nibe:617]: ex 00F9 @3543488818 | rx 06 ACK | rx 000A 52[Varmvattentemperatur] | rx 06 ACK | rx 03 ETX*
+[09:20:08.741][I][nibe:617]: ex 00FA @3543569986 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 EF] | rx 06 ACK | tx 03 ETX
+[09:20:08.793][I][nibe:617]: ex 00FA @3543590063 | tx 06 ACK | rx 000A 51[ 14.7(18.0).C] | tx 06 ACK | rx 03 ETX*
+[09:20:08.865][I][nibe:617]: ex 00FA @3543653147 | tx 06 ACK | rx 000A 53[6.0            14:19] | tx 06 ACK | rx 03 ETX*
+[09:20:08.869][S][text_sensor]: 'Display row 2' >> ' 14.7(18.0)°C'
+[09:20:08.869][S][text_sensor]: 'Display row 4' >> '6.0            14:19'
+[09:20:08.990][I][nibe:617]: ex 00FA @3543703355 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[09:20:08.990][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[09:20:09.505][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 EF B7  (armed experiment)
+[09:20:09.581][I][nibe:617]: ex 00FA @3544398552 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 EF] | rx 06 ACK | tx 03 ETX
+[09:20:10.540][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 EF B7  (armed experiment)
+[09:20:10.582][I][nibe:617]: ex 00FA @3545399468 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 EF] | rx 06 ACK | tx 03 ETX
+[09:20:11.582][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 EF B7  (armed experiment)
+[09:20:11.627][I][nibe:617]: ex 00FA @3546451086 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 EF] | rx 06 ACK | tx 03 ETX
+[09:20:12.620][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 EF B7  (armed experiment)
+[09:20:12.682][I][nibe:617]: ex 00FA @3547493797 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 EF] | rx 06 ACK | tx 03 ETX
+[09:20:13.042][I][nibe:617]: ex 00FA @3547854186 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:20:13.657][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 EF B7  (armed experiment)
+[09:20:13.745][I][nibe:617]: ex 00FA @3548571860 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 EF] | rx 06 ACK | tx 03 ETX
+[09:20:13.944][I][nibe:617]: ex 00F9 @3548707852 | rx 06 ACK | rx 000A 51[    51.3.C] | rx 06 ACK | rx 03 ETX*
+[09:20:14.061][I][nibe:617]: ex 00F9 @3548820966 | rx 06 ACK | rx 000A 53[1.0            14:19] | rx 06 ACK | rx 03 ETX*
+[09:20:14.144][I][nibe:617]: ex 00F9 @3548902581 | rx 06 ACK | rx 000A 52[Varmvattentemperatur] | rx 06 ACK | rx 03 ETX*
+[09:20:14.196][I][nibe:617]: ex 00FA @3548983630 | tx 06 ACK | rx 000A 51[ 14.7(18.0).C] | tx 06 ACK | rx 03 ETX*
+[09:20:14.267][I][nibe:617]: ex 00FA @3549056146 | tx 06 ACK | rx 000A 53[6.0            14:19] | tx 06 ACK | rx 03 ETX*
+[09:20:14.270][S][text_sensor]: 'Display row 2' >> ' 14.7(18.0)°C'
+[09:20:14.271][S][text_sensor]: 'Display row 4' >> '6.0            14:19'
+[09:20:14.387][I][nibe:617]: ex 00FA @3549105407 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[09:20:14.391][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[09:20:14.696][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 EF B7  (armed experiment)
+[09:20:14.756][I][nibe:617]: ex 00FA @3549577532 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 EF] | rx 06 ACK | tx 03 ETX
+[09:20:16.515][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[09:20:16.559][I][nibe:617]: ex 00FA @3551375966 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:20:17.559][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[09:20:17.624][I][nibe:617]: ex 00FA @3552449026 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:20:17.944][I][nibe:617]: ex 00FA @3552764445 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:20:18.590][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[09:20:18.632][I][nibe:617]: ex 00FA @3553451615 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:20:19.423][I][nibe:617]: ex 00F9 @3554187705 | rx 06 ACK | rx 000A 51[    51.3.C] | rx 06 ACK | rx 03 ETX*
+[09:20:19.541][I][nibe:617]: ex 00F9 @3554301022 | rx 06 ACK | rx 000A 53[1.0            14:19] | rx 06 ACK | rx 03 ETX*
+[09:20:19.625][I][nibe:617]: ex 00F9 @3554382638 | rx 06 ACK | rx 000A 52[Varmvattentemperatur] | rx 06 ACK | rx 03 ETX*
+[09:20:19.634][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[09:20:19.672][I][nibe:617]: ex 00FA @3554463809 | tx 06 ACK | rx 000A 51[ 14.7(18.0).C] | tx 06 ACK | rx 03 ETX*
+[09:20:19.691][I][nibe:617]: ex 00FA @3554508057 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:20:19.762][I][nibe:617]: ex 00FA @3554551674 | tx 06 ACK | rx 000A 53[6.0            14:19] | tx 06 ACK | rx 03 ETX*
+[09:20:19.768][S][text_sensor]: 'Display row 2' >> ' 14.7(18.0)°C'
+[09:20:19.768][S][text_sensor]: 'Display row 4' >> '6.0            14:19'
+[09:20:19.879][I][nibe:617]: ex 00FA @3554600323 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[09:20:19.883][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[09:20:20.667][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[09:20:20.726][I][nibe:617]: ex 00FA @3555541869 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:20:21.709][W][nibe:444]: queueing raw frame: 40 00 FA 04 05 67 84 00 58  (armed experiment)
+[09:20:21.794][I][nibe:617]: ex 00FA @3556601718 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:20:22.942][I][nibe:617]: ex 00FA @3557755973 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[09:20:24.798][I][nibe:617]: ex 00F9 @3559578070 | rx 06 ACK | rx 000A 51[    51.3.C] | rx 06 ACK | rx 03 ETX*
+[09:20:24.937][I][nibe:617]: ex 00F9 @3559691538 | rx 06 ACK | rx 000A 53[1.0            14:19] | rx 06 ACK | rx 03 ETX*
+[09:20:25.056][I][nibe:617]: ex 00F9 @3559773186 | rx 06 ACK | rx 000A 52[Varmvattentemperatur] | rx 06 ACK | rx 03 ETX*
+[09:20:25.107][I][nibe:617]: ex 00FA @3559898258 | tx 06 ACK | rx 000A 51[ 14.7(18.0).C] | tx 06 ACK | rx 03 ETX*
+[09:20:25.178][I][nibe:617]: ex 00FA @3559967175 | tx 06 ACK | rx 000A 53[6.0            14:19] | tx 06 ACK | rx 03 ETX*
+[09:20:25.184][S][text_sensor]: 'Display row 2' >> ' 14.7(18.0)°C'
+[09:20:25.184][S][text_sensor]: 'Display row 4' >> '6.0            14:19'
+[09:20:25.297][I][nibe:617]: ex 00FA @3560016327 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[09:20:25.303][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'

@@ -1,0 +1,829 @@
+# RE 10 short ID sweep and unintended Driftläge change/restore (2026-12-18)
+# All candidates used cmd 0x40, request_byte 0x67, count 79 00 (NTC fit about 18.2 C).
+# ID 07 at 16:04:10: measured slot dashes; ID 05 / 84 00 brake restored and verified.
+# ID 08 at 16:04:50 opened menu 10 Driftläge at Auto(Vinter). Further ID 08 frames
+# cycled Auto(Vinter) -> Sommar -> Var/Host -> Auto(Vinter) -> Sommar. This was an
+# unintended operating-mode change, not a temperature rendering. Sweep stopped;
+# IDs 09/0A were NOT tested. ID 05 / 84 00 brake restored at 16:05:15.
+# Owner confirmed original mode Auto(Vinter). Two single-frame restorations at
+# 16:08:05.953 (Sommar -> Var/Host) and 16:08:25.970 (Var/Host -> Auto(Vinter))
+# restored the mode. Known Minus/Plus keys then returned menu 10 -> 1.0 -> 2.0
+# -> 4.0 -> 5.0 -> 6.0 without editing values. Final row 2 = 14.7(18.0), row 3 =
+# Rumstemperatur/Inst., row 4 = 6.0; ID 05 / 84 00 flowing; compressor off.
+# SAFETY: never sweep unknown cmd-0x40 IDs on the live heating bus. ID 08 is a
+# Driftläge shortcut/mode-cycle control, not an inert temperature-report candidate.
+# Raw clean log excerpt follows.
+[16:04:00.282][S][text_sensor]: 'Compressor state' >> 'running'
+[16:04:00.336][I][nibe:617]: ex 00F9 @1504975969 | rx 06 ACK | rx 000A 51[ 14.7(18.0).C] | rx 06 ACK | rx 03 ETX*
+[16:04:00.482][I][nibe:617]: ex 00F9 @1505081738 | rx 06 ACK | rx 000A 53[6.0            21:02] | rx 06 ACK | rx 03 ETX*
+[16:04:00.540][I][nibe:617]: ex 00F9 @1505163342 | rx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | rx 06 ACK | rx 03 ETX*
+[16:04:00.555][I][nibe:617]: ex 00FA @1505245093 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[16:04:00.610][I][nibe:617]: ex 00FA @1505264800 | tx 06 ACK | rx 000A 51[ 14.7(18.0).C] | tx 06 ACK | rx 03 ETX*
+[16:04:00.683][I][nibe:617]: ex 00FA @1505330167 | tx 06 ACK | rx 000A 53[6.0            21:02] | tx 06 ACK | rx 03 ETX*
+[16:04:00.685][S][text_sensor]: 'Display row 2' >> ' 14.7(18.0)°C'
+[16:04:00.685][S][text_sensor]: 'Display row 4' >> '6.0            21:02'
+[16:04:00.805][I][nibe:617]: ex 00FA @1505382174 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[16:04:00.807][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[16:04:05.666][I][nibe:617]: ex 00FA @1510355582 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[16:04:05.799][S][text_sensor]: 'Compressor state' >> 'running'
+[16:04:05.850][I][nibe:617]: ex 00F9 @1510491037 | rx 06 ACK | rx 000A 51[ 14.7(18.0).C] | rx 06 ACK | rx 03 ETX*
+[16:04:05.983][I][nibe:617]: ex 00F9 @1510596925 | rx 06 ACK | rx 000A 53[6.0            21:03] | rx 06 ACK | rx 03 ETX*
+[16:04:06.051][I][nibe:617]: ex 00F9 @1510678529 | rx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | rx 06 ACK | rx 03 ETX*
+[16:04:06.107][I][nibe:617]: ex 00FA @1510760400 | tx 06 ACK | rx 000A 51[ 14.7(18.0).C] | tx 06 ACK | rx 03 ETX*
+[16:04:06.176][I][nibe:617]: ex 00FA @1510824981 | tx 06 ACK | rx 000A 53[6.0            21:03] | tx 06 ACK | rx 03 ETX*
+[16:04:06.178][S][text_sensor]: 'Display row 2' >> ' 14.7(18.0)°C'
+[16:04:06.178][S][text_sensor]: 'Display row 4' >> '6.0            21:03'
+[16:04:06.298][I][nibe:617]: ex 00FA @1510876184 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[16:04:06.298][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[16:04:10.561][I][nibe:617]: ex 00FA @1515244272 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[07 67 79 00] | rx 06 ACK* | tx 03 ETX
+[16:04:11.183][S][text_sensor]: 'Compressor state' >> 'running'
+[16:04:11.237][I][nibe:617]: ex 00F9 @1515876792 | rx 06 ACK | rx 000A 51[-----(18.0).C] | rx 06 ACK | rx 03 ETX*
+[16:04:11.370][I][nibe:617]: ex 00F9 @1515985332 | rx 06 ACK | rx 000A 53[6.0            21:03] | rx 06 ACK | rx 03 ETX*
+[16:04:11.545][I][nibe:617]: ex 00F9 @1516066817 | rx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | rx 06 ACK | rx 03 ETX*
+[16:04:11.552][I][nibe:617]: ex 00FA @1516191837 | tx 06 ACK | rx 000A 51[-----(18.0).C] | tx 06 ACK | rx 03 ETX*
+[16:04:11.611][I][nibe:617]: ex 00FA @1516260387 | tx 06 ACK | rx 000A 53[6.0            21:03] | tx 06 ACK | rx 03 ETX*
+[16:04:11.614][S][text_sensor]: 'Display row 2' >> '-----(18.0)°C'
+[16:04:11.614][S][text_sensor]: 'Display row 4' >> '6.0            21:03'
+[16:04:11.740][I][nibe:617]: ex 00FA @1516312172 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[16:04:11.741][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[16:04:15.567][I][nibe:617]: ex 00FA @1520249416 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[07 67 79 00] | rx 06 ACK* | tx 03 ETX
+[16:04:16.631][S][text_sensor]: 'Compressor state' >> 'running'
+[16:04:16.723][I][nibe:617]: ex 00F9 @1521351895 | rx 06 ACK | rx 000A 51[-----(18.0).C] | rx 06 ACK | rx 03 ETX*
+[16:04:16.842][I][nibe:617]: ex 00F9 @1521460172 | rx 06 ACK | rx 000A 53[6.0            21:03] | rx 06 ACK | rx 03 ETX*
+[16:04:16.912][I][nibe:617]: ex 00F9 @1521541776 | rx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | rx 06 ACK | rx 03 ETX*
+[16:04:16.966][I][nibe:617]: ex 00FA @1521622758 | tx 06 ACK | rx 000A 51[-----(18.0).C] | tx 06 ACK | rx 03 ETX*
+[16:04:17.040][I][nibe:617]: ex 00FA @1521687252 | tx 06 ACK | rx 000A 53[6.0            21:03] | tx 06 ACK | rx 03 ETX*
+[16:04:17.041][S][text_sensor]: 'Display row 2' >> '-----(18.0)°C'
+[16:04:17.041][S][text_sensor]: 'Display row 4' >> '6.0            21:03'
+[16:04:17.161][I][nibe:617]: ex 00FA @1521739157 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[16:04:17.162][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[16:04:20.538][I][nibe:617]: ex 00FA @1525219531 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[07 67 79 00] | rx 06 ACK* | tx 03 ETX
+[16:04:22.160][S][text_sensor]: 'Compressor state' >> 'running'
+[16:04:22.286][I][nibe:617]: ex 00F9 @1526916419 | rx 06 ACK | rx 000A 51[-----(18.0).C] | rx 06 ACK | rx 03 ETX*
+[16:04:22.402][I][nibe:617]: ex 00F9 @1527025041 | rx 06 ACK | rx 000A 53[6.0            21:03] | rx 06 ACK | rx 03 ETX*
+[16:04:22.491][I][nibe:617]: ex 00F9 @1527106661 | rx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | rx 06 ACK | rx 03 ETX*
+[16:04:22.540][I][nibe:617]: ex 00FA @1527187639 | tx 06 ACK | rx 000A 51[-----(18.0).C] | tx 06 ACK | rx 03 ETX*
+[16:04:22.616][I][nibe:617]: ex 00FA @1527261237 | tx 06 ACK | rx 000A 53[6.0            21:03] | tx 06 ACK | rx 03 ETX*
+[16:04:22.616][S][text_sensor]: 'Display row 2' >> '-----(18.0)°C'
+[16:04:22.617][S][text_sensor]: 'Display row 4' >> '6.0            21:03'
+[16:04:22.736][I][nibe:617]: ex 00FA @1527314091 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[16:04:22.737][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[16:04:25.666][I][nibe:617]: ex 00FA @1530348928 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[07 67 79 00] | rx 06 ACK* | tx 03 ETX
+[16:04:27.553][S][text_sensor]: 'Compressor state' >> 'running'
+[16:04:27.603][I][nibe:617]: ex 00F9 @1532245136 | rx 06 ACK | rx 000A 51[-----(18.0).C] | rx 06 ACK | rx 03 ETX*
+[16:04:27.743][I][nibe:617]: ex 00F9 @1532353619 | rx 06 ACK | rx 000A 53[6.0            21:03] | rx 06 ACK | rx 03 ETX*
+[16:04:27.810][I][nibe:617]: ex 00F9 @1532435223 | rx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | rx 06 ACK | rx 03 ETX*
+[16:04:27.864][I][nibe:617]: ex 00FA @1532516205 | tx 06 ACK | rx 000A 51[-----(18.0).C] | tx 06 ACK | rx 03 ETX*
+[16:04:27.936][I][nibe:617]: ex 00FA @1532583342 | tx 06 ACK | rx 000A 53[6.0            21:03] | tx 06 ACK | rx 03 ETX*
+[16:04:27.940][S][text_sensor]: 'Display row 2' >> '-----(18.0)°C'
+[16:04:27.941][S][text_sensor]: 'Display row 4' >> '6.0            21:03'
+[16:04:28.057][I][nibe:617]: ex 00FA @1532635189 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[16:04:28.058][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[16:04:30.650][I][nibe:617]: ex 00FA @1535333237 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[07 67 79 00] | rx 06 ACK* | tx 03 ETX
+[16:04:33.216][S][text_sensor]: 'Compressor state' >> 'running'
+[16:04:33.304][I][nibe:617]: ex 00F9 @1537936705 | rx 06 ACK | rx 000A 51[-----(18.0).C] | rx 06 ACK | rx 03 ETX*
+[16:04:33.422][I][nibe:617]: ex 00F9 @1538045249 | rx 06 ACK | rx 000A 53[6.0            21:03] | rx 06 ACK | rx 03 ETX*
+[16:04:33.509][I][nibe:617]: ex 00F9 @1538126730 | rx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | rx 06 ACK | rx 03 ETX*
+[16:04:33.561][I][nibe:617]: ex 00FA @1538207915 | tx 06 ACK | rx 000A 51[-----(18.0).C] | tx 06 ACK | rx 03 ETX*
+[16:04:33.635][I][nibe:617]: ex 00FA @1538282337 | tx 06 ACK | rx 000A 53[6.0            21:03] | tx 06 ACK | rx 03 ETX*
+[16:04:33.637][S][text_sensor]: 'Display row 2' >> '-----(18.0)°C'
+[16:04:33.637][S][text_sensor]: 'Display row 4' >> '6.0            21:03'
+[16:04:33.867][I][nibe:617]: ex 00FA @1538334174 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[16:04:33.867][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[16:04:35.608][I][nibe:617]: ex 00FA @1540252300 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[16:04:38.430][S][text_sensor]: 'Compressor state' >> 'running'
+[16:04:38.483][I][nibe:617]: ex 00F9 @1543125794 | rx 06 ACK | rx 000A 51[ 14.7(18.0).C] | rx 06 ACK | rx 03 ETX*
+[16:04:38.615][I][nibe:617]: ex 00F9 @1543231561 | rx 06 ACK | rx 000A 53[6.0            21:03] | rx 06 ACK | rx 03 ETX*
+[16:04:38.698][I][nibe:617]: ex 00F9 @1543313161 | rx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | rx 06 ACK | rx 03 ETX*
+[16:04:38.753][I][nibe:617]: ex 00FA @1543394957 | tx 06 ACK | rx 000A 51[ 14.7(18.0).C] | tx 06 ACK | rx 03 ETX*
+[16:04:38.826][I][nibe:617]: ex 00FA @1543473371 | tx 06 ACK | rx 000A 53[6.0            21:03] | tx 06 ACK | rx 03 ETX*
+[16:04:38.827][S][text_sensor]: 'Display row 2' >> ' 14.7(18.0)°C'
+[16:04:38.828][S][text_sensor]: 'Display row 4' >> '6.0            21:03'
+[16:04:38.948][I][nibe:617]: ex 00FA @1543524281 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[16:04:38.948][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[16:04:40.586][I][nibe:617]: ex 00FA @1545254249 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[16:04:43.881][S][text_sensor]: 'Compressor state' >> 'running'
+[16:04:43.930][I][nibe:617]: ex 00F9 @1548573512 | rx 06 ACK | rx 000A 51[ 14.7(18.0).C] | rx 06 ACK | rx 03 ETX*
+[16:04:44.068][I][nibe:617]: ex 00F9 @1548679381 | rx 06 ACK | rx 000A 53[6.0            21:03] | rx 06 ACK | rx 03 ETX*
+[16:04:44.136][I][nibe:617]: ex 00F9 @1548760981 | rx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | rx 06 ACK | rx 03 ETX*
+[16:04:44.188][I][nibe:617]: ex 00FA @1548842958 | tx 06 ACK | rx 000A 51[ 14.7(18.0).C] | tx 06 ACK | rx 03 ETX*
+[16:04:44.262][I][nibe:617]: ex 00FA @1548909207 | tx 06 ACK | rx 000A 53[6.0            21:03] | tx 06 ACK | rx 03 ETX*
+[16:04:44.266][S][text_sensor]: 'Display row 2' >> ' 14.7(18.0)°C'
+[16:04:44.266][S][text_sensor]: 'Display row 4' >> '6.0            21:03'
+[16:04:44.383][I][nibe:617]: ex 00FA @1548961150 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[16:04:44.385][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[16:04:45.575][I][nibe:617]: ex 00FA @1550252467 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[16:04:49.359][S][text_sensor]: 'Compressor state' >> 'running / fan B'
+[16:04:49.410][I][nibe:617]: ex 00F9 @1554052354 | rx 06 ACK | rx 000A 51[ 14.7(18.0).C] | rx 06 ACK | rx 03 ETX*
+[16:04:49.578][I][nibe:617]: ex 00F9 @1554202200 | rx 06 ACK | rx 000A 53[6.0            21:03] | rx 06 ACK | rx 03 ETX*
+[16:04:49.663][I][nibe:617]: ex 00F9 @1554283803 | rx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | rx 06 ACK | rx 03 ETX*
+[16:04:49.715][I][nibe:617]: ex 00FA @1554365674 | tx 06 ACK | rx 000A 51[ 14.7(18.0).C] | tx 06 ACK | rx 03 ETX*
+[16:04:49.792][I][nibe:617]: ex 00FA @1554436229 | tx 06 ACK | rx 000A 53[6.0            21:03] | tx 06 ACK | rx 03 ETX*
+[16:04:49.796][S][text_sensor]: 'Display row 2' >> ' 14.7(18.0)°C'
+[16:04:49.797][S][text_sensor]: 'Display row 4' >> '6.0            21:03'
+[16:04:49.912][I][nibe:617]: ex 00FA @1554488192 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[16:04:49.914][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[16:04:50.603][I][nibe:617]: ex 00FA @1555286588 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[08 67 79 00] | rx 06 ACK* | tx 03 ETX
+[16:04:50.731][I][nibe:617]: ex 00FA @1555373599 | tx 06 ACK | rx 000A 51[Auto(Vinter)] | tx 06 ACK | rx 03 ETX*
+[16:04:50.807][I][nibe:617]: ex 00FA @1555452087 | tx 06 ACK | rx 000A 53[10             21:03] | tx 06 ACK | rx 03 ETX*
+[16:04:50.809][S][text_sensor]: 'Display row 2' >> 'Auto(Vinter)'
+[16:04:50.809][S][text_sensor]: 'Display row 4' >> '10             21:03'
+[16:04:50.863][I][nibe:617]: ex 00FA @1555503635 | tx 06 ACK | rx 000A 52[Driftl.ge auto] | tx 06 ACK | rx 03 ETX*
+[16:04:50.932][S][text_sensor]: 'Display row 3' >> 'Driftläge auto'
+[16:04:54.776][S][text_sensor]: 'Compressor state' >> 'running / fan B'
+[16:04:54.827][I][nibe:617]: ex 00F9 @1559470038 | rx 06 ACK | rx 000A 51[ 14.7(18.0).C] | rx 06 ACK | rx 03 ETX*
+[16:04:54.952][I][nibe:617]: ex 00F9 @1559575801 | rx 06 ACK | rx 000A 53[6.0            21:03] | rx 06 ACK | rx 03 ETX*
+[16:04:55.034][I][nibe:617]: ex 00F9 @1559657401 | rx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | rx 06 ACK | rx 03 ETX*
+[16:04:55.089][I][nibe:617]: ex 00FA @1559736822 | tx 06 ACK | rx 000A 51[Auto(Vinter)] | tx 06 ACK | rx 03 ETX*
+[16:04:55.152][S][text_sensor]: 'Display row 2' >> 'Auto(Vinter)'
+[16:04:55.152][S][text_sensor]: 'Display row 4' >> '10             21:03'
+[16:04:55.170][I][nibe:617]: ex 00FA @1559807909 | tx 06 ACK | rx 000A 53[10             21:03] | tx 06 ACK | rx 03 ETX*
+[16:04:55.289][I][nibe:617]: ex 00FA @1559865514 | tx 06 ACK | rx 000A 52[Driftl.ge auto] | tx 06 ACK | rx 03 ETX*
+[16:04:55.290][S][text_sensor]: 'Display row 3' >> 'Driftläge auto'
+[16:04:55.588][I][nibe:617]: ex 00FA @1560270359 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[08 67 79 00] | rx 06 ACK* | tx 03 ETX
+[16:04:55.719][I][nibe:617]: ex 00FA @1560355651 | tx 06 ACK | rx 000A 51[Sommar] | tx 06 ACK | rx 03 ETX*
+[16:04:55.786][I][nibe:617]: ex 00FA @1560434680 | tx 06 ACK | rx 000A 53[10             21:03] | tx 06 ACK | rx 03 ETX*
+[16:04:55.789][S][text_sensor]: 'Display row 2' >> 'Sommar'
+[16:04:55.790][S][text_sensor]: 'Display row 4' >> '10             21:03'
+[16:04:55.843][I][nibe:617]: ex 00FA @1560484975 | tx 06 ACK | rx 000A 52[Driftl.ge] | tx 06 ACK | rx 03 ETX*
+[16:04:55.911][S][text_sensor]: 'Display row 3' >> 'Driftläge'
+[16:05:00.251][S][text_sensor]: 'Compressor state' >> 'off / fan B'
+[16:05:00.334][I][nibe:617]: ex 00F9 @1564962813 | rx 06 ACK | rx 000A 51[ 14.7(18.0).C] | rx 06 ACK | rx 03 ETX*
+[16:05:00.462][I][nibe:617]: ex 00F9 @1565068580 | rx 06 ACK | rx 000A 53[6.0            21:03] | rx 06 ACK | rx 03 ETX*
+[16:05:00.523][I][nibe:617]: ex 00F9 @1565150179 | rx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | rx 06 ACK | rx 03 ETX*
+[16:05:00.577][I][nibe:617]: ex 00FA @1565228890 | tx 06 ACK | rx 000A 51[Sommar] | tx 06 ACK | rx 03 ETX*
+[16:05:00.595][I][nibe:617]: ex 00FA @1565273528 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[08 67 79 00] | rx 06 ACK* | tx 03 ETX
+[16:05:00.652][S][text_sensor]: 'Display row 2' >> 'Sommar'
+[16:05:00.653][S][text_sensor]: 'Display row 4' >> '10             21:03'
+[16:05:00.672][I][nibe:617]: ex 00FA @1565316210 | tx 06 ACK | rx 000A 53[10             21:03] | tx 06 ACK | rx 03 ETX*
+[16:05:00.726][I][nibe:617]: ex 00FA @1565366975 | tx 06 ACK | rx 000A 52[Driftl.ge] | tx 06 ACK | rx 03 ETX*
+[16:05:00.796][S][text_sensor]: 'Display row 3' >> 'Driftläge'
+[16:05:01.019][I][nibe:617]: ex 00FA @1565661826 | tx 06 ACK | rx 000A 51[V.r/H.st] | tx 06 ACK | rx 03 ETX*
+[16:05:01.086][I][nibe:617]: ex 00FA @1565732633 | tx 06 ACK | rx 000A 53[10             21:03] | tx 06 ACK | rx 03 ETX*
+[16:05:01.088][S][text_sensor]: 'Display row 2' >> 'Vår/Höst'
+[16:05:01.088][S][text_sensor]: 'Display row 4' >> '10             21:03'
+[16:05:01.142][I][nibe:617]: ex 00FA @1565783128 | tx 06 ACK | rx 000A 52[Driftl.ge] | tx 06 ACK | rx 03 ETX*
+[16:05:01.281][S][text_sensor]: 'Display row 3' >> 'Driftläge'
+[16:05:05.613][I][nibe:617]: ex 00FA @1570283983 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[08 67 79 00] | rx 06 ACK* | tx 03 ETX
+[16:05:05.669][S][text_sensor]: 'Compressor state' >> 'running / fan B'
+[16:05:05.718][I][nibe:617]: ex 00F9 @1570361820 | rx 06 ACK | rx 000A 51[ 14.7(18.0).C] | rx 06 ACK | rx 03 ETX*
+[16:05:05.854][I][nibe:617]: ex 00F9 @1570467576 | rx 06 ACK | rx 000A 53[6.0            21:04] | rx 06 ACK | rx 03 ETX*
+[16:05:05.925][I][nibe:617]: ex 00F9 @1570549180 | rx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | rx 06 ACK | rx 03 ETX*
+[16:05:05.996][I][nibe:617]: ex 00FA @1570641957 | tx 06 ACK | rx 000A 51[Auto(Vinter)] | tx 06 ACK | rx 03 ETX*
+[16:05:06.070][I][nibe:617]: ex 00FA @1570716031 | tx 06 ACK | rx 000A 53[10             21:04] | tx 06 ACK | rx 03 ETX*
+[16:05:06.073][S][text_sensor]: 'Display row 2' >> 'Auto(Vinter)'
+[16:05:06.073][S][text_sensor]: 'Display row 4' >> '10             21:04'
+[16:05:06.125][I][nibe:617]: ex 00FA @1570767566 | tx 06 ACK | rx 000A 52[Driftl.ge auto] | tx 06 ACK | rx 03 ETX*
+[16:05:06.195][S][text_sensor]: 'Display row 3' >> 'Driftläge auto'
+[16:05:10.626][I][nibe:617]: ex 00FA @1575307928 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[08 67 79 00] | rx 06 ACK* | tx 03 ETX
+[16:05:10.777][I][nibe:617]: ex 00FA @1575422093 | tx 06 ACK | rx 000A 51[Sommar] | tx 06 ACK | rx 03 ETX*
+[16:05:10.851][I][nibe:617]: ex 00FA @1575498073 | tx 06 ACK | rx 000A 53[10             21:04] | tx 06 ACK | rx 03 ETX*
+[16:05:10.853][S][text_sensor]: 'Display row 2' >> 'Sommar'
+[16:05:10.853][S][text_sensor]: 'Display row 4' >> '10             21:04'
+[16:05:10.907][I][nibe:617]: ex 00FA @1575548941 | tx 06 ACK | rx 000A 52[Driftl.ge] | tx 06 ACK | rx 03 ETX*
+[16:05:10.978][S][text_sensor]: 'Display row 3' >> 'Driftläge'
+[16:05:11.443][S][text_sensor]: 'Compressor state' >> 'running / fan B'
+[16:05:11.494][I][nibe:617]: ex 00F9 @1576137765 | rx 06 ACK | rx 000A 51[ 14.7(18.0).C] | rx 06 ACK | rx 03 ETX*
+[16:05:11.630][I][nibe:617]: ex 00F9 @1576243531 | rx 06 ACK | rx 000A 53[6.0            21:04] | rx 06 ACK | rx 03 ETX*
+[16:05:11.699][I][nibe:617]: ex 00F9 @1576325141 | rx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | rx 06 ACK | rx 03 ETX*
+[16:05:11.741][I][nibe:617]: ex 00FA @1576403834 | tx 06 ACK | rx 000A 51[Sommar] | tx 06 ACK | rx 03 ETX*
+[16:05:11.816][I][nibe:617]: ex 00FA @1576462180 | tx 06 ACK | rx 000A 53[10             21:04] | tx 06 ACK | rx 03 ETX*
+[16:05:11.816][S][text_sensor]: 'Display row 2' >> 'Sommar'
+[16:05:11.816][S][text_sensor]: 'Display row 4' >> '10             21:04'
+[16:05:11.937][I][nibe:617]: ex 00FA @1576512958 | tx 06 ACK | rx 000A 52[Driftl.ge] | tx 06 ACK | rx 03 ETX*
+[16:05:11.938][S][text_sensor]: 'Display row 3' >> 'Driftläge'
+[16:05:15.805][I][nibe:617]: ex 00FA @1580475840 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[16:05:16.586][S][text_sensor]: 'Compressor state' >> 'off / fan B'
+[16:05:16.631][I][nibe:617]: ex 00F9 @1581273386 | rx 06 ACK | rx 000A 51[ 14.7(18.0).C] | rx 06 ACK | rx 03 ETX*
+[16:05:16.767][I][nibe:617]: ex 00F9 @1581379120 | rx 06 ACK | rx 000A 53[6.0            21:04] | rx 06 ACK | rx 03 ETX*
+[16:05:16.873][I][nibe:617]: ex 00F9 @1581460885 | rx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | rx 06 ACK | rx 03 ETX*
+[16:05:16.918][I][nibe:617]: ex 00FA @1581583612 | tx 06 ACK | rx 000A 51[Sommar] | tx 06 ACK | rx 03 ETX*
+[16:05:16.920][S][text_sensor]: 'Display row 2' >> 'Sommar'
+[16:05:16.994][I][nibe:617]: ex 00FA @1581637191 | tx 06 ACK | rx 000A 53[10             21:04] | tx 06 ACK | rx 03 ETX*
+[16:05:17.084][S][text_sensor]: 'Display row 4' >> '10             21:04'
+[16:05:17.084][S][text_sensor]: 'Display row 3' >> 'Driftläge'
+[16:05:17.115][I][nibe:617]: ex 00FA @1581690035 | tx 06 ACK | rx 000A 52[Driftl.ge] | tx 06 ACK | rx 03 ETX*
+[16:05:20.696][I][nibe:617]: ex 00FA @1585378436 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[16:05:22.014][S][text_sensor]: 'Compressor state' >> 'off / fan B'
+[16:05:22.095][I][nibe:617]: ex 00F9 @1586737460 | rx 06 ACK | rx 000A 51[ 14.7(18.0).C] | rx 06 ACK | rx 03 ETX*
+[16:05:22.232][I][nibe:617]: ex 00F9 @1586844594 | rx 06 ACK | rx 000A 53[6.0            21:04] | rx 06 ACK | rx 03 ETX*
+[16:05:22.301][I][nibe:617]: ex 00F9 @1586926198 | rx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | rx 06 ACK | rx 03 ETX*
+[16:05:22.353][I][nibe:617]: ex 00FA @1587004895 | tx 06 ACK | rx 000A 51[Sommar] | tx 06 ACK | rx 03 ETX*
+[16:05:22.428][I][nibe:617]: ex 00FA @1587073075 | tx 06 ACK | rx 000A 53[10             21:04] | tx 06 ACK | rx 03 ETX*
+[16:05:22.430][S][text_sensor]: 'Display row 2' >> 'Sommar'
+[16:05:22.430][S][text_sensor]: 'Display row 4' >> '10             21:04'
+[16:05:22.548][I][nibe:617]: ex 00FA @1587123975 | tx 06 ACK | rx 000A 52[Driftl.ge] | tx 06 ACK | rx 03 ETX*
+[16:05:22.549][S][text_sensor]: 'Display row 3' >> 'Driftläge'
+[16:05:25.719][I][nibe:617]: ex 00FA @1590398126 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[16:05:27.460][S][text_sensor]: 'Compressor state' >> 'off / fan B'
+[16:05:27.599][I][nibe:617]: ex 00F9 @1592227747 | rx 06 ACK | rx 000A 51[ 14.7(18.0).C] | rx 06 ACK | rx 03 ETX*
+[16:05:27.720][I][nibe:617]: ex 00F9 @1592334997 | rx 06 ACK | rx 000A 53[6.0            21:04] | rx 06 ACK | rx 03 ETX*
+[16:05:27.803][I][nibe:617]: ex 00F9 @1592416601 | rx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | rx 06 ACK | rx 03 ETX*
+[16:05:27.856][I][nibe:617]: ex 00FA @1592495298 | tx 06 ACK | rx 000A 51[Sommar] | tx 06 ACK | rx 03 ETX*
+[16:05:27.929][I][nibe:617]: ex 00FA @1592575929 | tx 06 ACK | rx 000A 53[10             21:04] | tx 06 ACK | rx 03 ETX*
+[16:05:27.931][S][text_sensor]: 'Display row 2' >> 'Sommar'
+[16:05:27.931][S][text_sensor]: 'Display row 4' >> '10             21:04'
+[16:05:28.050][I][nibe:617]: ex 00FA @1592626926 | tx 06 ACK | rx 000A 52[Driftl.ge] | tx 06 ACK | rx 03 ETX*
+[16:05:28.056][S][text_sensor]: 'Display row 3' >> 'Driftläge'
+[16:05:30.670][I][nibe:617]: ex 00FA @1595353923 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[16:05:32.922][S][text_sensor]: 'Compressor state' >> 'off / fan B'
+[16:05:32.975][I][nibe:617]: ex 00F9 @1597617213 | rx 06 ACK | rx 000A 51[ 14.7(18.0).C] | rx 06 ACK | rx 03 ETX*
+[16:05:33.117][I][nibe:617]: ex 00F9 @1597722979 | rx 06 ACK | rx 000A 53[6.0            21:04] | rx 06 ACK | rx 03 ETX*
+[16:05:33.181][I][nibe:617]: ex 00F9 @1597804579 | rx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | rx 06 ACK | rx 03 ETX*
+[16:05:33.235][I][nibe:617]: ex 00FA @1597883276 | tx 06 ACK | rx 000A 51[Sommar] | tx 06 ACK | rx 03 ETX*
+[16:05:33.309][I][nibe:617]: ex 00FA @1597954028 | tx 06 ACK | rx 000A 53[10             21:04] | tx 06 ACK | rx 03 ETX*
+[16:05:33.318][S][text_sensor]: 'Display row 2' >> 'Sommar'
+[16:05:33.319][S][text_sensor]: 'Display row 4' >> '10             21:04'
+[16:05:33.431][I][nibe:617]: ex 00FA @1598005977 | tx 06 ACK | rx 000A 52[Driftl.ge] | tx 06 ACK | rx 03 ETX*
+[16:05:33.432][S][text_sensor]: 'Display row 3' >> 'Driftläge'
+[16:05:35.675][I][nibe:617]: ex 00FA @1600356127 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[16:05:38.388][S][text_sensor]: 'Compressor state' >> 'off / fan B'
+[16:05:38.477][I][nibe:617]: ex 00F9 @1603109222 | rx 06 ACK | rx 000A 51[ 14.7(18.0).C] | rx 06 ACK | rx 03 ETX*
+[16:05:38.597][I][nibe:617]: ex 00F9 @1603216176 | rx 06 ACK | rx 000A 53[6.0            21:04] | rx 06 ACK | rx 03 ETX*
+[16:05:38.676][I][nibe:617]: ex 00F9 @1603297776 | rx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | rx 06 ACK | rx 03 ETX*
+[16:05:38.727][I][nibe:617]: ex 00FA @1603376473 | tx 06 ACK | rx 000A 51[Sommar] | tx 06 ACK | rx 03 ETX*
+[16:05:38.801][I][nibe:617]: ex 00FA @1603446974 | tx 06 ACK | rx 000A 53[10             21:04] | tx 06 ACK | rx 03 ETX*
+[16:05:38.802][S][text_sensor]: 'Display row 2' >> 'Sommar'
+[16:05:38.803][S][text_sensor]: 'Display row 4' >> '10             21:04'
+[16:05:38.921][I][nibe:617]: ex 00FA @1603497942 | tx 06 ACK | rx 000A 52[Driftl.ge] | tx 06 ACK | rx 03 ETX*
+[16:05:38.922][S][text_sensor]: 'Display row 3' >> 'Driftläge'
+[16:05:40.671][I][nibe:617]: ex 00FA @1605353403 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[16:05:43.767][S][text_sensor]: 'Compressor state' >> 'off / fan B'
+[16:05:43.846][I][nibe:617]: ex 00F9 @1608488039 | rx 06 ACK | rx 000A 51[ 14.7(18.0).C] | rx 06 ACK | rx 03 ETX*
+[16:05:43.981][I][nibe:617]: ex 00F9 @1608595434 | rx 06 ACK | rx 000A 53[6.0            21:04] | rx 06 ACK | rx 03 ETX*
+[16:05:44.099][I][nibe:617]: ex 00F9 @1608676918 | rx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | rx 06 ACK | rx 03 ETX*
+[16:05:44.152][I][nibe:617]: ex 00FA @1608799839 | tx 06 ACK | rx 000A 51[Sommar] | tx 06 ACK | rx 03 ETX*
+[16:05:44.224][I][nibe:617]: ex 00FA @1608871055 | tx 06 ACK | rx 000A 53[10             21:04] | tx 06 ACK | rx 03 ETX*
+[16:05:44.225][S][text_sensor]: 'Display row 2' >> 'Sommar'
+[16:05:44.225][S][text_sensor]: 'Display row 4' >> '10             21:04'
+[16:05:44.423][I][nibe:617]: ex 00FA @1608920953 | tx 06 ACK | rx 000A 52[Driftl.ge] | tx 06 ACK | rx 03 ETX*
+[16:05:44.423][S][text_sensor]: 'Display row 3' >> 'Driftläge'
+[16:05:45.683][I][nibe:617]: ex 00FA @1610364131 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[16:05:49.310][S][text_sensor]: 'Compressor state' >> 'off / fan B'
+[16:05:49.398][I][nibe:617]: ex 00F9 @1614029570 | rx 06 ACK | rx 000A 51[ 14.7(18.0).C] | rx 06 ACK | rx 03 ETX*
+[16:05:49.517][I][nibe:617]: ex 00F9 @1614136672 | rx 06 ACK | rx 000A 53[6.0            21:04] | rx 06 ACK | rx 03 ETX*
+[16:05:49.602][I][nibe:617]: ex 00F9 @1614218289 | rx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | rx 06 ACK | rx 03 ETX*
+[16:05:49.656][I][nibe:617]: ex 00FA @1614296998 | tx 06 ACK | rx 000A 51[Sommar] | tx 06 ACK | rx 03 ETX*
+[16:05:49.729][I][nibe:617]: ex 00FA @1614374736 | tx 06 ACK | rx 000A 53[10             21:04] | tx 06 ACK | rx 03 ETX*
+[16:05:49.731][S][text_sensor]: 'Display row 2' >> 'Sommar'
+[16:05:49.732][S][text_sensor]: 'Display row 4' >> '10             21:04'
+[16:05:49.851][I][nibe:617]: ex 00FA @1614426090 | tx 06 ACK | rx 000A 52[Driftl.ge] | tx 06 ACK | rx 03 ETX*
+[16:05:49.851][S][text_sensor]: 'Display row 3' >> 'Driftläge'
+[16:05:50.724][I][nibe:617]: ex 00FA @1615404426 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[16:05:54.719][S][text_sensor]: 'Compressor state' >> 'off / fan B'
+[16:05:54.866][I][nibe:617]: ex 00F9 @1619408338 | rx 06 ACK | rx 000A 51[ 14.7(18.0).C] | rx 06 ACK | rx 03 ETX*
+[16:05:54.932][I][nibe:617]: ex 00F9 @1619558248 | rx 06 ACK | rx 000A 53[6.0            21:04] | rx 06 ACK | rx 03 ETX*
+[16:05:55.015][I][nibe:617]: ex 00F9 @1619639848 | rx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | rx 06 ACK | rx 03 ETX*
+[16:05:55.071][I][nibe:617]: ex 00FA @1619718680 | tx 06 ACK | rx 000A 51[Sommar] | tx 06 ACK | rx 03 ETX*
+[16:05:55.143][I][nibe:617]: ex 00FA @1619788898 | tx 06 ACK | rx 000A 53[10             21:04] | tx 06 ACK | rx 03 ETX*
+[16:05:55.144][S][text_sensor]: 'Display row 2' >> 'Sommar'
+[16:05:55.144][S][text_sensor]: 'Display row 4' >> '10             21:04'
+[16:05:55.261][I][nibe:617]: ex 00FA @1619839956 | tx 06 ACK | rx 000A 52[Driftl.ge] | tx 06 ACK | rx 03 ETX*
+[16:05:55.282][S][text_sensor]: 'Display row 3' >> 'Driftläge'
+[16:05:55.693][I][nibe:617]: ex 00FA @1620376019 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[16:06:00.250][S][text_sensor]: 'Compressor state' >> 'off / fan B'
+[16:06:00.332][I][nibe:617]: ex 00F9 @1624967472 | rx 06 ACK | rx 000A 51[ 14.7(18.0).C] | rx 06 ACK | rx 03 ETX*
+[16:06:00.453][I][nibe:617]: ex 00F9 @1625074696 | rx 06 ACK | rx 000A 53[6.0            21:04] | rx 06 ACK | rx 03 ETX*
+[16:06:00.535][I][nibe:617]: ex 00F9 @1625156171 | rx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | rx 06 ACK | rx 03 ETX*
+[16:06:00.586][I][nibe:617]: ex 00FA @1625235135 | tx 06 ACK | rx 000A 51[Sommar] | tx 06 ACK | rx 03 ETX*
+[16:06:00.660][I][nibe:617]: ex 00FA @1625306067 | tx 06 ACK | rx 000A 53[10             21:04] | tx 06 ACK | rx 03 ETX*
+[16:06:00.662][S][text_sensor]: 'Display row 2' >> 'Sommar'
+[16:06:00.662][S][text_sensor]: 'Display row 4' >> '10             21:04'
+[16:06:00.782][I][nibe:617]: ex 00FA @1625356957 | tx 06 ACK | rx 000A 52[Driftl.ge] | tx 06 ACK | rx 03 ETX*
+[16:06:00.783][S][text_sensor]: 'Display row 3' >> 'Driftläge'
+[16:06:00.862][I][nibe:617]: ex 00FA @1625542145 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[16:06:05.686][S][text_sensor]: 'Compressor state' >> 'off / fan B'
+[16:06:05.721][I][nibe:617]: ex 00F9 @1630362805 | rx 06 ACK | rx 000A 51[ 14.7(18.0).C] | rx 06 ACK | rx 03 ETX*
+[16:06:05.854][I][nibe:617]: ex 00F9 @1630468829 | rx 06 ACK | rx 000A 53[6.0            21:05] | rx 06 ACK | rx 03 ETX*
+[16:06:05.922][I][nibe:617]: ex 00F9 @1630550313 | rx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | rx 06 ACK | rx 03 ETX*
+[16:06:05.940][I][nibe:617]: ex 00FA @1630629306 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[16:06:05.994][I][nibe:617]: ex 00FA @1630648766 | tx 06 ACK | rx 000A 51[Sommar] | tx 06 ACK | rx 03 ETX*
+[16:06:06.069][I][nibe:617]: ex 00FA @1630714084 | tx 06 ACK | rx 000A 53[10             21:05] | tx 06 ACK | rx 03 ETX*
+[16:06:06.070][S][text_sensor]: 'Display row 2' >> 'Sommar'
+[16:06:06.070][S][text_sensor]: 'Display row 4' >> '10             21:05'
+[16:06:06.190][I][nibe:617]: ex 00FA @1630765067 | tx 06 ACK | rx 000A 52[Driftl.ge] | tx 06 ACK | rx 03 ETX*
+[16:06:06.191][S][text_sensor]: 'Display row 3' >> 'Driftläge'
+[16:06:10.941][I][nibe:617]: ex 00FA @1635619138 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[16:06:11.074][S][text_sensor]: 'Compressor state' >> 'off'
+[16:06:11.123][I][nibe:617]: ex 00F9 @1635764905 | rx 06 ACK | rx 000A 51[ 14.7(18.0).C] | rx 06 ACK | rx 03 ETX*
+[16:06:11.259][I][nibe:617]: ex 00F9 @1635872174 | rx 06 ACK | rx 000A 53[6.0            21:05] | rx 06 ACK | rx 03 ETX*
+[16:06:11.329][I][nibe:617]: ex 00F9 @1635953777 | rx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | rx 06 ACK | rx 03 ETX*
+[16:06:11.381][I][nibe:617]: ex 00FA @1636032648 | tx 06 ACK | rx 000A 51[Sommar] | tx 06 ACK | rx 03 ETX*
+[16:06:11.456][I][nibe:617]: ex 00FA @1636101127 | tx 06 ACK | rx 000A 53[10             21:05] | tx 06 ACK | rx 03 ETX*
+[16:06:11.457][S][text_sensor]: 'Display row 2' >> 'Sommar'
+[16:06:11.458][S][text_sensor]: 'Display row 4' >> '10             21:05'
+[16:06:11.577][I][nibe:617]: ex 00FA @1636151934 | tx 06 ACK | rx 000A 52[Driftl.ge] | tx 06 ACK | rx 03 ETX*
+[16:06:11.578][S][text_sensor]: 'Display row 3' >> 'Driftläge'
+[16:06:15.717][I][nibe:617]: ex 00FA @1640398385 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[16:06:16.552][S][text_sensor]: 'Compressor state' >> 'off'
+[16:06:16.603][I][nibe:617]: ex 00F9 @1641244674 | rx 06 ACK | rx 000A 51[ 14.7(18.0).C] | rx 06 ACK | rx 03 ETX*
+[16:06:16.739][I][nibe:617]: ex 00F9 @1641350572 | rx 06 ACK | rx 000A 53[6.0            21:05] | rx 06 ACK | rx 03 ETX*
+[16:06:16.808][I][nibe:617]: ex 00F9 @1641432057 | rx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | rx 06 ACK | rx 03 ETX*
+[16:06:16.861][I][nibe:617]: ex 00FA @1641510930 | tx 06 ACK | rx 000A 51[Sommar] | tx 06 ACK | rx 03 ETX*
+[16:06:16.926][S][text_sensor]: 'Display row 2' >> 'Sommar'
+[16:06:16.928][S][text_sensor]: 'Display row 4' >> '10             21:05'
+[16:06:16.945][I][nibe:617]: ex 00FA @1641581139 | tx 06 ACK | rx 000A 53[10             21:05] | tx 06 ACK | rx 03 ETX*
+[16:06:17.061][I][nibe:617]: ex 00FA @1641639971 | tx 06 ACK | rx 000A 52[Driftl.ge] | tx 06 ACK | rx 03 ETX*
+[16:06:17.083][S][text_sensor]: 'Display row 3' >> 'Driftläge'
+[16:06:20.745][I][nibe:617]: ex 00FA @1645428096 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[16:06:21.940][S][text_sensor]: 'Compressor state' >> 'off'
+[16:06:21.993][I][nibe:617]: ex 00F9 @1646632395 | rx 06 ACK | rx 000A 51[ 14.7(18.0).C] | rx 06 ACK | rx 03 ETX*
+[16:06:22.162][I][nibe:617]: ex 00F9 @1646782311 | rx 06 ACK | rx 000A 53[6.0            21:05] | rx 06 ACK | rx 03 ETX*
+[16:06:22.242][I][nibe:617]: ex 00F9 @1646863795 | rx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | rx 06 ACK | rx 03 ETX*
+[16:06:22.295][I][nibe:617]: ex 00FA @1646942772 | tx 06 ACK | rx 000A 51[Sommar] | tx 06 ACK | rx 03 ETX*
+[16:06:22.370][I][nibe:617]: ex 00FA @1647015102 | tx 06 ACK | rx 000A 53[10             21:05] | tx 06 ACK | rx 03 ETX*
+[16:06:22.371][S][text_sensor]: 'Display row 2' >> 'Sommar'
+[16:06:22.371][S][text_sensor]: 'Display row 4' >> '10             21:05'
+[16:06:22.491][I][nibe:617]: ex 00FA @1647065995 | tx 06 ACK | rx 000A 52[Driftl.ge] | tx 06 ACK | rx 03 ETX*
+[16:06:22.492][S][text_sensor]: 'Display row 3' >> 'Driftläge'
+[16:06:25.764][I][nibe:617]: ex 00FA @1650447100 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[16:06:27.448][S][text_sensor]: 'Compressor state' >> 'off'
+[16:06:27.500][I][nibe:617]: ex 00F9 @1652142618 | rx 06 ACK | rx 000A 51[ 14.7(18.0).C] | rx 06 ACK | rx 03 ETX*
+[16:06:27.638][I][nibe:617]: ex 00F9 @1652248532 | rx 06 ACK | rx 000A 53[6.0            21:05] | rx 06 ACK | rx 03 ETX*
+[16:06:27.705][I][nibe:617]: ex 00F9 @1652330132 | rx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | rx 06 ACK | rx 03 ETX*
+[16:06:27.758][I][nibe:617]: ex 00FA @1652408948 | tx 06 ACK | rx 000A 51[Sommar] | tx 06 ACK | rx 03 ETX*
+[16:06:27.832][I][nibe:617]: ex 00FA @1652478142 | tx 06 ACK | rx 000A 53[10             21:05] | tx 06 ACK | rx 03 ETX*
+[16:06:27.833][S][text_sensor]: 'Display row 2' >> 'Sommar'
+[16:06:27.833][S][text_sensor]: 'Display row 4' >> '10             21:05'
+[16:06:27.955][I][nibe:617]: ex 00FA @1652528949 | tx 06 ACK | rx 000A 52[Driftl.ge] | tx 06 ACK | rx 03 ETX*
+[16:06:27.955][S][text_sensor]: 'Display row 3' >> 'Driftläge'
+[16:06:30.763][I][nibe:617]: ex 00FA @1655440281 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[16:06:33.406][S][text_sensor]: 'Compressor state' >> 'off'
+[16:06:33.455][I][nibe:617]: ex 00F9 @1658096928 | rx 06 ACK | rx 000A 51[ 14.7(18.0).C] | rx 06 ACK | rx 03 ETX*
+[16:06:33.592][I][nibe:617]: ex 00F9 @1658202691 | rx 06 ACK | rx 000A 53[6.0            21:05] | rx 06 ACK | rx 03 ETX*
+[16:06:33.667][I][nibe:617]: ex 00F9 @1658284440 | rx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | rx 06 ACK | rx 03 ETX*
+[16:06:33.705][S][text_sensor]: 'Display row 2' >> 'Sommar'
+[16:06:33.722][I][nibe:617]: ex 00FA @1658363134 | tx 06 ACK | rx 000A 51[Sommar] | tx 06 ACK | rx 03 ETX*
+[16:06:33.795][I][nibe:617]: ex 00FA @1658442191 | tx 06 ACK | rx 000A 53[10             21:05] | tx 06 ACK | rx 03 ETX*
+[16:06:33.883][S][text_sensor]: 'Display row 4' >> '10             21:05'
+[16:06:33.883][S][text_sensor]: 'Display row 3' >> 'Driftläge'
+[16:06:33.917][I][nibe:617]: ex 00FA @1658492940 | tx 06 ACK | rx 000A 52[Driftl.ge] | tx 06 ACK | rx 03 ETX*
+[16:06:35.808][I][nibe:617]: ex 00FA @1660489593 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[08 67 79 00] | rx 06 ACK* | tx 03 ETX
+[16:06:35.955][I][nibe:617]: ex 00FA @1660605457 | tx 06 ACK | rx 000A 51[V.r/H.st] | tx 06 ACK | rx 03 ETX*
+[16:06:36.029][I][nibe:617]: ex 00FA @1660674941 | tx 06 ACK | rx 000A 53[10             21:05] | tx 06 ACK | rx 03 ETX*
+[16:06:36.033][S][text_sensor]: 'Display row 2' >> 'Vår/Höst'
+[16:06:36.033][S][text_sensor]: 'Display row 4' >> '10             21:05'
+[16:06:36.088][I][nibe:617]: ex 00FA @1660726015 | tx 06 ACK | rx 000A 52[Driftl.ge] | tx 06 ACK | rx 03 ETX*
+[16:06:36.154][S][text_sensor]: 'Display row 3' >> 'Driftläge'
+[16:06:38.353][S][text_sensor]: 'Compressor state' >> 'off'
+[16:06:38.404][I][nibe:617]: ex 00F9 @1663046912 | rx 06 ACK | rx 000A 51[ 14.7(18.0).C] | rx 06 ACK | rx 03 ETX*
+[16:06:38.541][I][nibe:617]: ex 00F9 @1663152794 | rx 06 ACK | rx 000A 53[6.0            21:05] | rx 06 ACK | rx 03 ETX*
+[16:06:38.611][I][nibe:617]: ex 00F9 @1663234395 | rx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | rx 06 ACK | rx 03 ETX*
+[16:06:38.659][I][nibe:617]: ex 00FA @1663313362 | tx 06 ACK | rx 000A 51[V.r/H.st] | tx 06 ACK | rx 03 ETX*
+[16:06:38.737][I][nibe:617]: ex 00FA @1663379134 | tx 06 ACK | rx 000A 53[10             21:05] | tx 06 ACK | rx 03 ETX*
+[16:06:38.737][S][text_sensor]: 'Display row 2' >> 'Vår/Höst'
+[16:06:38.737][S][text_sensor]: 'Display row 4' >> '10             21:05'
+[16:06:38.855][I][nibe:617]: ex 00FA @1663430031 | tx 06 ACK | rx 000A 52[Driftl.ge] | tx 06 ACK | rx 03 ETX*
+[16:06:38.856][S][text_sensor]: 'Display row 3' >> 'Driftläge'
+[16:06:40.892][I][nibe:617]: ex 00FA @1665569978 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[08 67 79 00] | rx 06 ACK* | tx 03 ETX
+[16:06:41.039][I][nibe:617]: ex 00FA @1665689924 | tx 06 ACK | rx 000A 51[Auto(Vinter)] | tx 06 ACK | rx 03 ETX*
+[16:06:41.113][I][nibe:617]: ex 00FA @1665757718 | tx 06 ACK | rx 000A 53[10             21:05] | tx 06 ACK | rx 03 ETX*
+[16:06:41.115][S][text_sensor]: 'Display row 2' >> 'Auto(Vinter)'
+[16:06:41.115][S][text_sensor]: 'Display row 4' >> '10             21:05'
+[16:06:41.168][I][nibe:617]: ex 00FA @1665809516 | tx 06 ACK | rx 000A 52[Driftl.ge auto] | tx 06 ACK | rx 03 ETX*
+[16:06:41.245][S][text_sensor]: 'Display row 3' >> 'Driftläge auto'
+[16:06:43.773][S][text_sensor]: 'Compressor state' >> 'off'
+[16:06:43.851][I][nibe:617]: ex 00F9 @1668492946 | rx 06 ACK | rx 000A 51[ 14.7(18.0).C] | rx 06 ACK | rx 03 ETX*
+[16:06:43.987][I][nibe:617]: ex 00F9 @1668600045 | rx 06 ACK | rx 000A 53[6.0            21:05] | rx 06 ACK | rx 03 ETX*
+[16:06:44.056][I][nibe:617]: ex 00F9 @1668681793 | rx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | rx 06 ACK | rx 03 ETX*
+[16:06:44.110][I][nibe:617]: ex 00FA @1668761327 | tx 06 ACK | rx 000A 51[Auto(Vinter)] | tx 06 ACK | rx 03 ETX*
+[16:06:44.184][I][nibe:617]: ex 00FA @1668827676 | tx 06 ACK | rx 000A 53[10             21:05] | tx 06 ACK | rx 03 ETX*
+[16:06:44.185][S][text_sensor]: 'Display row 2' >> 'Auto(Vinter)'
+[16:06:44.185][S][text_sensor]: 'Display row 4' >> '10             21:05'
+[16:06:44.303][I][nibe:617]: ex 00FA @1668878540 | tx 06 ACK | rx 000A 52[Driftl.ge auto] | tx 06 ACK | rx 03 ETX*
+[16:06:44.305][S][text_sensor]: 'Display row 3' >> 'Driftläge auto'
+[16:06:45.845][I][nibe:617]: ex 00FA @1670521789 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[08 67 79 00] | rx 06 ACK* | tx 03 ETX
+[16:06:45.995][I][nibe:617]: ex 00FA @1670638919 | tx 06 ACK | rx 000A 51[Sommar] | tx 06 ACK | rx 03 ETX*
+[16:06:46.072][I][nibe:617]: ex 00FA @1670715095 | tx 06 ACK | rx 000A 53[10             21:05] | tx 06 ACK | rx 03 ETX*
+[16:06:46.072][S][text_sensor]: 'Display row 2' >> 'Sommar'
+[16:06:46.072][S][text_sensor]: 'Display row 4' >> '10             21:05'
+[16:06:46.126][I][nibe:617]: ex 00FA @1670765973 | tx 06 ACK | rx 000A 52[Driftl.ge] | tx 06 ACK | rx 03 ETX*
+[16:06:46.200][S][text_sensor]: 'Display row 3' >> 'Driftläge'
+[16:06:49.345][S][text_sensor]: 'Compressor state' >> 'off'
+[16:06:49.450][I][nibe:617]: ex 00F9 @1674085573 | rx 06 ACK | rx 000A 51[ 14.7(18.0).C] | rx 06 ACK | rx 03 ETX*
+[16:06:49.569][I][nibe:617]: ex 00F9 @1674191352 | rx 06 ACK | rx 000A 53[6.0            21:05] | rx 06 ACK | rx 03 ETX*
+[16:06:49.655][I][nibe:617]: ex 00F9 @1674272956 | rx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | rx 06 ACK | rx 03 ETX*
+[16:06:49.710][I][nibe:617]: ex 00FA @1674351653 | tx 06 ACK | rx 000A 51[Sommar] | tx 06 ACK | rx 03 ETX*
+[16:06:49.780][I][nibe:617]: ex 00FA @1674426690 | tx 06 ACK | rx 000A 53[10             21:05] | tx 06 ACK | rx 03 ETX*
+[16:06:49.782][S][text_sensor]: 'Display row 2' >> 'Sommar'
+[16:06:49.782][S][text_sensor]: 'Display row 4' >> '10             21:05'
+[16:06:49.903][I][nibe:617]: ex 00FA @1674477036 | tx 06 ACK | rx 000A 52[Driftl.ge] | tx 06 ACK | rx 03 ETX*
+[16:06:49.904][S][text_sensor]: 'Display row 3' >> 'Driftläge'
+[16:06:50.784][I][nibe:617]: ex 00FA @1675462222 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 79 00] | rx 06 ACK | tx 03 ETX
+[16:06:54.659][S][text_sensor]: 'Compressor state' >> 'off'
+[16:06:54.725][I][nibe:617]: ex 00F9 @1679350318 | rx 06 ACK | rx 000A 51[-----(18.0).C] | rx 06 ACK | rx 03 ETX*
+[16:06:54.843][I][nibe:617]: ex 00F9 @1679458541 | rx 06 ACK | rx 000A 53[6.0            21:05] | rx 06 ACK | rx 03 ETX*
+[16:06:54.914][I][nibe:617]: ex 00F9 @1679540141 | rx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | rx 06 ACK | rx 03 ETX*
+[16:06:54.966][I][nibe:617]: ex 00FA @1679618834 | tx 06 ACK | rx 000A 51[Sommar] | tx 06 ACK | rx 03 ETX*
+[16:06:55.039][I][nibe:617]: ex 00FA @1679686142 | tx 06 ACK | rx 000A 53[10             21:05] | tx 06 ACK | rx 03 ETX*
+[16:06:55.041][S][text_sensor]: 'Display row 2' >> 'Sommar'
+[16:06:55.042][S][text_sensor]: 'Display row 4' >> '10             21:05'
+[16:06:55.165][I][nibe:617]: ex 00FA @1679736202 | tx 06 ACK | rx 000A 52[Driftl.ge] | tx 06 ACK | rx 03 ETX*
+[16:06:55.165][S][text_sensor]: 'Display row 3' >> 'Driftläge'
+[16:06:55.803][I][nibe:617]: ex 00FA @1680472740 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[16:07:00.154][S][text_sensor]: 'Compressor state' >> 'off'
+[16:07:00.316][I][nibe:617]: ex 00F9 @1684827481 | rx 06 ACK | rx 000A 51[ 14.7(18.0).C] | rx 06 ACK | rx 03 ETX*
+[16:07:00.320][I][nibe:617]: ex 00F9 @1684933498 | rx 06 ACK | rx 000A 53[6.0            21:05] | rx 06 ACK | rx 03 ETX*
+[16:07:00.386][I][nibe:617]: ex 00F9 @1685014979 | rx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | rx 06 ACK | rx 03 ETX*
+[16:07:00.521][I][nibe:617]: ex 00FA @1685093972 | tx 06 ACK | rx 000A 51[Sommar] | tx 06 ACK | rx 03 ETX*
+[16:07:00.522][I][nibe:617]: ex 00FA @1685159033 | tx 06 ACK | rx 000A 53[10             21:05] | tx 06 ACK | rx 03 ETX*
+[16:07:00.523][S][text_sensor]: 'Display row 2' >> 'Sommar'
+[16:07:00.523][S][text_sensor]: 'Display row 4' >> '10             21:05'
+[16:07:00.726][I][nibe:617]: ex 00FA @1685207876 | tx 06 ACK | rx 000A 52[Driftl.ge] | tx 06 ACK | rx 03 ETX*
+[16:07:00.727][S][text_sensor]: 'Display row 3' >> 'Driftläge'
+[16:07:00.929][I][nibe:617]: ex 00FA @1685499730 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[16:07:05.640][S][text_sensor]: 'Compressor state' >> 'off'
+[16:07:05.748][I][nibe:617]: ex 00F9 @1690241082 | rx 06 ACK | rx 000A 51[ 14.7(18.0).C] | rx 06 ACK | rx 03 ETX*
+[16:07:05.749][I][nibe:617]: ex 00F9 @1690348599 | rx 06 ACK | rx 000A 53[6.0            21:06] | rx 06 ACK | rx 03 ETX*
+[16:07:05.805][I][nibe:617]: ex 00F9 @1690430199 | rx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | rx 06 ACK | rx 03 ETX*
+[16:07:05.822][I][nibe:617]: ex 00FA @1690508896 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[16:07:05.877][I][nibe:617]: ex 00FA @1690530673 | tx 06 ACK | rx 000A 51[Sommar] | tx 06 ACK | rx 03 ETX*
+[16:07:05.960][I][nibe:617]: ex 00FA @1690596075 | tx 06 ACK | rx 000A 53[10             21:06] | tx 06 ACK | rx 03 ETX*
+[16:07:05.960][S][text_sensor]: 'Display row 2' >> 'Sommar'
+[16:07:05.960][S][text_sensor]: 'Display row 4' >> '10             21:06'
+[16:07:06.077][I][nibe:617]: ex 00FA @1690647133 | tx 06 ACK | rx 000A 52[Driftl.ge] | tx 06 ACK | rx 03 ETX*
+[16:07:06.077][S][text_sensor]: 'Display row 3' >> 'Driftläge'
+[16:07:11.057][I][nibe:617]: ex 00FA @1695604404 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[16:07:11.060][S][text_sensor]: 'Compressor state' >> 'off'
+[16:07:11.105][I][nibe:617]: ex 00F9 @1695746507 | rx 06 ACK | rx 000A 51[ 14.7(18.0).C] | rx 06 ACK | rx 03 ETX*
+[16:07:11.360][I][nibe:617]: ex 00F9 @1695852498 | rx 06 ACK | rx 000A 53[6.0            21:06] | rx 06 ACK | rx 03 ETX*
+[16:07:11.360][I][nibe:617]: ex 00F9 @1695933983 | rx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | rx 06 ACK | rx 03 ETX*
+[16:07:11.372][I][nibe:617]: ex 00FA @1696012799 | tx 06 ACK | rx 000A 51[Sommar] | tx 06 ACK | rx 03 ETX*
+[16:07:11.500][I][nibe:617]: ex 00FA @1696076018 | tx 06 ACK | rx 000A 53[10             21:06] | tx 06 ACK | rx 03 ETX*
+[16:07:11.500][S][text_sensor]: 'Display row 2' >> 'Sommar'
+[16:07:11.501][S][text_sensor]: 'Display row 4' >> '10             21:06'
+[16:07:11.547][I][nibe:617]: ex 00FA @1696125963 | tx 06 ACK | rx 000A 52[Driftl.ge] | tx 06 ACK | rx 03 ETX*
+[16:07:11.549][S][text_sensor]: 'Display row 3' >> 'Driftläge'
+[16:07:15.857][I][nibe:617]: ex 00FA @1700538002 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 79 00] | rx 06 ACK | tx 03 ETX
+[16:07:16.397][S][text_sensor]: 'Compressor state' >> 'off'
+[16:07:16.449][I][nibe:617]: ex 00F9 @1701087737 | rx 06 ACK | rx 000A 51[-----(18.0).C] | rx 06 ACK | rx 03 ETX*
+[16:07:16.585][I][nibe:617]: ex 00F9 @1701196097 | rx 06 ACK | rx 000A 53[6.0            21:06] | rx 06 ACK | rx 03 ETX*
+[16:07:16.652][I][nibe:617]: ex 00F9 @1701277701 | rx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | rx 06 ACK | rx 03 ETX*
+[16:07:16.706][I][nibe:617]: ex 00FA @1701356382 | tx 06 ACK | rx 000A 51[Sommar] | tx 06 ACK | rx 03 ETX*
+[16:07:16.776][I][nibe:617]: ex 00FA @1701425425 | tx 06 ACK | rx 000A 53[10             21:06] | tx 06 ACK | rx 03 ETX*
+[16:07:16.778][S][text_sensor]: 'Display row 2' >> 'Sommar'
+[16:07:16.778][S][text_sensor]: 'Display row 4' >> '10             21:06'
+[16:07:16.910][I][nibe:617]: ex 00FA @1701472858 | tx 06 ACK | rx 000A 52[Driftl.ge] | tx 06 ACK | rx 03 ETX*
+[16:07:16.910][S][text_sensor]: 'Display row 3' >> 'Driftläge'
+[16:07:20.843][I][nibe:617]: ex 00FA @1705525021 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 79 00] | rx 06 ACK | tx 03 ETX
+[16:07:21.995][S][text_sensor]: 'Compressor state' >> 'off'
+[16:07:22.048][I][nibe:617]: ex 00F9 @1706686458 | rx 06 ACK | rx 000A 51[-----(18.0).C] | rx 06 ACK | rx 03 ETX*
+[16:07:22.184][I][nibe:617]: ex 00F9 @1706794874 | rx 06 ACK | rx 000A 53[6.0            21:06] | rx 06 ACK | rx 03 ETX*
+[16:07:22.252][I][nibe:617]: ex 00F9 @1706876477 | rx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | rx 06 ACK | rx 03 ETX*
+[16:07:22.307][I][nibe:617]: ex 00FA @1706955174 | tx 06 ACK | rx 000A 51[Sommar] | tx 06 ACK | rx 03 ETX*
+[16:07:22.378][I][nibe:617]: ex 00FA @1707023711 | tx 06 ACK | rx 000A 53[10             21:06] | tx 06 ACK | rx 03 ETX*
+[16:07:22.379][S][text_sensor]: 'Display row 2' >> 'Sommar'
+[16:07:22.380][S][text_sensor]: 'Display row 4' >> '10             21:06'
+[16:07:22.500][I][nibe:617]: ex 00FA @1707073952 | tx 06 ACK | rx 000A 52[Driftl.ge] | tx 06 ACK | rx 03 ETX*
+[16:07:22.501][S][text_sensor]: 'Display row 3' >> 'Driftläge'
+[16:07:25.964][I][nibe:617]: ex 00FA @1710644006 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 79 00] | rx 06 ACK | tx 03 ETX
+[16:07:27.404][S][text_sensor]: 'Compressor state' >> 'off'
+[16:07:27.529][I][nibe:617]: ex 00F9 @1712158660 | rx 06 ACK | rx 000A 51[-----(18.0).C] | rx 06 ACK | rx 03 ETX*
+[16:07:27.647][I][nibe:617]: ex 00F9 @1712267204 | rx 06 ACK | rx 000A 53[6.0            21:06] | rx 06 ACK | rx 03 ETX*
+[16:07:27.733][I][nibe:617]: ex 00F9 @1712348808 | rx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | rx 06 ACK | rx 03 ETX*
+[16:07:27.784][I][nibe:617]: ex 00FA @1712427617 | tx 06 ACK | rx 000A 51[Sommar] | tx 06 ACK | rx 03 ETX*
+[16:07:27.860][I][nibe:617]: ex 00FA @1712503942 | tx 06 ACK | rx 000A 53[10             21:06] | tx 06 ACK | rx 03 ETX*
+[16:07:27.862][S][text_sensor]: 'Display row 2' >> 'Sommar'
+[16:07:27.862][S][text_sensor]: 'Display row 4' >> '10             21:06'
+[16:07:27.980][I][nibe:617]: ex 00FA @1712555015 | tx 06 ACK | rx 000A 52[Driftl.ge] | tx 06 ACK | rx 03 ETX*
+[16:07:27.982][S][text_sensor]: 'Display row 3' >> 'Driftläge'
+[16:07:30.925][I][nibe:617]: ex 00FA @1715602385 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 79 00] | rx 06 ACK | tx 03 ETX
+[16:07:32.792][S][text_sensor]: 'Compressor state' >> 'off'
+[16:07:32.844][I][nibe:617]: ex 00F9 @1717483847 | rx 06 ACK | rx 000A 51[-----(18.0).C] | rx 06 ACK | rx 03 ETX*
+[16:07:32.979][I][nibe:617]: ex 00F9 @1717592181 | rx 06 ACK | rx 000A 53[6.0            21:06] | rx 06 ACK | rx 03 ETX*
+[16:07:33.047][I][nibe:617]: ex 00F9 @1717673663 | rx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | rx 06 ACK | rx 03 ETX*
+[16:07:33.100][I][nibe:617]: ex 00FA @1717752655 | tx 06 ACK | rx 000A 51[Sommar] | tx 06 ACK | rx 03 ETX*
+[16:07:33.173][I][nibe:617]: ex 00FA @1717819011 | tx 06 ACK | rx 000A 53[10             21:06] | tx 06 ACK | rx 03 ETX*
+[16:07:33.176][S][text_sensor]: 'Display row 2' >> 'Sommar'
+[16:07:33.177][S][text_sensor]: 'Display row 4' >> '10             21:06'
+[16:07:33.290][I][nibe:617]: ex 00FA @1717869965 | tx 06 ACK | rx 000A 52[Driftl.ge] | tx 06 ACK | rx 03 ETX*
+[16:07:33.311][S][text_sensor]: 'Display row 3' >> 'Driftläge'
+[16:07:35.897][I][nibe:617]: ex 00FA @1720577432 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[16:07:38.456][S][text_sensor]: 'Compressor state' >> 'off'
+[16:07:38.544][I][nibe:617]: ex 00F9 @1723186176 | rx 06 ACK | rx 000A 51[ 14.7(18.0).C] | rx 06 ACK | rx 03 ETX*
+[16:07:38.681][I][nibe:617]: ex 00F9 @1723293266 | rx 06 ACK | rx 000A 53[6.0            21:06] | rx 06 ACK | rx 03 ETX*
+[16:07:38.764][I][nibe:617]: ex 00F9 @1723375020 | rx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | rx 06 ACK | rx 03 ETX*
+[16:07:38.801][I][nibe:617]: ex 00FA @1723453708 | tx 06 ACK | rx 000A 51[Sommar] | tx 06 ACK | rx 03 ETX*
+[16:07:38.886][I][nibe:617]: ex 00FA @1723519660 | tx 06 ACK | rx 000A 53[10             21:06] | tx 06 ACK | rx 03 ETX*
+[16:07:38.886][S][text_sensor]: 'Display row 2' >> 'Sommar'
+[16:07:38.887][S][text_sensor]: 'Display row 4' >> '10             21:06'
+[16:07:38.994][I][nibe:617]: ex 00FA @1723568967 | tx 06 ACK | rx 000A 52[Driftl.ge] | tx 06 ACK | rx 03 ETX*
+[16:07:38.997][S][text_sensor]: 'Display row 3' >> 'Driftläge'
+[16:07:40.865][I][nibe:617]: ex 00FA @1725546842 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[16:07:43.677][S][text_sensor]: 'Compressor state' >> 'off'
+[16:07:43.712][I][nibe:617]: ex 00F9 @1728352508 | rx 06 ACK | rx 000A 51[ 14.7(18.0).C] | rx 06 ACK | rx 03 ETX*
+[16:07:43.849][I][nibe:617]: ex 00F9 @1728458312 | rx 06 ACK | rx 000A 53[6.0            21:06] | rx 06 ACK | rx 03 ETX*
+[16:07:43.916][I][nibe:617]: ex 00F9 @1728539916 | rx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | rx 06 ACK | rx 03 ETX*
+[16:07:43.970][I][nibe:617]: ex 00FA @1728618658 | tx 06 ACK | rx 000A 51[Sommar] | tx 06 ACK | rx 03 ETX*
+[16:07:44.044][I][nibe:617]: ex 00FA @1728689117 | tx 06 ACK | rx 000A 53[10             21:06] | tx 06 ACK | rx 03 ETX*
+[16:07:44.047][S][text_sensor]: 'Display row 2' >> 'Sommar'
+[16:07:44.047][S][text_sensor]: 'Display row 4' >> '10             21:06'
+[16:07:44.166][I][nibe:617]: ex 00FA @1728739969 | tx 06 ACK | rx 000A 52[Driftl.ge] | tx 06 ACK | rx 03 ETX*
+[16:07:44.167][S][text_sensor]: 'Display row 3' >> 'Driftläge'
+[16:07:45.951][I][nibe:617]: ex 00FA @1730629726 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[16:07:49.159][S][text_sensor]: 'Compressor state' >> 'off'
+[16:07:49.245][I][nibe:617]: ex 00F9 @1733878269 | rx 06 ACK | rx 000A 51[ 14.7(18.0).C] | rx 06 ACK | rx 03 ETX*
+[16:07:49.364][I][nibe:617]: ex 00F9 @1733985223 | rx 06 ACK | rx 000A 53[6.0            21:06] | rx 06 ACK | rx 03 ETX*
+[16:07:49.450][I][nibe:617]: ex 00F9 @1734066823 | rx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | rx 06 ACK | rx 03 ETX*
+[16:07:49.506][I][nibe:617]: ex 00FA @1734145520 | tx 06 ACK | rx 000A 51[Sommar] | tx 06 ACK | rx 03 ETX*
+[16:07:49.575][I][nibe:617]: ex 00FA @1734221693 | tx 06 ACK | rx 000A 53[10             21:06] | tx 06 ACK | rx 03 ETX*
+[16:07:49.578][S][text_sensor]: 'Display row 2' >> 'Sommar'
+[16:07:49.578][S][text_sensor]: 'Display row 4' >> '10             21:06'
+[16:07:49.697][I][nibe:617]: ex 00FA @1734271962 | tx 06 ACK | rx 000A 52[Driftl.ge] | tx 06 ACK | rx 03 ETX*
+[16:07:49.698][S][text_sensor]: 'Display row 3' >> 'Driftläge'
+[16:07:50.911][I][nibe:617]: ex 00FA @1735578277 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[16:07:54.573][S][text_sensor]: 'Compressor state' >> 'off'
+[16:07:54.661][I][nibe:617]: ex 00F9 @1739292598 | rx 06 ACK | rx 000A 51[ 14.7(18.0).C] | rx 06 ACK | rx 03 ETX*
+[16:07:54.835][I][nibe:617]: ex 00F9 @1739443563 | rx 06 ACK | rx 000A 53[6.0            21:06] | rx 06 ACK | rx 03 ETX*
+[16:07:54.914][I][nibe:617]: ex 00F9 @1739525163 | rx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | rx 06 ACK | rx 03 ETX*
+[16:07:54.966][I][nibe:617]: ex 00FA @1739603857 | tx 06 ACK | rx 000A 51[Sommar] | tx 06 ACK | rx 03 ETX*
+[16:07:55.041][I][nibe:617]: ex 00FA @1739684994 | tx 06 ACK | rx 000A 53[10             21:06] | tx 06 ACK | rx 03 ETX*
+[16:07:55.042][S][text_sensor]: 'Display row 2' >> 'Sommar'
+[16:07:55.042][S][text_sensor]: 'Display row 4' >> '10             21:06'
+[16:07:55.152][I][nibe:617]: ex 00FA @1739735965 | tx 06 ACK | rx 000A 52[Driftl.ge] | tx 06 ACK | rx 03 ETX*
+[16:07:55.173][S][text_sensor]: 'Display row 3' >> 'Driftläge'
+[16:07:55.920][I][nibe:617]: ex 00FA @1740602700 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[16:08:00.032][S][text_sensor]: 'Compressor state' >> 'off'
+[16:08:00.084][I][nibe:617]: ex 00F9 @1744723551 | rx 06 ACK | rx 000A 51[ 14.7(18.0).C] | rx 06 ACK | rx 03 ETX*
+[16:08:00.221][I][nibe:617]: ex 00F9 @1744830923 | rx 06 ACK | rx 000A 53[6.0            21:06] | rx 06 ACK | rx 03 ETX*
+[16:08:00.284][I][nibe:617]: ex 00F9 @1744912523 | rx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | rx 06 ACK | rx 03 ETX*
+[16:08:00.338][I][nibe:617]: ex 00FA @1744991339 | tx 06 ACK | rx 000A 51[Sommar] | tx 06 ACK | rx 03 ETX*
+[16:08:00.412][I][nibe:617]: ex 00FA @1745057041 | tx 06 ACK | rx 000A 53[10             21:06] | tx 06 ACK | rx 03 ETX*
+[16:08:00.415][S][text_sensor]: 'Display row 2' >> 'Sommar'
+[16:08:00.415][S][text_sensor]: 'Display row 4' >> '10             21:06'
+[16:08:00.534][I][nibe:617]: ex 00FA @1745108041 | tx 06 ACK | rx 000A 52[Driftl.ge] | tx 06 ACK | rx 03 ETX*
+[16:08:00.538][S][text_sensor]: 'Display row 3' >> 'Driftläge'
+[16:08:00.904][I][nibe:617]: ex 00FA @1745588327 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 79 00] | rx 06 ACK | tx 03 ETX
+[16:08:05.953][I][nibe:617]: ex 00FA @1750592349 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[08 67 79 00] | rx 06 ACK* | tx 03 ETX
+[16:08:06.039][S][text_sensor]: 'Compressor state' >> 'off'
+[16:08:06.267][I][nibe:617]: ex 00F9 @1750897679 | rx 06 ACK | rx 000A 51[-----(18.0).C] | rx 06 ACK | rx 03 ETX*
+[16:08:06.392][I][nibe:617]: ex 00F9 @1751005331 | rx 06 ACK | rx 000A 53[6.0            21:07] | rx 06 ACK | rx 03 ETX*
+[16:08:06.554][I][nibe:617]: ex 00F9 @1751086948 | rx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | rx 06 ACK | rx 03 ETX*
+[16:08:06.581][I][nibe:617]: ex 00FA @1751223373 | tx 06 ACK | rx 000A 51[V.r/H.st] | tx 06 ACK | rx 03 ETX*
+[16:08:06.659][I][nibe:617]: ex 00FA @1751301145 | tx 06 ACK | rx 000A 53[10             21:07] | tx 06 ACK | rx 03 ETX*
+[16:08:06.659][S][text_sensor]: 'Display row 2' >> 'Vår/Höst'
+[16:08:06.659][S][text_sensor]: 'Display row 4' >> '10             21:07'
+[16:08:06.714][I][nibe:617]: ex 00FA @1751354895 | tx 06 ACK | rx 000A 52[Driftl.ge] | tx 06 ACK | rx 03 ETX*
+[16:08:06.780][S][text_sensor]: 'Display row 3' >> 'Driftläge'
+[16:08:10.848][S][text_sensor]: 'Compressor state' >> 'off'
+[16:08:10.882][I][nibe:617]: ex 00F9 @1755523096 | rx 06 ACK | rx 000A 51[-----(18.0).C] | rx 06 ACK | rx 03 ETX*
+[16:08:11.019][I][nibe:617]: ex 00F9 @1755631467 | rx 06 ACK | rx 000A 53[6.0            21:07] | rx 06 ACK | rx 03 ETX*
+[16:08:11.088][I][nibe:617]: ex 00F9 @1755713067 | rx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | rx 06 ACK | rx 03 ETX*
+[16:08:11.105][I][nibe:617]: ex 00FA @1755791989 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[16:08:11.163][I][nibe:617]: ex 00FA @1755812772 | tx 06 ACK | rx 000A 51[V.r/H.st] | tx 06 ACK | rx 03 ETX*
+[16:08:11.233][I][nibe:617]: ex 00FA @1755878058 | tx 06 ACK | rx 000A 53[10             21:07] | tx 06 ACK | rx 03 ETX*
+[16:08:11.235][S][text_sensor]: 'Display row 2' >> 'Vår/Höst'
+[16:08:11.235][S][text_sensor]: 'Display row 4' >> '10             21:07'
+[16:08:11.366][I][nibe:617]: ex 00FA @1755929196 | tx 06 ACK | rx 000A 52[Driftl.ge] | tx 06 ACK | rx 03 ETX*
+[16:08:11.367][S][text_sensor]: 'Display row 3' >> 'Driftläge'
+[16:08:16.387][I][nibe:617]: ex 00FA @1761074433 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[16:08:16.519][S][text_sensor]: 'Compressor state' >> 'off'
+[16:08:16.571][I][nibe:617]: ex 00F9 @1761211440 | rx 06 ACK | rx 000A 51[ 14.7(18.0).C] | rx 06 ACK | rx 03 ETX*
+[16:08:16.694][I][nibe:617]: ex 00F9 @1761317206 | rx 06 ACK | rx 000A 53[6.0            21:07] | rx 06 ACK | rx 03 ETX*
+[16:08:16.775][I][nibe:617]: ex 00F9 @1761398810 | rx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | rx 06 ACK | rx 03 ETX*
+[16:08:16.833][I][nibe:617]: ex 00FA @1761477729 | tx 06 ACK | rx 000A 51[V.r/H.st] | tx 06 ACK | rx 03 ETX*
+[16:08:16.890][S][text_sensor]: 'Display row 2' >> 'Vår/Höst'
+[16:08:16.890][S][text_sensor]: 'Display row 4' >> '10             21:07'
+[16:08:16.909][I][nibe:617]: ex 00FA @1761551356 | tx 06 ACK | rx 000A 53[10             21:07] | tx 06 ACK | rx 03 ETX*
+[16:08:17.023][I][nibe:617]: ex 00FA @1761601960 | tx 06 ACK | rx 000A 52[Driftl.ge] | tx 06 ACK | rx 03 ETX*
+[16:08:17.026][S][text_sensor]: 'Display row 3' >> 'Driftläge'
+[16:08:21.009][I][nibe:617]: ex 00FA @1765605184 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 79 00] | rx 06 ACK | tx 03 ETX
+[16:08:21.835][S][text_sensor]: 'Compressor state' >> 'off'
+[16:08:21.921][I][nibe:617]: ex 00F9 @1766554757 | rx 06 ACK | rx 000A 51[-----(18.0).C] | rx 06 ACK | rx 03 ETX*
+[16:08:22.096][I][nibe:617]: ex 00F9 @1766707268 | rx 06 ACK | rx 000A 53[6.0            21:07] | rx 06 ACK | rx 03 ETX*
+[16:08:22.164][I][nibe:617]: ex 00F9 @1766788868 | rx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | rx 06 ACK | rx 03 ETX*
+[16:08:22.212][I][nibe:617]: ex 00FA @1766867790 | tx 06 ACK | rx 000A 51[V.r/H.st] | tx 06 ACK | rx 03 ETX*
+[16:08:22.281][I][nibe:617]: ex 00FA @1766926113 | tx 06 ACK | rx 000A 53[10             21:07] | tx 06 ACK | rx 03 ETX*
+[16:08:22.283][S][text_sensor]: 'Display row 2' >> 'Vår/Höst'
+[16:08:22.284][S][text_sensor]: 'Display row 4' >> '10             21:07'
+[16:08:22.402][I][nibe:617]: ex 00FA @1766976991 | tx 06 ACK | rx 000A 52[Driftl.ge] | tx 06 ACK | rx 03 ETX*
+[16:08:22.403][S][text_sensor]: 'Display row 3' >> 'Driftläge'
+[16:08:25.970][I][nibe:617]: ex 00FA @1770652152 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[08 67 79 00] | rx 06 ACK* | tx 03 ETX
+[16:08:26.097][I][nibe:617]: ex 00FA @1770738652 | tx 06 ACK | rx 000A 51[Auto(Vinter)] | tx 06 ACK | rx 03 ETX*
+[16:08:26.171][I][nibe:617]: ex 00FA @1770816045 | tx 06 ACK | rx 000A 53[10             21:07] | tx 06 ACK | rx 03 ETX*
+[16:08:26.173][S][text_sensor]: 'Display row 2' >> 'Auto(Vinter)'
+[16:08:26.174][S][text_sensor]: 'Display row 4' >> '10             21:07'
+[16:08:26.229][I][nibe:617]: ex 00FA @1770867534 | tx 06 ACK | rx 000A 52[Driftl.ge auto] | tx 06 ACK | rx 03 ETX*
+[16:08:26.296][S][text_sensor]: 'Display row 3' >> 'Driftläge auto'
+[16:08:27.472][S][text_sensor]: 'Compressor state' >> 'off'
+[16:08:27.508][I][nibe:617]: ex 00F9 @1772148151 | rx 06 ACK | rx 000A 51[-----(18.0).C] | rx 06 ACK | rx 03 ETX*
+[16:08:27.643][I][nibe:617]: ex 00F9 @1772256625 | rx 06 ACK | rx 000A 53[6.0            21:07] | rx 06 ACK | rx 03 ETX*
+[16:08:27.714][I][nibe:617]: ex 00F9 @1772338225 | rx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | rx 06 ACK | rx 03 ETX*
+[16:08:27.765][I][nibe:617]: ex 00FA @1772417762 | tx 06 ACK | rx 000A 51[Auto(Vinter)] | tx 06 ACK | rx 03 ETX*
+[16:08:27.844][I][nibe:617]: ex 00FA @1772484922 | tx 06 ACK | rx 000A 53[10             21:07] | tx 06 ACK | rx 03 ETX*
+[16:08:27.845][S][text_sensor]: 'Display row 2' >> 'Auto(Vinter)'
+[16:08:27.845][S][text_sensor]: 'Display row 4' >> '10             21:07'
+[16:08:27.960][I][nibe:617]: ex 00FA @1772536501 | tx 06 ACK | rx 000A 52[Driftl.ge auto] | tx 06 ACK | rx 03 ETX*
+[16:08:27.962][S][text_sensor]: 'Display row 3' >> 'Driftläge auto'
+[16:08:30.929][I][nibe:617]: ex 00FA @1775599564 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[16:08:32.669][S][text_sensor]: 'Compressor state' >> 'off'
+[16:08:32.781][I][nibe:617]: ex 00F9 @1777360657 | rx 06 ACK | rx 000A 51[ 14.7(18.0).C] | rx 06 ACK | rx 03 ETX*
+[16:08:32.898][I][nibe:617]: ex 00F9 @1777510602 | rx 06 ACK | rx 000A 53[6.0            21:07] | rx 06 ACK | rx 03 ETX*
+[16:08:32.966][I][nibe:617]: ex 00F9 @1777592087 | rx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | rx 06 ACK | rx 03 ETX*
+[16:08:33.019][I][nibe:617]: ex 00FA @1777671717 | tx 06 ACK | rx 000A 51[Auto(Vinter)] | tx 06 ACK | rx 03 ETX*
+[16:08:33.091][I][nibe:617]: ex 00FA @1777738066 | tx 06 ACK | rx 000A 53[10             21:07] | tx 06 ACK | rx 03 ETX*
+[16:08:33.094][S][text_sensor]: 'Display row 2' >> 'Auto(Vinter)'
+[16:08:33.095][S][text_sensor]: 'Display row 4' >> '10             21:07'
+[16:08:33.216][I][nibe:617]: ex 00FA @1777789526 | tx 06 ACK | rx 000A 52[Driftl.ge auto] | tx 06 ACK | rx 03 ETX*
+[16:08:33.217][S][text_sensor]: 'Display row 3' >> 'Driftläge auto'
+[16:08:35.981][I][nibe:617]: ex 00FA @1780661498 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[16:08:38.162][S][text_sensor]: 'Compressor state' >> 'off'
+[16:08:38.216][I][nibe:617]: ex 00F9 @1782855818 | rx 06 ACK | rx 000A 51[ 14.7(18.0).C] | rx 06 ACK | rx 03 ETX*
+[16:08:38.352][I][nibe:617]: ex 00F9 @1782963220 | rx 06 ACK | rx 000A 53[6.0            21:07] | rx 06 ACK | rx 03 ETX*
+[16:08:38.418][I][nibe:617]: ex 00F9 @1783044823 | rx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | rx 06 ACK | rx 03 ETX*
+[16:08:38.472][I][nibe:617]: ex 00FA @1783124238 | tx 06 ACK | rx 000A 51[Auto(Vinter)] | tx 06 ACK | rx 03 ETX*
+[16:08:38.546][I][nibe:617]: ex 00FA @1783191105 | tx 06 ACK | rx 000A 53[10             21:07] | tx 06 ACK | rx 03 ETX*
+[16:08:38.548][S][text_sensor]: 'Display row 2' >> 'Auto(Vinter)'
+[16:08:38.549][S][text_sensor]: 'Display row 4' >> '10             21:07'
+[16:08:38.667][I][nibe:617]: ex 00FA @1783242620 | tx 06 ACK | rx 000A 52[Driftl.ge auto] | tx 06 ACK | rx 03 ETX*
+[16:08:38.668][S][text_sensor]: 'Display row 3' >> 'Driftläge auto'
+[16:08:40.973][I][nibe:617]: ex 00FA @1785653028 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[16:08:43.685][S][text_sensor]: 'Compressor state' >> 'off'
+[16:08:43.774][I][nibe:617]: ex 00F9 @1788408225 | rx 06 ACK | rx 000A 51[ 14.7(18.0).C] | rx 06 ACK | rx 03 ETX*
+[16:08:43.895][I][nibe:617]: ex 00F9 @1788515298 | rx 06 ACK | rx 000A 53[6.0            21:07] | rx 06 ACK | rx 03 ETX*
+[16:08:43.978][I][nibe:617]: ex 00F9 @1788596898 | rx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | rx 06 ACK | rx 03 ETX*
+[16:08:44.035][I][nibe:617]: ex 00FA @1788676435 | tx 06 ACK | rx 000A 51[Auto(Vinter)] | tx 06 ACK | rx 03 ETX*
+[16:08:44.097][I][nibe:617]: ex 00FA @1788750854 | tx 06 ACK | rx 000A 53[10             21:07] | tx 06 ACK | rx 03 ETX*
+[16:08:44.100][S][text_sensor]: 'Display row 2' >> 'Auto(Vinter)'
+[16:08:44.101][S][text_sensor]: 'Display row 4' >> '10             21:07'
+[16:08:44.227][I][nibe:617]: ex 00FA @1788804043 | tx 06 ACK | rx 000A 52[Driftl.ge auto] | tx 06 ACK | rx 03 ETX*
+[16:08:44.228][S][text_sensor]: 'Display row 3' >> 'Driftläge auto'
+[16:08:45.967][I][nibe:617]: ex 00FA @1790643505 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[16:08:49.063][S][text_sensor]: 'Compressor state' >> 'off'
+[16:08:49.112][I][nibe:617]: ex 00F9 @1793752662 | rx 06 ACK | rx 000A 51[ 14.7(18.0).C] | rx 06 ACK | rx 03 ETX*
+[16:08:49.249][I][nibe:617]: ex 00F9 @1793858538 | rx 06 ACK | rx 000A 53[6.0            21:07] | rx 06 ACK | rx 03 ETX*
+[16:08:49.362][I][nibe:617]: ex 00F9 @1793940067 | rx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | rx 06 ACK | rx 03 ETX*
+[16:08:49.378][I][nibe:617]: ex 00FA @1794063715 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[02 67 00 00] | rx 06 ACK | tx 03 ETX
+[16:08:49.431][I][nibe:617]: ex 00FA @1794083117 | tx 06 ACK | rx 000A 51[Auto(Vinter)] | tx 06 ACK | rx 03 ETX*
+[16:08:49.507][I][nibe:617]: ex 00FA @1794151039 | tx 06 ACK | rx 000A 53[10             21:07] | tx 06 ACK | rx 03 ETX*
+[16:08:49.511][S][text_sensor]: 'Display row 2' >> 'Auto(Vinter)'
+[16:08:49.511][S][text_sensor]: 'Display row 4' >> '10             21:07'
+[16:08:49.563][I][nibe:617]: ex 00FA @1794202554 | tx 06 ACK | rx 000A 52[Driftl.ge auto] | tx 06 ACK | rx 03 ETX*
+[16:08:49.631][S][text_sensor]: 'Display row 3' >> 'Driftläge auto'
+[16:08:49.844][I][nibe:617]: ex 00FA @1794496124 | tx 06 ACK | rx 000A 51[ 48.6(49.2).C] | tx 06 ACK | rx 03 ETX*
+[16:08:49.918][I][nibe:617]: ex 00FA @1794563274 | tx 06 ACK | rx 000A 53[1.0            21:07] | tx 06 ACK | rx 03 ETX*
+[16:08:49.922][S][text_sensor]: 'Display row 2' >> ' 48.6(49.2)°C'
+[16:08:49.922][S][text_sensor]: 'Display row 4' >> '1.0            21:07'
+[16:08:49.974][I][nibe:617]: ex 00FA @1794616074 | tx 06 ACK | rx 000A 52[Varmvattentemperatur] | tx 06 ACK | rx 03 ETX*
+[16:08:50.051][S][text_sensor]: 'Display row 3' >> 'Varmvattentemperatur'
+[16:08:50.974][I][nibe:617]: ex 00FA @1795654665 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[16:08:54.537][S][text_sensor]: 'Compressor state' >> 'off'
+[16:08:54.619][I][nibe:617]: ex 00F9 @1799253006 | rx 06 ACK | rx 000A 51[ 14.7(18.0).C] | rx 06 ACK | rx 03 ETX*
+[16:08:54.739][I][nibe:617]: ex 00F9 @1799360195 | rx 06 ACK | rx 000A 53[6.0            21:07] | rx 06 ACK | rx 03 ETX*
+[16:08:54.824][I][nibe:617]: ex 00F9 @1799441795 | rx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | rx 06 ACK | rx 03 ETX*
+[16:08:54.876][I][nibe:617]: ex 00FA @1799523666 | tx 06 ACK | rx 000A 51[ 48.6(49.2).C] | tx 06 ACK | rx 03 ETX*
+[16:08:54.949][I][nibe:617]: ex 00FA @1799593971 | tx 06 ACK | rx 000A 53[1.0            21:07] | tx 06 ACK | rx 03 ETX*
+[16:08:54.951][S][text_sensor]: 'Display row 2' >> ' 48.6(49.2)°C'
+[16:08:54.951][S][text_sensor]: 'Display row 4' >> '1.0            21:07'
+[16:08:55.072][I][nibe:617]: ex 00FA @1799645177 | tx 06 ACK | rx 000A 52[Varmvattentemperatur] | tx 06 ACK | rx 03 ETX*
+[16:08:55.073][S][text_sensor]: 'Display row 3' >> 'Varmvattentemperatur'
+[16:08:56.003][I][nibe:617]: ex 00FA @1800681003 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[16:08:59.951][S][text_sensor]: 'Compressor state' >> 'off'
+[16:09:00.064][I][nibe:617]: ex 00F9 @1804643418 | rx 06 ACK | rx 000A 51[ 14.7(18.0).C] | rx 06 ACK | rx 03 ETX*
+[16:09:00.178][I][nibe:617]: ex 00F9 @1804793244 | rx 06 ACK | rx 000A 53[6.0            21:07] | rx 06 ACK | rx 03 ETX*
+[16:09:00.268][I][nibe:617]: ex 00F9 @1804874847 | rx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | rx 06 ACK | rx 03 ETX*
+[16:09:00.314][I][nibe:617]: ex 00FA @1804956599 | tx 06 ACK | rx 000A 51[ 48.6(49.2).C] | tx 06 ACK | rx 03 ETX*
+[16:09:00.388][I][nibe:617]: ex 00FA @1805034285 | tx 06 ACK | rx 000A 53[1.0            21:07] | tx 06 ACK | rx 03 ETX*
+[16:09:00.389][S][text_sensor]: 'Display row 2' >> ' 48.6(49.2)°C'
+[16:09:00.390][S][text_sensor]: 'Display row 4' >> '1.0            21:07'
+[16:09:00.509][I][nibe:617]: ex 00FA @1805086145 | tx 06 ACK | rx 000A 52[Varmvattentemperatur] | tx 06 ACK | rx 03 ETX*
+[16:09:00.510][S][text_sensor]: 'Display row 3' >> 'Varmvattentemperatur'
+[16:09:01.188][I][nibe:617]: ex 00FA @1805782515 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[16:09:03.404][I][nibe:617]: ex 00FA @1808088415 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[01 67 00 00] | rx 06 ACK | tx 03 ETX
+[16:09:03.545][I][nibe:617]: ex 00FA @1808188828 | tx 06 ACK | rx 000A 51[ 37.5(43.9).C] | tx 06 ACK | rx 03 ETX*
+[16:09:03.620][I][nibe:617]: ex 00FA @1808265297 | tx 06 ACK | rx 000A 53[2.0            21:07] | tx 06 ACK | rx 03 ETX*
+[16:09:03.621][S][text_sensor]: 'Display row 2' >> ' 37.5(43.9)°C'
+[16:09:03.621][S][text_sensor]: 'Display row 4' >> '2.0            21:07'
+[16:09:03.676][I][nibe:617]: ex 00FA @1808316880 | tx 06 ACK | rx 000A 52[Framledningstemp.] | tx 06 ACK | rx 03 ETX*
+[16:09:03.746][S][text_sensor]: 'Display row 3' >> 'Framledningstemp.'
+[16:09:05.539][S][text_sensor]: 'Compressor state' >> 'off'
+[16:09:05.629][I][nibe:617]: ex 00F9 @1810266126 | rx 06 ACK | rx 000A 51[ 14.7(18.0).C] | rx 06 ACK | rx 03 ETX*
+[16:09:05.762][I][nibe:617]: ex 00F9 @1810373337 | rx 06 ACK | rx 000A 53[6.0            21:08] | rx 06 ACK | rx 03 ETX*
+[16:09:05.832][I][nibe:617]: ex 00F9 @1810454941 | rx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | rx 06 ACK | rx 03 ETX*
+[16:09:05.885][I][nibe:617]: ex 00FA @1810536870 | tx 06 ACK | rx 000A 51[ 37.5(43.9).C] | tx 06 ACK | rx 03 ETX*
+[16:09:05.955][I][nibe:617]: ex 00FA @1810601953 | tx 06 ACK | rx 000A 53[2.0            21:08] | tx 06 ACK | rx 03 ETX*
+[16:09:05.959][S][text_sensor]: 'Display row 2' >> ' 37.5(43.9)°C'
+[16:09:05.959][S][text_sensor]: 'Display row 4' >> '2.0            21:08'
+[16:09:06.078][I][nibe:617]: ex 00FA @1810652849 | tx 06 ACK | rx 000A 52[Framledningstemp.] | tx 06 ACK | rx 03 ETX*
+[16:09:06.079][S][text_sensor]: 'Display row 3' >> 'Framledningstemp.'
+[16:09:06.153][I][nibe:617]: ex 00FA @1810833839 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[16:09:10.785][S][text_sensor]: 'Compressor state' >> 'off'
+[16:09:10.909][I][nibe:617]: ex 00F9 @1815541401 | rx 06 ACK | rx 000A 51[ 14.7(18.0).C] | rx 06 ACK | rx 03 ETX*
+[16:09:11.028][I][nibe:617]: ex 00F9 @1815648509 | rx 06 ACK | rx 000A 53[6.0            21:08] | rx 06 ACK | rx 03 ETX*
+[16:09:11.113][I][nibe:617]: ex 00F9 @1815730113 | rx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | rx 06 ACK | rx 03 ETX*
+[16:09:11.132][I][nibe:617]: ex 00FA @1815811878 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[16:09:11.186][I][nibe:617]: ex 00FA @1815839272 | tx 06 ACK | rx 000A 51[ 37.5(43.9).C] | tx 06 ACK | rx 03 ETX*
+[16:09:11.260][I][nibe:617]: ex 00FA @1815904004 | tx 06 ACK | rx 000A 53[2.0            21:08] | tx 06 ACK | rx 03 ETX*
+[16:09:11.261][S][text_sensor]: 'Display row 2' >> ' 37.5(43.9)°C'
+[16:09:11.262][S][text_sensor]: 'Display row 4' >> '2.0            21:08'
+[16:09:11.378][I][nibe:617]: ex 00FA @1815956771 | tx 06 ACK | rx 000A 52[Framledningstemp.] | tx 06 ACK | rx 03 ETX*
+[16:09:11.381][S][text_sensor]: 'Display row 3' >> 'Framledningstemp.'
+[16:09:14.914][I][nibe:617]: ex 00FA @1819592096 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[01 67 00 00] | rx 06 ACK | tx 03 ETX
+[16:09:15.021][I][nibe:617]: ex 00FA @1819669937 | tx 06 ACK | rx 000A 51[     3.9.C] | tx 06 ACK | rx 03 ETX*
+[16:09:15.102][I][nibe:617]: ex 00FA @1819740251 | tx 06 ACK | rx 000A 53[4.0            21:08] | tx 06 ACK | rx 03 ETX*
+[16:09:15.102][S][text_sensor]: 'Display row 2' >> '     3.9°C'
+[16:09:15.102][S][text_sensor]: 'Display row 4' >> '4.0            21:08'
+[16:09:15.153][I][nibe:617]: ex 00FA @1819791548 | tx 06 ACK | rx 000A 52[Utetemperatur] | tx 06 ACK | rx 03 ETX*
+[16:09:15.227][S][text_sensor]: 'Display row 3' >> 'Utetemperatur'
+[16:09:16.150][I][nibe:617]: ex 00FA @1820824808 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[16:09:16.282][S][text_sensor]: 'Compressor state' >> 'off'
+[16:09:16.333][I][nibe:617]: ex 00F9 @1820973838 | rx 06 ACK | rx 000A 51[ 14.7(18.0).C] | rx 06 ACK | rx 03 ETX*
+[16:09:16.469][I][nibe:617]: ex 00F9 @1821079611 | rx 06 ACK | rx 000A 53[6.0            21:08] | rx 06 ACK | rx 03 ETX*
+[16:09:16.539][I][nibe:617]: ex 00F9 @1821161211 | rx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | rx 06 ACK | rx 03 ETX*
+[16:09:16.591][I][nibe:617]: ex 00FA @1821241553 | tx 06 ACK | rx 000A 51[     3.9.C] | tx 06 ACK | rx 03 ETX*
+[16:09:16.665][I][nibe:617]: ex 00FA @1821310409 | tx 06 ACK | rx 000A 53[4.0            21:08] | tx 06 ACK | rx 03 ETX*
+[16:09:16.667][S][text_sensor]: 'Display row 2' >> '     3.9°C'
+[16:09:16.667][S][text_sensor]: 'Display row 4' >> '4.0            21:08'
+[16:09:16.786][I][nibe:617]: ex 00FA @1821362416 | tx 06 ACK | rx 000A 52[Utetemperatur] | tx 06 ACK | rx 03 ETX*
+[16:09:16.790][S][text_sensor]: 'Display row 3' >> 'Utetemperatur'
+[16:09:21.058][I][nibe:617]: ex 00FA @1825734994 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[16:09:21.791][S][text_sensor]: 'Compressor state' >> 'off'
+[16:09:21.842][I][nibe:617]: ex 00F9 @1826483852 | rx 06 ACK | rx 000A 51[ 14.7(18.0).C] | rx 06 ACK | rx 03 ETX*
+[16:09:21.977][I][nibe:617]: ex 00F9 @1826589750 | rx 06 ACK | rx 000A 53[6.0            21:08] | rx 06 ACK | rx 03 ETX*
+[16:09:22.046][I][nibe:617]: ex 00F9 @1826671354 | rx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | rx 06 ACK | rx 03 ETX*
+[16:09:22.093][I][nibe:617]: ex 00FA @1826751783 | tx 06 ACK | rx 000A 51[     3.9.C] | tx 06 ACK | rx 03 ETX*
+[16:09:22.165][I][nibe:617]: ex 00FA @1826810399 | tx 06 ACK | rx 000A 53[4.0            21:08] | tx 06 ACK | rx 03 ETX*
+[16:09:22.167][S][text_sensor]: 'Display row 2' >> '     3.9°C'
+[16:09:22.167][S][text_sensor]: 'Display row 4' >> '4.0            21:08'
+[16:09:22.287][I][nibe:617]: ex 00FA @1826861473 | tx 06 ACK | rx 000A 52[Utetemperatur] | tx 06 ACK | rx 03 ETX*
+[16:09:22.289][S][text_sensor]: 'Display row 3' >> 'Utetemperatur'
+[16:09:26.036][I][nibe:617]: ex 00FA @1830718322 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[16:09:27.135][S][text_sensor]: 'Compressor state' >> 'off'
+[16:09:27.183][I][nibe:617]: ex 00F9 @1831821778 | rx 06 ACK | rx 000A 51[ 14.7(18.0).C] | rx 06 ACK | rx 03 ETX*
+[16:09:27.356][I][nibe:617]: ex 00F9 @1831927541 | rx 06 ACK | rx 000A 53[6.0            21:08] | rx 06 ACK | rx 03 ETX*
+[16:09:27.442][I][nibe:617]: ex 00F9 @1832053223 | rx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | rx 06 ACK | rx 03 ETX*
+[16:09:27.495][I][nibe:617]: ex 00FA @1832133517 | tx 06 ACK | rx 000A 51[     3.9.C] | tx 06 ACK | rx 03 ETX*
+[16:09:27.570][I][nibe:617]: ex 00FA @1832214361 | tx 06 ACK | rx 000A 53[4.0            21:08] | tx 06 ACK | rx 03 ETX*
+[16:09:27.571][S][text_sensor]: 'Display row 2' >> '     3.9°C'
+[16:09:27.572][S][text_sensor]: 'Display row 4' >> '4.0            21:08'
+[16:09:27.591][I][nibe:617]: ex 00FA @1832266355 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[01 67 00 00] | rx 06 ACK | tx 03 ETX
+[16:09:27.645][I][nibe:617]: ex 00FA @1832294325 | tx 06 ACK | rx 000A 52[Utetemperatur] | tx 06 ACK | rx 03 ETX*
+[16:09:27.715][S][text_sensor]: 'Display row 3' >> 'Utetemperatur'
+[16:09:27.893][I][nibe:617]: ex 00FA @1832539845 | tx 06 ACK | rx 000A 51[] | tx 06 ACK | rx 03 ETX*
+[16:09:27.966][I][nibe:617]: ex 00FA @1832612351 | tx 06 ACK | rx 000A 53[5.0            21:08] | tx 06 ACK | rx 03 ETX*
+[16:09:27.968][S][text_sensor]: 'Display row 2' >> ''
+[16:09:27.968][S][text_sensor]: 'Display row 4' >> '5.0            21:08'
+[16:09:28.022][I][nibe:617]: ex 00FA @1832662926 | tx 06 ACK | rx 000A 52[V.rmepump] | tx 06 ACK | rx 03 ETX*
+[16:09:28.103][S][text_sensor]: 'Display row 3' >> 'Värmepump'
+[16:09:31.047][I][nibe:617]: ex 00FA @1835725726 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[16:09:32.708][S][text_sensor]: 'Compressor state' >> 'off'
+[16:09:32.758][I][nibe:617]: ex 00F9 @1837399045 | rx 06 ACK | rx 000A 51[ 14.7(18.0).C] | rx 06 ACK | rx 03 ETX*
+[16:09:32.894][I][nibe:617]: ex 00F9 @1837505098 | rx 06 ACK | rx 000A 53[6.0            21:08] | rx 06 ACK | rx 03 ETX*
+[16:09:32.963][I][nibe:617]: ex 00F9 @1837586700 | rx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | rx 06 ACK | rx 03 ETX*
+[16:09:33.016][I][nibe:617]: ex 00FA @1837664493 | tx 06 ACK | rx 000A 51[] | tx 06 ACK | rx 03 ETX*
+[16:09:33.088][I][nibe:617]: ex 00FA @1837734328 | tx 06 ACK | rx 000A 53[5.0            21:08] | tx 06 ACK | rx 03 ETX*
+[16:09:33.090][S][text_sensor]: 'Display row 2' >> ''
+[16:09:33.091][S][text_sensor]: 'Display row 4' >> '5.0            21:08'
+[16:09:33.211][I][nibe:617]: ex 00FA @1837784011 | tx 06 ACK | rx 000A 52[V.rmepump] | tx 06 ACK | rx 03 ETX*
+[16:09:33.213][S][text_sensor]: 'Display row 3' >> 'Värmepump'
+[16:09:36.084][I][nibe:617]: ex 00FA @1840759525 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[16:09:38.022][S][text_sensor]: 'Compressor state' >> 'off'
+[16:09:38.109][I][nibe:617]: ex 00F9 @1842750665 | rx 06 ACK | rx 000A 51[ 14.7(18.0).C] | rx 06 ACK | rx 03 ETX*
+[16:09:38.245][I][nibe:617]: ex 00F9 @1842856559 | rx 06 ACK | rx 000A 53[6.0            21:08] | rx 06 ACK | rx 03 ETX*
+[16:09:38.314][I][nibe:617]: ex 00F9 @1842938160 | rx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | rx 06 ACK | rx 03 ETX*
+[16:09:38.367][I][nibe:617]: ex 00FA @1843015823 | tx 06 ACK | rx 000A 51[] | tx 06 ACK | rx 03 ETX*
+[16:09:38.444][I][nibe:617]: ex 00FA @1843086933 | tx 06 ACK | rx 000A 53[5.0            21:08] | tx 06 ACK | rx 03 ETX*
+[16:09:38.445][S][text_sensor]: 'Display row 2' >> ''
+[16:09:38.445][S][text_sensor]: 'Display row 4' >> '5.0            21:08'
+[16:09:38.563][I][nibe:617]: ex 00FA @1843137079 | tx 06 ACK | rx 000A 52[V.rmepump] | tx 06 ACK | rx 03 ETX*
+[16:09:38.567][S][text_sensor]: 'Display row 3' >> 'Värmepump'
+[16:09:39.787][I][nibe:617]: ex 00FA @1844457784 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[01 67 00 00] | rx 06 ACK | tx 03 ETX
+[16:09:39.897][I][nibe:617]: ex 00FA @1844543775 | tx 06 ACK | rx 000A 51[ 14.7(18.0).C] | tx 06 ACK | rx 03 ETX*
+[16:09:39.969][I][nibe:617]: ex 00FA @1844613945 | tx 06 ACK | rx 000A 53[6.0            21:08] | tx 06 ACK | rx 03 ETX*
+[16:09:39.971][S][text_sensor]: 'Display row 2' >> ' 14.7(18.0)°C'
+[16:09:39.971][S][text_sensor]: 'Display row 4' >> '6.0            21:08'
+[16:09:40.025][I][nibe:617]: ex 00FA @1844665131 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[16:09:40.092][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[16:09:41.049][I][nibe:617]: ex 00FA @1845727759 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[16:09:43.586][S][text_sensor]: 'Compressor state' >> 'off'
+[16:09:43.635][I][nibe:617]: ex 00F9 @1848277472 | rx 06 ACK | rx 000A 51[ 14.7(18.0).C] | rx 06 ACK | rx 03 ETX*
+[16:09:43.771][I][nibe:617]: ex 00F9 @1848383493 | rx 06 ACK | rx 000A 53[6.0            21:08] | rx 06 ACK | rx 03 ETX*
+[16:09:43.841][I][nibe:617]: ex 00F9 @1848465093 | rx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | rx 06 ACK | rx 03 ETX*
+[16:09:43.899][I][nibe:617]: ex 00FA @1848546890 | tx 06 ACK | rx 000A 51[ 14.7(18.0).C] | tx 06 ACK | rx 03 ETX*
+[16:09:43.973][I][nibe:617]: ex 00FA @1848618366 | tx 06 ACK | rx 000A 53[6.0            21:08] | tx 06 ACK | rx 03 ETX*
+[16:09:43.975][S][text_sensor]: 'Display row 2' >> ' 14.7(18.0)°C'
+[16:09:43.975][S][text_sensor]: 'Display row 4' >> '6.0            21:08'
+[16:09:44.097][I][nibe:617]: ex 00FA @1848670316 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[16:09:44.099][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[16:09:46.163][I][nibe:617]: ex 00FA @1850834056 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[16:09:48.980][S][text_sensor]: 'Compressor state' >> 'off'
+[16:09:49.031][I][nibe:617]: ex 00F9 @1853671687 | rx 06 ACK | rx 000A 51[ 14.7(18.0).C] | rx 06 ACK | rx 03 ETX*
+[16:09:49.162][I][nibe:617]: ex 00F9 @1853777739 | rx 06 ACK | rx 000A 53[6.0            21:08] | rx 06 ACK | rx 03 ETX*
+[16:09:49.245][I][nibe:617]: ex 00F9 @1853859343 | rx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | rx 06 ACK | rx 03 ETX*
+[16:09:49.299][I][nibe:617]: ex 00FA @1853941108 | tx 06 ACK | rx 000A 51[ 14.7(18.0).C] | tx 06 ACK | rx 03 ETX*
+[16:09:49.371][I][nibe:617]: ex 00FA @1854017001 | tx 06 ACK | rx 000A 53[6.0            21:08] | tx 06 ACK | rx 03 ETX*
+[16:09:49.372][S][text_sensor]: 'Display row 2' >> ' 14.7(18.0)°C'
+[16:09:49.373][S][text_sensor]: 'Display row 4' >> '6.0            21:08'
+[16:09:49.493][I][nibe:617]: ex 00FA @1854067228 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[16:09:49.494][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
+[16:09:51.122][I][nibe:617]: ex 00FA @1855791007 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 84 00] | rx 06 ACK* | tx 03 ETX
+[16:09:54.588][S][text_sensor]: 'Compressor state' >> 'off'
+[16:09:54.678][I][nibe:617]: ex 00F9 @1859311257 | rx 06 ACK | rx 000A 51[ 14.7(18.0).C] | rx 06 ACK | rx 03 ETX*
+[16:09:54.796][I][nibe:617]: ex 00F9 @1859417036 | rx 06 ACK | rx 000A 53[6.0            21:08] | rx 06 ACK | rx 03 ETX*
+[16:09:54.882][I][nibe:617]: ex 00F9 @1859498636 | rx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | rx 06 ACK | rx 03 ETX*
+[16:09:54.933][I][nibe:617]: ex 00FA @1859580388 | tx 06 ACK | rx 000A 51[ 14.7(18.0).C] | tx 06 ACK | rx 03 ETX*
+[16:09:55.019][I][nibe:617]: ex 00FA @1859652347 | tx 06 ACK | rx 000A 53[6.0            21:08] | tx 06 ACK | rx 03 ETX*
+[16:09:55.020][S][text_sensor]: 'Display row 2' >> ' 14.7(18.0)°C'
+[16:09:55.021][S][text_sensor]: 'Display row 4' >> '6.0            21:08'
+[16:09:55.127][I][nibe:617]: ex 00FA @1859704148 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[16:09:55.129][S][text_sensor]: 'Display row 3' >> 'Rumstemperatur/Inst.'
