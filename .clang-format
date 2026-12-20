@@ -1,0 +1,9 @@
+---
+# Google C++ formatting for repo-owned sources. Include order is deliberately
+# preserved: ESPHome feature guards and ISR/header dependencies make reordering
+# a semantic change rather than a formatting-only one.
+BasedOnStyle: Google
+Language: Cpp
+Standard: c++20
+SortIncludes: Never
+...

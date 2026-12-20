@@ -1,0 +1,28 @@
+# Report-only style and correctness checks. This file is intentionally not a
+# compile or gate prerequisite. Naming renames and embedded runtime-type changes
+# are deferred because ESPHome overrides, fixed-width protocol types, and ISR
+# constraints are public interface/safety requirements here.
+Checks: >
+  -*,
+  bugprone-assert-side-effect,
+  bugprone-unused-return-value,
+  google-build-namespaces,
+  google-build-using-namespace,
+  google-default-arguments,
+  google-explicit-constructor,
+  google-global-names-in-headers,
+  google-readability-braces-around-statements,
+  google-readability-casting,
+  google-readability-namespace-comments,
+  google-runtime-operator,
+  readability-avoid-const-params-in-decls,
+  readability-container-size-empty,
+  readability-delete-null-pointer,
+  readability-make-member-function-const,
+  readability-redundant-control-flow,
+  readability-redundant-declaration,
+  readability-redundant-member-init,
+  readability-simplify-boolean-expr
+WarningsAsErrors: ""
+HeaderFilterRegex: "components/nibe/"
+FormatStyle: file
