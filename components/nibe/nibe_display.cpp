@@ -122,9 +122,10 @@ std::string build_display_json(const DisplaySnapshot& snapshot) {
                         sizeof(state_buffer));
   output += ",\"state\":";
   json_str_(output, state_buffer);
-  char text_buffer[16];
-  snprintf(text_buffer, sizeof(text_buffer), ",\"k\":%u}",
-           static_cast<unsigned>(snapshot.knob()));
+  char text_buffer[64];
+  snprintf(text_buffer, sizeof(text_buffer), ",\"k\":%u,\"kc\":%u}",
+           static_cast<unsigned>(snapshot.knob()),
+           static_cast<unsigned>(snapshot.knob_center));
   output += text_buffer;
   return output;
 }
@@ -290,13 +291,15 @@ std::string build_display_page(const DisplaySnapshot& snapshot) {
   web_append_escaped(page, row4_right.c_str());
   page += "</span></div></div>";
 
-  // Panel controls are a profile capability, not a universal display feature.
-  if (snapshot.allow_panel_controls) {
+  // Both node profiles have the same physical button bank. Key visibility is
+  // an explicit opt-in; the selected firmware supplies the knob's center and
+  // command semantics rather than changing the hardware rendering.
+  if (snapshot.allow_key_controls) {
     // ---- button bank: col 1 placeholders, col 2 knob, col 3 plus/minus/enter
-    // (fetch() actions) ---- knob dial: vertical at 127; one detent (12
-    // placements) = 9 degrees — 10 detents = +/-90 degrees
+    // (fetch() actions) ---- one detent (12 placements) = 9 degrees
     char knob_rotation_css[48];
-    int knob_degrees = static_cast<int>(snapshot.knob()) - 127;
+    int knob_degrees = static_cast<int>(snapshot.knob()) -
+                       static_cast<int>(snapshot.knob_center);
     knob_degrees = knob_degrees * 3 / 4;
     snprintf(knob_rotation_css, sizeof(knob_rotation_css),
              "\"transform:rotate(%ddeg)\"", knob_degrees);
@@ -395,7 +398,7 @@ std::string build_display_page(const DisplaySnapshot& snapshot) {
       "fetch('/j').then(function(r){return r.json();}).then(function(d){"
       "s('rv',d.v);s('rl',d.l);s('rm',d.m);s('rc',d.c);s('hx',d.hx);"
       "var st=document.querySelector('.marker');"
-      "if(st)st.style.transform='rotate('+((d.k-127)*3/4)+'deg)';"
+      "if(st)st.style.transform='rotate('+((d.k-d.kc)*3/4)+'deg)';"
       "function sym(n){return d.sym&&d.sym[n];}"
       "function cls(i,on){var "
       "e=document.getElementById(i);if(e)e.className=on?'lit':'dim';}"

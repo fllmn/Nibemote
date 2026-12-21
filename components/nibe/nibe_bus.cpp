@@ -430,7 +430,7 @@ void NibeBus::setup() {
   if (this->profile_.allow_content_request)
     this->scheduler_.add(&this->content_query_);
   if (this->key_controls_enabled_()) this->scheduler_.add(&this->key_query_);
-  if (this->profile_.allow_panel_controls) {
+  if (this->profile_.allow_panel_experiments) {
     this->scheduler_.add(&this->register_query_);
     this->scheduler_.add(&this->menu_state_query_);
   }
@@ -578,7 +578,7 @@ bool NibeBus::queue_key_number(uint8_t key, uint8_t value) {
 }
 
 bool NibeBus::queue_register_read() {
-  if (!this->profile_.allow_panel_controls) {
+  if (!this->profile_.allow_panel_experiments) {
     ESP_LOGW(TAG, "profile %s has no panel register control: read not queued",
              this->profile_.name);
     return false;
@@ -598,7 +598,7 @@ bool NibeBus::queue_register_read() {
 }
 
 bool NibeBus::queue_state_query() {
-  if (!this->profile_.allow_panel_controls) {
+  if (!this->profile_.allow_panel_experiments) {
     ESP_LOGW(TAG,
              "profile %s has no panel menu-state control: query not queued",
              this->profile_.name);
@@ -1406,22 +1406,30 @@ void NibeButton::press_action() {
 }
 #endif  // USE_BUTTON
 
-void NibeBus::set_knob_placement(uint8_t position) {
+uint8_t NibeBus::set_knob_placement(uint8_t position) {
   if (!this->key_controls_enabled_()) {
     ESP_LOGW(TAG, "profile %s has knob control disabled", this->profile_.name);
-    return;
+    return this->screen_.knob();
   }
-  const bool placement_changed = position != this->screen_.knob();
-  this->screen_.set_knob(position);
+  const uint8_t bounded_position =
+      clamp_knob_placement(this->profile_, position);
+  if (bounded_position != position) {
+    ESP_LOGW(TAG, "knob placement %u outside %u..%u; applying %u",
+             (unsigned)position, (unsigned)this->profile_.knob_min,
+             (unsigned)this->profile_.knob_max, (unsigned)bounded_position);
+  }
+  const bool placement_changed = bounded_position != this->screen_.knob();
+  this->screen_.set_knob(bounded_position);
   if (this->profile_.allow_temperature_report) {
     // request_byte() reads this same state for RE 10 content/key/report frames.
-    this->report_state_.set_setpoint_byte(position);
+    this->report_state_.set_setpoint_byte(bounded_position);
     if (!placement_changed)
-      return;  // duplicate room-unit knob frames can win the latest-wins sample
+      return this->screen_.knob();  // duplicate room-unit knob frames can win
   }
   // Panel behavior is unchanged: every explicit placement queues an event.
   // queue_key_number applies the independent emulator/arm gate.
-  this->queue_key_number(KEY_KNOB, position);
+  this->queue_key_number(KEY_KNOB, bounded_position);
+  return this->screen_.knob();
 }
 
 #ifdef USE_NUMBER
@@ -1435,9 +1443,9 @@ void NibeKnobNumber::control(float value) {
   value =
       value < min_value ? min_value : (value > max_value ? max_value : value);
   uint8_t placement = (uint8_t)(long)lroundf(value);
-  this->hub_->set_knob_placement(placement);  // also syncs the page dial
-  // optimistic echo: the master never reports placements back
-  this->publish_state((float)placement);
+  const uint8_t applied_position = this->hub_->set_knob_placement(placement);
+  // Optimistic echo of the policy-clamped value; the master has no readback.
+  this->publish_state((float)applied_position);
 }
 
 void NibeRegisterNumber::setup() {

@@ -205,9 +205,10 @@ class NibeBus : public Component, public ExchangeSink, public QueryContext {
   }
   void serve_display_web();
 #endif
-  /// Panel knob placement (0-255, 127 = vertical). On the RE 10 the byte is
-  /// the room setpoint and the knob frame also carries the measured count.
-  void set_knob_placement(uint8_t position);
+  /// Apply the selected firmware's knob policy and return the stored byte.
+  /// Panel placement is 0-255 (127 vertical); RE 10 is the room setpoint and
+  /// its knob frame also carries the measured count.
+  uint8_t set_knob_placement(uint8_t position);
   uint8_t knob_placement() const { return this->screen_.knob(); }
   /// 0 = summary only, 1 = one line per exchange + semantic events (default), 2
   /// = + per-event wire detail

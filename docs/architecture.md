@@ -118,21 +118,22 @@ is the shared latest-wins `data[1]` source for content requests, menu keys, knob
 periodic reports; the panel's relay byte remains independent. Profiles scope emulation only;
 they do not define which foreign nodes the always-on observer can decode.
 
-The virtual display follows the same capability contract. Its passive rows and symbol view are
-available to either profile. The web button bank remains panel-only and requires both
-`allow_panel_controls` and the resolved key-control opt-in; arbitrary raw-frame input requires the
-separate `allow_raw_experiments` capability. Room-unit HA key/knob entities use `allow_key_controls`
-plus explicit `key_controls: true`, while register/menu-state experiments stay under
-`allow_panel_controls`. The room-unit web page stays passive because its unrestricted dial is not
-the range-limited HA knob, and it cannot bypass the RE 10 report grammar.
+The virtual display follows the same capability contract. Its rows and symbol view are available
+to either profile. The panel and RE 10 have identical hardware, so both render the same web button
+bank when the resolved key-control opt-in is active; `allow_panel_experiments` does not gate this
+shared UI. The selected firmware profile supplies the knob's minimum, maximum, center and detent
+step, and the hub clamps every interactive knob source to that envelope. Panel placement uses
+0–255 centered at 127; the current RE 10 staging policy is room setpoint 90–103 centered at 103.
+Arbitrary raw-frame input requires the separate `allow_raw_experiments` capability, while
+register/menu-state experiments remain under `allow_panel_experiments`.
 
 Display rendering is now separated from HTTP transport. `NibeBus` produces an ESPHome-independent
 `DisplaySnapshot`; pure functions in `nibe_display.cpp` render JSON/HTML; `DisplayWeb` owns sockets
 and calls task-side snapshot/action/raw hooks. `nibe_display_adapter.cpp` is the thin `NibeBus`
 adapter for those hooks. This keeps rendering testable without ESPHome while leaving wire timing,
 profile policy, and transmission in the hub. Answer construction is likewise shared through
-`stage_answer_()`/`clear_answer_()`, and profile reply policy is resolved by the pure helpers in
-`nibe_profile.h`.
+`stage_answer_()`/`clear_answer_()`, and profile reply policy plus knob clamping/stepping are
+resolved by the pure helpers in `nibe_profile.h`.
 
 One `rs485_bus` engine attachment means one emulated identity per firmware. Concurrent 00F9 and
 00FA emulation would require receive fanout and a single transmit arbiter, which is a separate

@@ -52,8 +52,10 @@ value.
 On 00FA, `data[1]` is one latest-wins setpoint slot across content requests, menu keys, knob
 frames and temperature reports. Enter on menu 6.0 opens 6.1 in view mode; Enter again shows an
 `@` edit cursor. Plus/minus in that edit mode changes the setting. Plus/minus navigate the current
-menu level; no parent/back action is proven. Knob/setpoint evidence proves the display rendering,
-not a heating-control or gradminuter effect.
+menu level; no generic parent/back action is proven. In the owner-approved 2026-12-21 restoration,
+one ID-0x08 frame opened menu 10 at Auto(Vinter), Enter returned to menu 1.0 without an observed
+mode change, and Plus navigated 1.0 -> 2.0 -> 4.0 -> 5.0 -> 6.0. Knob/setpoint evidence proves
+the display rendering, not a heating-control or gradminuter effect.
 
 **Safety:** cmd-0x40 IDs are controls, not inert probe addresses. In particular, ID 0x08 changes the operating mode; never sweep unknown IDs on the live heating bus.
 

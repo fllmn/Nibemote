@@ -15,7 +15,10 @@ that profile. The panel request/key relay byte remains separate from RE 10 repor
 room unit, captures show one latest-wins setpoint byte across content requests, keys, knob frames
 and reports, so `Re10ReportState::setpoint_byte` is their shared `data[1]` source. Key/knob input
 has its own capability and config opt-in, distinct from register/menu-state experiments and raw
-frames. Unknown behavior is off. Wire mechanics belong to the engine; the profile registers the
+frames. The panel and RE 10 have identical display hardware, so profiles do not select different
+web button banks. They select firmware behavior, including the knob's command grammar, validated
+range, center and detent step; the shared hub clamps interactive input to that policy. Unknown
+behavior is off. Wire mechanics belong to the engine; the profile registers the
 payload-bearing query units, which own the node-specific grammar (panel keys versus the RE 10
 report). A profile must not fork the transport, timing, parser, or safety implementation.
 

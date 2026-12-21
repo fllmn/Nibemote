@@ -5,7 +5,6 @@
 namespace esphome::nibe {
 
 static const char* const TAG = "nibe";
-static constexpr uint8_t WEB_KNOB_STEP = 12;
 static const uint8_t WEB_KEY_PLUS = 0x01;
 static const uint8_t WEB_KEY_MINUS = 0x02;
 static const uint8_t WEB_KEY_ENTER = 0x04;
@@ -23,10 +22,10 @@ DisplaySnapshot NibeBus::display_snapshot_() {
     snapshot.symbol_bytes[symbol_index] = this->screen_.symbol(symbol_index);
   snapshot.flags = this->screen_.symbol_flags();
   snapshot.knob_position = this->screen_.knob();
-  // The web bank stays panel-only: its unrestricted dial is not the RE 10's
-  // range-limited HA knob entity. Panel web buttons follow the same opt-in.
-  snapshot.allow_panel_controls =
-      this->profile_.allow_panel_controls && this->key_controls_enabled_();
+  snapshot.knob_center = this->profile_.knob_center;
+  // Both nodes have the same physical button bank. The selected firmware
+  // profile supplies knob semantics; raw experiments remain a separate gate.
+  snapshot.allow_key_controls = this->key_controls_enabled_();
   snapshot.allow_raw_experiments = this->profile_.allow_raw_experiments;
   return snapshot;
 }
@@ -45,8 +44,8 @@ void NibeBus::web_raw_trampoline_(void* context, const std::string& hex_text,
 }
 
 void NibeBus::web_handle_action_(const std::string& action) {
-  if (!this->profile_.allow_panel_controls || !this->key_controls_enabled_()) {
-    ESP_LOGW(TAG, "profile %s has panel web controls disabled",
+  if (!this->key_controls_enabled_()) {
+    ESP_LOGW(TAG, "profile %s has web key controls disabled",
              this->profile_.name);
     return;
   }
@@ -60,15 +59,13 @@ void NibeBus::web_handle_action_(const std::string& action) {
     ESP_LOGI(TAG, "display-web: enter");
     this->queue_key(WEB_KEY_ENTER);
   } else if (action == "kl") {  // knob one detent counter-clockwise
-    uint8_t new_position = this->screen_.knob() > WEB_KNOB_STEP
-                               ? this->screen_.knob() - WEB_KNOB_STEP
-                               : 0;
+    const uint8_t new_position =
+        step_knob_placement(this->profile_, this->screen_.knob(), -1);
     ESP_LOGI(TAG, "display-web: knob left -> %u", (unsigned)new_position);
     this->set_knob_placement(new_position);
   } else if (action == "kr") {  // knob one detent clockwise
-    uint8_t new_position = this->screen_.knob() < 255 - WEB_KNOB_STEP
-                               ? this->screen_.knob() + WEB_KNOB_STEP
-                               : 255;
+    const uint8_t new_position =
+        step_knob_placement(this->profile_, this->screen_.knob(), 1);
     ESP_LOGI(TAG, "display-web: knob right -> %u", (unsigned)new_position);
     this->set_knob_placement(new_position);
   } else if (action == "b1" || action == "b2" || action == "b3") {

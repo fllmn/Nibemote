@@ -1,0 +1,116 @@
+# RE 10 shared web controls live test (2026-12-21)
+# Config: configs/nibemote-fa.yaml; target 10.42.0.131; address 00FA.
+# Result: PASS. The RE 10 renders the same web button bank as the panel, while its
+# knob remains a room-setpoint control with the approved 90..103 envelope.
+#
+# Web GET / assertions on the restored firmware:
+#   <div class=bank> count = 1; id=raw count = 0.
+#   Exactly one action each for b1, b2, b3, plus, minus, enter, kl and kr.
+#   Initial marker transform = rotate(0deg), using knob center 0x67 (103).
+# Web GET /j while unarmed (exact response):
+{"v":"","l":"","m":"","c":"","hx":"","sym":{"compressor_running":false,"fan_speed_a":false,"fan_speed_b":false,"hot_water":false,"hot_water_a":false,"hot_water_b":false,"pump":false,"heating":false,"defrost":false},"state":"off","k":103,"kc":103}
+# Web GET /j after final restoration (exact response):
+{"v":"18.0(18.0)°C","l":"Rumstemperatur/Inst.","m":"6.0","c":"03:11","hx":"00 00 80","sym":{"compressor_running":false,"fan_speed_a":false,"fan_speed_b":false,"hot_water":false,"hot_water_a":false,"hot_water_b":false,"pump":true,"heating":false,"defrost":false},"state":"off","k":103,"kc":103}
+#
+# Web knob: 103 -> 91 -> 90; a third left at 90 produced no frame and the ID-03
+# count stayed at 1. Right then moved 90 -> 102 -> 103. Every real change sent
+# ID 03 with measured count 01 DE, immediately followed by the ID 05 report.
+# Web keys: Enter 6.0 -> 6.1, Minus 6.1 -> 6.4, Plus 6.4 -> 6.1; all in view mode.
+# A reboot did not restore 6.0 from 6.1. With owner approval, exactly one fixed
+# 08 67 79 00 frame opened menu 10 at Auto(Vinter). Enter returned to menu 1.0;
+# view-mode Plus then navigated 1.0 -> 2.0 -> 4.0 -> 5.0 -> 6.0. No mode change
+# was observed. The temporary fixed action was reverted and the final 874944-byte
+# image was reflashed (the temporary image was 875184 bytes). Raw experiments
+# remained disabled throughout.
+#
+# Final HA state: switch ON, temperature 18.0 C, knob 103, row 2 ` 18.0(18.0)°C`,
+# row 3 `Rumstemperatur/Inst.`, row 4 `6.0 ...`.
+
+=== UNARMED BOOT / SHARED WEB UI ===
+[22:05:58.819][C][nibe:1328]:   profile: room_unit, role: emulator (unarmed), address: 00FA
+[22:05:58.819][C][nibe:1336]:   key/knob controls: ON
+[22:05:58.822][C][nibe:1348]:   outbound units: content-request, key, probe-report
+[22:05:58.871][C][nibe:1367]:   0x33 temp report: off, cmd 0x40 id 0x05 setpoint 0x67 temp 180 tenths-C
+[22:06:03.953][I][nibe:1266]: bus: frames ok=30 bad=0 polls_own=16 other=38 tx=0 txref=0 replydrop=0 gaps=0 echoes=0 anomalies=0 wire_drop=0
+[22:06:18.300][I][nibe:755]: ex 00FA @24656859 | tx 06 ACK | rx 000A 51[ 18.0(18.0).C] | tx 06 ACK | rx 03 ETX*
+[22:06:18.368][I][nibe:755]: ex 00FA @24721906 | tx 06 ACK | rx 000A 53[6.0            03:05] | tx 06 ACK | rx 03 ETX*
+[22:06:18.596][I][nibe:755]: ex 00FA @24770556 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+
+=== WEB KNOB LEFT: 103 -> 91 -> 90 ===
+[22:06:39.808][I][nibe:064]: display-web: knob left -> 91
+[22:06:39.940][I][nibe:755]: ex 00FA @46317063 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[03 5B 01 DE] | rx 06 ACK | tx 03 ETX
+[22:06:39.959][I][nibe:755]: ex 00FA @46352453 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 5B 01 DE] | rx 06 ACK | tx 03 ETX
+[22:06:43.641][I][nibe:755]: ex 00FA @49991796 | tx 06 ACK | rx 000A 51[ 18.0(17.0).C] | tx 06 ACK | rx 03 ETX*
+[22:06:48.785][I][nibe:064]: display-web: knob left -> 90
+[22:06:48.958][I][nibe:755]: ex 00FA @55339326 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[03 5A 01 DE] | rx 06 ACK* | tx 03 ETX
+[22:06:48.977][I][nibe:755]: ex 00FA @55370367 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 5A 01 DE] | rx 06 ACK* | tx 03 ETX
+[22:06:54.902][I][nibe:064]: display-web: knob left -> 90
+[22:06:54.338][I][nibe:755]: ex 00FA @60730315 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 5A 01 DE] | rx 06 ACK* | tx 03 ETX
+# The third left emitted no ID-03 frame: count of tx 00FA 40[03 5A 01 DE] stayed 1.
+
+=== WEB KNOB RIGHT: 90 -> 102 -> 103 ===
+[22:07:00.522][I][nibe:069]: display-web: knob right -> 102
+[22:07:00.618][I][nibe:755]: ex 00FA @67001418 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[03 66 01 DE] | rx 06 ACK* | tx 03 ETX
+[22:07:00.661][I][nibe:755]: ex 00FA @67028989 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 66 01 DE] | rx 06 ACK* | tx 03 ETX
+[22:07:06.296][I][nibe:069]: display-web: knob right -> 103
+[22:07:06.341][I][nibe:755]: ex 00FA @72717945 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[03 67 01 DE] | rx 06 ACK | tx 03 ETX
+[22:07:06.366][I][nibe:755]: ex 00FA @72747473 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 01 DE] | rx 06 ACK | tx 03 ETX
+[22:07:10.730][I][nibe:755]: ex 00FA @77089328 | tx 06 ACK | rx 000A 51[ 18.0(18.0).C] | tx 06 ACK | rx 03 ETX*
+
+=== WEB ENTER / MINUS / PLUS ===
+[22:07:15.452][I][nibe:059]: display-web: enter
+[22:07:15.751][I][nibe:755]: ex 00FA @82143892 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[04 67 00 00] | rx 06 ACK | tx 03 ETX
+[22:07:16.235][I][nibe:755]: ex 00FA @82581568 | tx 06 ACK | rx 000A 51[     1.0] | tx 06 ACK | rx 03 ETX*
+[22:07:16.306][I][nibe:755]: ex 00FA @82659061 | tx 06 ACK | rx 000A 53[6.1            03:06] | tx 06 ACK | rx 03 ETX*
+[22:07:16.360][I][nibe:755]: ex 00FA @82707990 | tx 06 ACK | rx 000A 52[Rumskompensering] | tx 06 ACK | rx 03 ETX*
+[22:07:24.750][I][nibe:755]: ex 00FA @91127706 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[02 67 00 00] | rx 06 ACK | tx 03 ETX
+[22:07:24.856][I][nibe:755]: ex 00FA @91208044 | tx 06 ACK | rx 000A 51[] | tx 06 ACK | rx 03 ETX*
+[22:07:24.926][I][nibe:755]: ex 00FA @91280105 | tx 06 ACK | rx 000A 53[6.4            03:06] | tx 06 ACK | rx 03 ETX*
+[22:07:24.973][I][nibe:755]: ex 00FA @91326691 | tx 06 ACK | rx 000A 52[.ter] | tx 06 ACK | rx 03 ETX*
+[22:07:30.156][I][nibe:755]: ex 00FA @96533418 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[01 67 00 00] | rx 06 ACK | tx 03 ETX
+[22:07:30.261][I][nibe:755]: ex 00FA @96615703 | tx 06 ACK | rx 000A 51[     1.0] | tx 06 ACK | rx 03 ETX*
+[22:07:30.333][I][nibe:755]: ex 00FA @96685312 | tx 06 ACK | rx 000A 53[6.1            03:06] | tx 06 ACK | rx 03 ETX*
+[22:07:30.386][I][nibe:755]: ex 00FA @96733986 | tx 06 ACK | rx 000A 52[Rumskompensering] | tx 06 ACK | rx 03 ETX*
+
+=== REBOOT DID NOT RESTORE 6.0 ===
+[22:08:10.849][I][nibe:755]: ex 00FA @23397568 | tx 06 ACK | rx 000A 51[     1.0] | tx 06 ACK | rx 03 ETX*
+[22:08:10.920][I][nibe:755]: ex 00FA @23460169 | tx 06 ACK | rx 000A 53[6.1            03:07] | tx 06 ACK | rx 03 ETX*
+[22:08:11.135][I][nibe:755]: ex 00FA @23509987 | tx 06 ACK | rx 000A 52[Rumskompensering] | tx 06 ACK | rx 03 ETX*
+
+=== OWNER-APPROVED ONE-SHOT MODE NAVIGATION ===
+[22:10:48.305][W][nibe:079]: display-web: approved one-shot mode shortcut
+[22:10:48.620][I][nibe:755]: ex 00FA @32869882 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[08 67 79 00] | rx 06 ACK* | tx 03 ETX
+[22:10:49.060][I][nibe:755]: ex 00FA @33268341 | tx 06 ACK | rx 000A 51[Auto(Vinter)] | tx 06 ACK | rx 03 ETX*
+[22:10:49.132][I][nibe:755]: ex 00FA @33344822 | tx 06 ACK | rx 000A 53[10             03:10] | tx 06 ACK | rx 03 ETX*
+[22:10:49.186][I][nibe:755]: ex 00FA @33394794 | tx 06 ACK | rx 000A 52[Driftl.ge auto] | tx 06 ACK | rx 03 ETX*
+[22:10:54.402][I][nibe:755]: ex 00FA @38648213 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[04 67 00 00] | rx 06 ACK | tx 03 ETX
+[22:10:54.542][I][nibe:755]: ex 00FA @38750768 | tx 06 ACK | rx 000A 51[    52.4.C] | tx 06 ACK | rx 03 ETX*
+[22:10:54.614][I][nibe:755]: ex 00FA @38827137 | tx 06 ACK | rx 000A 53[1.0            03:10] | tx 06 ACK | rx 03 ETX*
+[22:10:54.668][I][nibe:755]: ex 00FA @38876436 | tx 06 ACK | rx 000A 52[Varmvattentemperatur] | tx 06 ACK | rx 03 ETX*
+
+=== VIEW-MODE PLUS: 1.0 -> 2.0 -> 4.0 -> 5.0 -> 6.0 ===
+[22:11:03.876][I][nibe:755]: ex 00FA @48126764 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[01 67 00 00] | rx 06 ACK | tx 03 ETX
+[22:11:05.157][I][nibe:755]: ex 00FA @49369907 | tx 06 ACK | rx 000A 53[2.0            03:10] | tx 06 ACK | rx 03 ETX*
+[22:11:09.124][I][nibe:755]: ex 00FA @53358535 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[01 67 00 00] | rx 06 ACK | tx 03 ETX
+[22:11:10.513][I][nibe:755]: ex 00FA @54726058 | tx 06 ACK | rx 000A 53[4.0            03:10] | tx 06 ACK | rx 03 ETX*
+[22:11:14.354][I][nibe:755]: ex 00FA @58597667 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[01 67 00 00] | rx 06 ACK | tx 03 ETX
+[22:11:16.105][I][nibe:755]: ex 00FA @60319323 | tx 06 ACK | rx 000A 53[5.0            03:10] | tx 06 ACK | rx 03 ETX*
+[22:11:19.420][I][nibe:755]: ex 00FA @63665265 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[01 67 00 00] | rx 06 ACK | tx 03 ETX
+[22:11:19.526][I][nibe:755]: ex 00FA @63742622 | tx 06 ACK | rx 000A 51[ 18.0(18.0).C] | tx 06 ACK | rx 03 ETX*
+[22:11:19.596][I][nibe:755]: ex 00FA @63810270 | tx 06 ACK | rx 000A 53[6.0            03:10] | tx 06 ACK | rx 03 ETX*
+[22:11:19.650][I][nibe:755]: ex 00FA @63859528 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+
+=== TEMPORARY ACTION REVERTED / FINAL RESTORED FIRMWARE ===
+[22:11:56.054][C][nibe:1328]:   profile: room_unit, role: emulator (unarmed), address: 00FA
+[22:11:56.058][C][nibe:1336]:   key/knob controls: ON
+[22:11:56.059][C][nibe:1348]:   outbound units: content-request, key, probe-report
+[22:11:56.068][C][nibe:1367]:   0x33 temp report: off, cmd 0x40 id 0x05 setpoint 0x67 temp 180 tenths-C
+[22:12:01.127][I][nibe:1266]: bus: frames ok=27 bad=0 polls_own=16 other=35 tx=0 txref=0 replydrop=0 gaps=0 echoes=0 anomalies=0 wire_drop=0
+[22:12:11.981][I][nibe:755]: ex 00FA @21153355 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 01 DE] | rx 06 ACK | tx 03 ETX
+[22:12:12.071][I][nibe:755]: ex 00FA @21210724 | tx 06 ACK | rx 000A 51[ 18.0(18.0).C] | tx 06 ACK | rx 03 ETX*
+[22:12:12.142][I][nibe:755]: ex 00FA @21276251 | tx 06 ACK | rx 000A 53[6.0            03:11] | tx 06 ACK | rx 03 ETX*
+[22:12:12.270][I][nibe:755]: ex 00FA @21325454 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[22:12:21.285][I][nibe:755]: ex 00FA @30413207 | tx 06 ACK | rx 000A 51[ 18.0(18.0).C] | tx 06 ACK | rx 03 ETX*
+[22:12:21.357][I][nibe:755]: ex 00FA @30490077 | tx 06 ACK | rx 000A 53[6.0            03:11] | tx 06 ACK | rx 03 ETX*
+[22:12:21.505][I][nibe:755]: ex 00FA @30540420 | tx 06 ACK | rx 000A 52[Rumstemperatur/Inst.] | tx 06 ACK | rx 03 ETX*
+[22:12:21.830][I][nibe:755]: ex 00FA @30997558 | tx 05 ENQ* | rx 06 ACK* | tx 00FA 40[05 67 01 DE] | rx 06 ACK | tx 03 ETX

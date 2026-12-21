@@ -21,7 +21,8 @@ struct DisplaySnapshot {
   uint8_t symbol_count{0};
   uint32_t flags{0};
   uint8_t knob_position{127};
-  bool allow_panel_controls{false};
+  uint8_t knob_center{127};
+  bool allow_key_controls{false};
   bool allow_raw_experiments{false};
 
   uint8_t symbols_len() const { return this->symbol_count; }

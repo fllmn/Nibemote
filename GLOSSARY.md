@@ -10,18 +10,20 @@ The control unit that owns the bus and drives every exchange by polling nodes.
 _Avoid_: host, controller, server
 
 **Panel**:
-The display unit on the bus that this project impersonates.
+The display unit on address 0x00F9 running the panel firmware. It shares its display hardware
+with the room unit.
 _Avoid_: display card, HMI, handset
 
 **Room unit**:
-The Nibe RE 10 on address 0x00FA: panel-identical display hardware with a
-wired temperature sensor and a reduced function set.
+The Nibe RE 10 on address 0x00FA: the same display hardware as the panel, but different firmware,
+a wired temperature sensor and a reduced function set.
 _Avoid_: second display, remote panel, extra panel
 
 **Node profile**:
-The identity and behavior associated with one kind of emulated node: the panel or the room unit.
-It does not define which other nodes the sniffer can observe.
-_Avoid_: node type, device mode, firmware variant
+The identity and firmware behavior associated with one kind of emulated node: the panel or the
+room unit. It does not select different display hardware or define which other nodes the sniffer
+can observe.
+_Avoid_: node type, device mode, hardware variant
 
 **Key controls**:
 The explicitly enabled cmd-0x40 key and knob input path for the selected node. It is separate

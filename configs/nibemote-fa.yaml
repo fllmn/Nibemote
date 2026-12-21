@@ -6,9 +6,9 @@
 # 368-point lower-branch lookup in nibe_codec.cpp (18.0 C -> 01 DE, 21.5 C -> 01 B6).
 # Input outside -79.0..88.7 C is rejected, never clamped. The 0x33 answer path is OFF.
 #
-# key_controls exposes only the captured plus/minus/enter/knob grammar. On 00FA all
-# cmd-0x40 data[1] bytes use report_setpoint_byte, so menu keys cannot restore a stale
-# setpoint. The knob is deliberately limited to the approved staging range 0x5A..0x67
+# key_controls exposes the captured plus/minus/enter/knob grammar in HA and on the web
+# page. On 00FA all cmd-0x40 data[1] bytes use report_setpoint_byte, so menu keys cannot
+# restore a stale setpoint. The knob is deliberately limited to the approved staging range 0x5A..0x67
 # (17.0..18.0 C): test 0x5A, restore 0x67. Setpoint rendering is proven; a heating/GM
 # effect is not. Raw frames, register probes, menu-state queries, D4 and menu replies stay off.
 #
@@ -18,10 +18,11 @@
 #      explicit, but every reboot boots UNARMED and silent; the sniffer always stays on.
 #   3. Set temperature 18.0 C and knob 0x67 (103) before arming. Switch off is the kill switch.
 #   4. Wait for each key-triggered repaint before the next key. Enter on 6.0 opens 6.1
-#      in view mode; Enter again enters edit mode (@ cursor). NEVER press plus/minus in edit mode: heating
-#      settings can change. Never sweep unknown IDs; ID 0x08 changes the operating mode.
+#      in view mode; Enter again enters edit mode (@ cursor). NEVER press plus/minus in
+#      edit mode: heating settings can change. Never sweep unknown IDs; ID 0x08 changes mode.
 #   5. Watch make logs CONFIG=configs/nibemote-fa.yaml and the HA row sensors. The web page
-#      at http://nibemote-fa.local:8080/ is deliberately passive (no buttons or raw frames).
+#      at http://nibemote-fa.local:8080/ has the same button bank as the panel. Its knob
+#      adjusts the RE 10 room setpoint within 0x5A..0x67; raw-frame experiments stay off.
 #   6. Keep the 10k GPIO21 pull-down fitted; see docs/bring-up.md for hardware safety notes.
 
 substitutions:
@@ -66,7 +67,7 @@ time:
 nibe:
   - id: nibe_bus
     rs485_bus_id: nibe_rs485
-    # Passive virtual display: received rows/symbols only; no web buttons or raw frames.
+    # Shared panel/RE 10 button bank; firmware-specific knob policy, no raw frames.
     display_web_port: 8080
     # --- system clock (0xD4): SKIPPED for this probe (see header)
     d4_reply: false
@@ -76,7 +77,7 @@ nibe:
     role: emulator
     profile: room_unit
     address: 0x00FA        # <-- the poll id: answer 00FA (the RE 10 slot), never 00F9
-    key_controls: true     # explicit opt-in for captured HA key/knob entities only
+    key_controls: true     # explicit opt-in for captured HA and web key/knob controls
     request_byte: 0x67     # RE 10 alias for the setpoint; report_setpoint_byte wins if different
     report_setpoint_byte: 0x67  # shared report/content/key data[1]: room setpoint 18.0 C
     # Fixed report command in NibeBus: cmd 0x40, ID 0x05, data [05, 67, count_hi, count_lo].

@@ -595,11 +595,11 @@ report paths use this shared encoder. The final `configs/nibemote-fa.yaml` path 
 and ID 0x05 for periodic reports, starts the existing HA temperature entity at 18.0 C with
 setpoint byte 0x67, and removes the raw ID/command entities and sweep global. Explicit
 `key_controls: true` exposes the captured menu keys and a staging knob limited to 0x5A..0x67
-(17.0..18.0 C); the web page remains passive. The report setpoint is the shared latest-wins
-`data[1]` source for room-unit content requests, keys, knob frames and reports, so a menu key
-cannot reintroduce a stale setpoint. A real temperature or setpoint version change bypasses the
-5 s wait at the next scheduling opportunity; duplicate setpoint writes do not. Otherwise the
-report repeats every 5 s. Report paths are valid only for an emulator at 0x00FA, and the
+(17.0..18.0 C); at phase 2x the web page was passive. The report setpoint is the shared
+latest-wins `data[1]` source for room-unit content requests, keys, knob frames and reports, so a
+menu key cannot reintroduce a stale setpoint. A real temperature or setpoint version change
+bypasses the 5 s wait at the next scheduling opportunity; duplicate setpoint writes do not.
+Otherwise the report repeats every 5 s. Report paths are valid only for an emulator at 0x00FA, and the
 always-off-at-boot arm switch still gates all TX. This remains an empirical working
 approximation and does not close the exact-encoding question above.
 
@@ -621,6 +621,20 @@ Its first repaints included the previous 17.0 setpoint and one dashed frame befo
 `18.0(18.0)`, confirming the residual latest-wins transient. Key-triggered repaints arrived
 0.1-0.5 s after the key in this run, so the earlier ~7 s key-cycle model is not a fixed timing
 rule. Final HA state was switch ON, temperature 18.0 C, knob 103, menu 6.0, `18.0(18.0)`.
+
+**Shared web UI follow-up (2026-12-21, live verified; capture
+`captures/2026-12-21_re10-shared-web-controls.txt`):** the panel and RE 10 have identical display
+hardware but different firmware. Both render the same web button bank when key controls are
+enabled. The selected profile supplies knob semantics rather than hiding the bank: panel placement
+remains 0..255 centered at 127, while the RE 10 staging knob remains a room-setpoint control
+limited to 90..103 and centered at 103. Live web knob steps were 103 -> 91 -> 90, a duplicate left
+at 90 emitted no frame, and right steps restored 90 -> 102 -> 103; every real change preserved
+measured count 01 DE. Web Enter/Minus/Plus also passed in view mode. A reboot did not restore 6.0
+from 6.1. With owner approval, one fixed `08 67 79 00` frame opened menu 10 at Auto(Vinter),
+Enter returned to menu 1.0, and view-mode Plus navigated 1.0 -> 2.0 -> 4.0 -> 5.0 -> 6.0 without
+an observed mode change. The temporary fixed action was reverted and the final image reflashed.
+Final HA state was switch ON, temperature 18.0 C, knob 103, menu 6.0, `18.0(18.0)`. Raw-frame
+and register/menu-state experiments remain separately gated.
 
 ## 8. The `05 <reg>` register space (0x72 read / 0x76 write)
 
