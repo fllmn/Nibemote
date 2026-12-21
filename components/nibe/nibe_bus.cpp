@@ -367,16 +367,14 @@ void IRAM_ATTR NibeBus::fire_pending_reply_(uint32_t now_us) {
 }
 
 void NibeBus::set_request_byte(uint8_t value) {
-  if (this->profile_.allow_temperature_report) {
-    this->set_report_setpoint_byte(value);
-    return;
-  }
-  this->request_byte_ = value;
+  // On the RE 10 the value aliases the report setpoint, and the screen knob
+  // (owned here) follows it; the panel keeps an independent relay byte.
+  if (this->emulator_.set_request_byte(value)) this->screen_.set_knob(value);
 }
 
 void NibeBus::set_report_setpoint_byte(uint8_t value) {
   if (!this->profile_.allow_temperature_report) return;
-  this->report_state_.set_setpoint_byte(value);
+  this->emulator_.report_state().set_setpoint_byte(value);
   this->screen_.set_knob(value);
 }
 
@@ -521,8 +519,8 @@ bool NibeBus::queue_key_number(uint8_t key, uint8_t value) {
     // RE 10 knob frames share the report layout. Keeping the measured count in
     // data[2..3] avoids the dashed repaint caused by a panel-style 00 00 field.
     uint8_t data[4];
-    if (!re10_encode_report(this->report_state_.temp_tenths, key, value,
-                            data)) {
+    if (!re10_encode_report(this->emulator_.report_state().temp_tenths, key,
+                            value, data)) {
       ESP_LOGW(TAG, "RE 10 knob temperature is outside the encoded range");
       return false;
     }
@@ -964,10 +962,21 @@ void NibeBus::on_frame(uint32_t ts, uint8_t cmd, uint16_t sender,
              payload[1]);
   }
 
+  // -- emulator responder policy: the module decides, the hub executes and
+  // logs. The TX gate is evaluated here, at the seam. --
+  const bool emulating = this->emulating();
+  ClockFields clock_storage;
+  const ClockFields* clock = nullptr;
+  if (this->emulator_.needs_clock(view, in_our_slot, emulating)) {
+    clock_storage = this->read_clock_fields_();
+    clock = &clock_storage;
+  }
+  const EmulatorDecisions decisions =
+      this->emulator_.on_master_frame(view, in_our_slot, emulating, clock, ts);
+
   // 0x22 is the master->F2025 boot link check; announces are self-initiated
   // (hypotheses.md)
-  if (this->emulating() && this->menu_reply_enabled_() &&
-      sender == ADDR_VVM300 && in_our_slot && cmd == CMD_MENU2) {
+  if (decisions.queue_menu_reply) {
     ESP_LOGI(TAG, "master 0x62 menu request: queueing reply");
     uint8_t data[1] = {0x0F};
     this->send(CMD_MENU2, data, 1, Repeat::NO);
@@ -975,122 +984,95 @@ void NibeBus::on_frame(uint32_t ts, uint8_t cmd, uint16_t sender,
 
   // clock query: 7-byte BCD + day-of-week reply; opt-in — it sets the master's
   // clock (protocol.md)
-  if (this->emulating() && this->clock_reply_enabled_() &&
-      sender == ADDR_VVM300 && in_our_slot && cmd == CMD_CLOCK) {
-#ifdef USE_TIME
-    esphome::ESPTime current_time = this->time_source_ != nullptr
-                                        ? this->time_source_->now()
-                                        : esphome::ESPTime();
-#else
-    // no time platform: host epoch is real time, a bare ESP starts at 1970 —
-    // is_valid() silences that
-    esphome::ESPTime current_time =
-        esphome::ESPTime::from_epoch_local(::time(nullptr));
-#endif
-    if (!current_time.is_valid()) {
-      ESP_LOGW(TAG,
-               "master 0xD4 clock query: our clock is not synced/valid — not "
-               "answering");
-    } else {
-      uint8_t tail_byte =
-          d4_tail_byte(this->d4_tail_, current_time.day_of_week);
-      uint8_t data[7];
-      encode_d4_clock(current_time.year, (uint8_t)current_time.month,
-                      (uint8_t)current_time.day_of_month,
-                      (uint8_t)current_time.hour, (uint8_t)current_time.minute,
-                      (uint8_t)current_time.second, tail_byte, data);
-      ESP_LOGI(TAG,
-               "master 0xD4 clock query: queueing %02X %02X %02X %02X %02X "
-               "%02X %02X "
-               "(%04u-%02u-%02u %02u:%02u:%02u)",
-               data[0], data[1], data[2], data[3], data[4], data[5], data[6],
-               (unsigned)current_time.year, (unsigned)current_time.month,
-               (unsigned)current_time.day_of_month, (unsigned)current_time.hour,
-               (unsigned)current_time.minute, (unsigned)current_time.second);
-      this->send(CMD_CLOCK, data, 7, Repeat::NO);
-    }
+  if (decisions.clock_invalid) {
+    ESP_LOGW(TAG,
+             "master 0xD4 clock query: our clock is not synced/valid — not "
+             "answering");
+  } else if (decisions.queue_clock_reply) {
+    ESP_LOGI(TAG,
+             "master 0xD4 clock query: queueing %02X %02X %02X %02X %02X "
+             "%02X %02X "
+             "(%04u-%02u-%02u %02u:%02u:%02u)",
+             decisions.clock_data[0], decisions.clock_data[1],
+             decisions.clock_data[2], decisions.clock_data[3],
+             decisions.clock_data[4], decisions.clock_data[5],
+             decisions.clock_data[6], (unsigned)clock_storage.year,
+             (unsigned)clock_storage.month, (unsigned)clock_storage.day,
+             (unsigned)clock_storage.hour, (unsigned)clock_storage.minute,
+             (unsigned)clock_storage.second);
+    this->send(CMD_CLOCK, decisions.clock_data, 7, Repeat::NO);
   }
 
   // The master reads our register block (it sweeps 0x40..0xBF at startup).
   // Answer in-window the way the real panel does: the delayed reply becomes ENQ
   // and the grant delivers this frame.
   bool answered = false;
-  if (in_our_slot && this->emulating() &&
-      this->profile_.allow_register_answers && sender == ADDR_VVM300 &&
-      cmd == CMD_REG_READ) {
-    uint8_t reg = 0;
-    uint8_t value = 0;
-    if (parse_register_request(view, &reg) &&
-        panel_register_value(reg, &value)) {
-      uint8_t data[3] = {REG_PREFIX, reg, value};
-      answered = this->stage_answer_(CMD_REG_READ, data, sizeof(data));
-      if (answered && this->log_level_ >= 2)
-        ESP_LOGD(TAG, "master read reg 0x%02X: answering 0x%02X", reg, value);
-    }
+  if (decisions.stage_answer) {
+    answered = this->stage_answer_(decisions.answer_cmd, decisions.answer_data,
+                                   decisions.answer_len);
+    if (answered && decisions.register_answer && this->log_level_ >= 2)
+      ESP_LOGD(TAG, "master read reg 0x%02X: answering 0x%02X",
+               decisions.register_number, decisions.register_value);
+    if (answered && decisions.report_answer)
+      ESP_LOGI(TAG,
+               "master 0x33: answering cmd 0x%02X id 0x%02X temp %d tenths-C "
+               "data %02X %02X %02X %02X",
+               (unsigned)decisions.answer_cmd,
+               (unsigned)this->emulator_.report_state().id,
+               (int)decisions.report_temp_tenths, decisions.answer_data[0],
+               decisions.answer_data[1], decisions.answer_data[2],
+               decisions.answer_data[3]);
   }
-  // RE 10 temperature probe (hypotheses.md 7): a master 0x33 push gets an
-  // in-window answer — the receipt slot ENQs and the grant delivers this report
-  // frame (the register-read path). Both report paths share the empirical
-  // LOWER-BRANCH encoder; invalid/out-of-range temperatures get no answer.
-  if (!answered && in_our_slot && this->emulating() &&
-      this->temperature_answer_enabled_() && sender == ADDR_VVM300 &&
-      cmd == CMD_ONE_SHOT_33) {
-    const Re10ReportState report = this->report_state_;
-    uint8_t data[4];
-    if (re10_encode_report(report.temp_tenths, report.id, report.setpoint_byte,
-                           data)) {
-      answered = this->stage_answer_(report.cmd, data, sizeof(data));
-      if (answered)
-        ESP_LOGI(TAG,
-                 "master 0x33: answering cmd 0x%02X id 0x%02X temp %d tenths-C "
-                 "data %02X %02X %02X %02X",
-                 (unsigned)report.cmd, (unsigned)report.id,
-                 (int)report.temp_tenths, data[0], data[1], data[2], data[3]);
-    } else {
-      ESP_LOGW(TAG,
-               "master 0x33: temp %d tenths-C outside empirical lower range; "
-               "no answer",
-               (int)report.temp_tenths);
-    }
+  if (decisions.report_out_of_range) {
+    ESP_LOGW(TAG,
+             "master 0x33: temp %d tenths-C outside empirical lower range; "
+             "no answer",
+             (int)decisions.report_temp_tenths);
   }
   if (in_our_slot && !answered)
     this->clear_answer_();  // no answer owed for this push
 
-  // a valid frame in our slot is receipt-ACKed late, when quiet (>=
-  // PUSH_ACK_DELAY_US; protocol.md)
-  if (in_our_slot && this->emulating()) {
-    uint8_t write_idx = this->push_ack_write_idx_;
-    if ((uint8_t)(write_idx - this->push_ack_read_idx_) < 4) {
-      this->push_acks_[write_idx % 4] = ts;
-      this->push_ack_write_idx_ = (uint8_t)(write_idx + 1);
-    } else {
-      this->on_anomaly(ts, AN_STRAY_CTRL);  // more pushes than the panel would
-                                            // queue receipts for
-    }
-  }
+  if (decisions.push_receipt_overflow)
+    this->on_anomaly(ts, AN_STRAY_CTRL);  // more pushes than the panel would
+                                          // queue receipts for
 }
 
 void NibeBus::emulator_push_ack_tick_() {
   // fire ONE aged push receipt per pass, only when the line is quiet
-  // (protocol.md)
-  if (!this->emulating() || this->bus_ == nullptr) return;
-  uint8_t read_idx = this->push_ack_read_idx_;
-  uint8_t write_idx = this->push_ack_write_idx_;
-  if ((uint8_t)(write_idx - read_idx) == 0) return;
-  if (this->bus_->rx_silence_us() <
-      2500)  // mid-burst: never collide with the stream
-    return;
-  uint32_t now_us = (uint32_t)esphome::micros();
-  uint32_t armed_at_us = this->push_acks_[read_idx % 4];
-  if ((now_us - armed_at_us) < PUSH_ACK_DELAY_US)  // render lag not elapsed yet
-    return;
-  this->push_ack_read_idx_ =
-      (uint8_t)(read_idx + 1);  // pop: refused sends still drop, never retried
-  // a master register read is owed an answer: use the receipt slot to ENQ, the
-  // grant delivers the frame
-  const bool has_answer =
-      __atomic_load_n(&this->answer_pending_, __ATOMIC_ACQUIRE);
-  this->reply_to_poll_(now_us, has_answer ? CTRL_ENQ : CTRL_ACK);
+  // (protocol.md); the ring and the aging live in the emulator module
+  if (this->bus_ == nullptr) return;
+  const uint32_t now_us = (uint32_t)esphome::micros();
+  const NodeEmulator::PushAck ack = this->emulator_.push_ack_tick(
+      now_us, this->bus_->rx_silence_us(), this->emulating(),
+      __atomic_load_n(&this->answer_pending_, __ATOMIC_ACQUIRE));
+  if (ack == NodeEmulator::PushAck::NONE) return;
+  // a master register read is owed an answer: use the receipt slot to ENQ,
+  // the grant delivers the frame
+  this->reply_to_poll_(now_us,
+                       ack == NodeEmulator::PushAck::ENQ ? CTRL_ENQ : CTRL_ACK);
+}
+
+ClockFields NibeBus::read_clock_fields_() {
+  ClockFields fields;
+#ifdef USE_TIME
+  const esphome::ESPTime current_time = this->time_source_ != nullptr
+                                            ? this->time_source_->now()
+                                            : esphome::ESPTime();
+#else
+  // no time platform: host epoch is real time, a bare ESP starts at 1970 —
+  // is_valid() silences that
+  const esphome::ESPTime current_time =
+      esphome::ESPTime::from_epoch_local(::time(nullptr));
+#endif
+  fields.valid = current_time.is_valid();
+  fields.year = current_time.year;
+  fields.month = current_time.month;
+  fields.day = current_time.day_of_month;
+  fields.hour = current_time.hour;
+  fields.minute = current_time.minute;
+  fields.second = current_time.second;
+  fields.day_of_week = current_time.day_of_week;
+  return fields;
 }
 
 void NibeBus::loop() {
@@ -1239,15 +1221,14 @@ void NibeBus::dump_config() {
       "  0xD4 clock answer: %s, tail 0x%02X (0=auto: day-of-week, Sunday=1; "
       "answers only when the clock is valid)",
       this->clock_reply_enabled_() ? "ENABLED" : "off",
-      (unsigned)this->d4_tail_);
+      (unsigned)this->emulator_.d4_tail());
+  const Re10ReportState& report = this->emulator_.report_state();
   ESP_LOGCONFIG(TAG,
                 "  0x33 temp report: %s, cmd 0x%02X id 0x%02X setpoint 0x%02X "
                 "temp %d tenths-C",
                 this->temperature_answer_enabled_() ? "ENABLED" : "off",
-                (unsigned)this->report_state_.cmd,
-                (unsigned)this->report_state_.id,
-                (unsigned)this->report_state_.setpoint_byte,
-                (int)this->report_state_.temp_tenths);
+                (unsigned)report.cmd, (unsigned)report.id,
+                (unsigned)report.setpoint_byte, (int)report.temp_tenths);
   ESP_LOGCONFIG(TAG,
                 "  probe volunteer: %s, period %u ms (no-key delivery path, "
                 "hypotheses.md 7)",
@@ -1298,7 +1279,7 @@ uint8_t NibeBus::set_knob_placement(uint8_t position) {
   this->screen_.set_knob(bounded_position);
   if (this->profile_.allow_temperature_report) {
     // request_byte() reads this same state for RE 10 content/key/report frames.
-    this->report_state_.set_setpoint_byte(bounded_position);
+    this->emulator_.report_state().set_setpoint_byte(bounded_position);
     if (!placement_changed)
       return this->screen_.knob();  // duplicate room-unit knob frames can win
   }

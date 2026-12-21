@@ -10,7 +10,10 @@
 │ components/nibe — shared wire/parser + observer + optional emulator  │
 │   nibe_observer BusObserver: always-on foreign-node snapshots +      │
 │                passive 0x72 pairing; no observer TX                  │
-│   selected-node emulator (optional; own slot, profile + TX gates)    │
+│   nibe_emulator NodeEmulator: own-slot answer policy, data[1] source,│
+│                RE 10 report state, push receipts (hub executes/logs) │
+│   nibe_publish EntityPublisher: entity sink lists + publish ordering │
+│   nibe_tx_queue TxQueue: outbound ring occupancy + request expiry    │
 │   nibe_wire    ExchangeParser: boundaries, checksum, len-lie rescue  │
 │   nibe_queries Query units + QueryScheduler: repeat refill and the   │
 │                poll-reply policy (ENQ iff deliverable, 2/2 governor) │
@@ -21,8 +24,8 @@
 │   nibe_display_adapter NibeBus snapshot/action/raw adapter           │
 │   nibe_bus     hub — interrupt side: wire ring capture (byte + ts + ninth │
 │                bit, gaps), slot tracker (poll pair, grant, close, frame    │
-│                end), timed emission. Task: wire-ring drain, sink handlers,│
-│                loop()                                                      │
+│                end), timed emission. Task: wire-ring drain, executes and  │
+│                logs module decisions, loop()                               │
 │   node profile (ADR-0005): panel 00F9 XOR room unit 00FA; address,     │
 │                capabilities, query/answer registration and defaults    │
 ├─────────────────────────────────────────────────────────────────────┤
@@ -89,13 +92,16 @@ is one of three TX factors, not a gate on observation:
 The sniffer config (`role: passive`, `active: false`) cannot transmit at all:
 `send_burst` refuses at the transport, independently of the arm switch.
 
-**Implementation status:** foreign-node F2025 snapshots and passive register pairing now live in
-the task-side `BusObserver` module (`nibe_observer.h/.cpp`). `NibeBus` remains the adapter that
-publishes entity sinks and logs in the original order; own-slot row/key handling and every TX
-decision remain in the shared hub. The dedicated sniffer config also still inherits the default
+**Implementation status:** foreign-node F2025 snapshots and passive register pairing live in
+the task-side `BusObserver` module (`nibe_observer.h/.cpp`). The own-slot answer policy lives in
+the `NodeEmulator` module (`nibe_emulator.h/.cpp`): master-push answer decisions, the cmd-0x40
+data[1] source, the RE 10 report state and the push-receipt ring — the hub evaluates the TX gate,
+executes the decisions and logs in the original order; own-slot row/key handling stays in the
+hub. Entity sink lists and publish ordering live in the `EntityPublisher` adapter
+(`nibe_publish.h/.cpp`), and outbound ring occupancy with its single-writer discipline in
+`TxQueue` (`nibe_tx_queue.h`). The dedicated sniffer config also still inherits the default
 panel profile for its own-slot display entities; that is existing config coupling, not the
-observer's scope. A separate own-slot `NodeEmulator` module and a general entity-sink adapter are
-still future structural work, not completed seams claimed by this document.
+observer's scope.
 
 Host builds feed the same engine through a `tcp_uart` stream (stream mode), so
 `make gate` exercises the real parser and query code against `sim/vvm300_sim.py`,
@@ -132,8 +138,8 @@ Display rendering is now separated from HTTP transport. `NibeBus` produces an ES
 and calls task-side snapshot/action/raw hooks. `nibe_display_adapter.cpp` is the thin `NibeBus`
 adapter for those hooks. This keeps rendering testable without ESPHome while leaving wire timing,
 profile policy, and transmission in the hub. Answer construction is likewise shared through
-`stage_answer_()`/`clear_answer_()`, and profile reply policy plus knob clamping/stepping are
-resolved by the pure helpers in `nibe_profile.h`.
+`stage_answer_()`/`clear_answer_()`; master-push reply policy lives in `nibe_emulator`, and knob
+clamping/stepping is resolved by the pure helpers in `nibe_profile.h`.
 
 One `rs485_bus` engine attachment means one emulated identity per firmware. Concurrent 00F9 and
 00FA emulation would require receive fanout and a single transmit arbiter, which is a separate
@@ -148,14 +154,15 @@ selected profile's own slot. Their verbs are distinct:
 | verb | when | where | transmits |
 |---|---|---|---|
 | **sniff** | every byte/frame from all nodes, always; independent of profile and arm state | transport capture → `ExchangeParser` → bus observer | never by the observer |
-| **respond** | inside the selected profile's own slot, or to a master question, and only while emulating | interrupt-side tracker/emitter; answers built in `NibeBus::on_frame` | yes, through the TX gates |
+| **respond** | inside the selected profile's own slot, or to a master question, and only while emulating | interrupt-side tracker/emitter; answers decided in `NodeEmulator`, executed by `NibeBus::on_frame` | yes, through the TX gates |
 | **request** | when the selected, armed node has something to say | `nibe_queries` → outbound queue | yes, on our next granted poll |
 
 `ExchangeParser` reports through `ExchangeSink` and has no transport pointer; queries send through
 `QueryContext` and never see a byte. The extracted `BusObserver` path makes no TX calls, while the
 emulator's `send_burst` remains the transport's single gate onto the wire. A passive transport
-independently refuses transmission. The hub still dispatches own-slot emulation and entity
-publication; the observer extraction does not claim those remaining adapters are separate modules.
+independently refuses transmission. The hub evaluates the TX gate and executes the `NodeEmulator`
+decisions; entity publication crosses the `EntityPublisher` seam, and the outbound queue crosses
+the `TxQueue` seam.
 
 Obligatory wire mechanics belong to the responder, whoever asked: the poll reply, the
 receipt ACK after a push, the closing ETX of our own frame and echo rejection are
@@ -169,6 +176,9 @@ timing, not intent.
 | slot tracker | poll pair, our slot, grant, close, frame end | `nibe_bus` (ISR) |
 | `ExchangeParser` | boundaries, checksum, len-lie rescue, payload | `nibe_wire` |
 | `BusObserver` | foreign-node snapshots and passive 0x72 pairing, independent of profile and arm state | `nibe_observer` |
+| `NodeEmulator` | own-slot answer policy, data[1] source, RE 10 report state, push receipts | `nibe_emulator` |
+| `EntityPublisher` | entity sink lists and publish ordering | `nibe_publish` |
+| `TxQueue` | outbound ring occupancy, repeatable-request expiry, single-writer discipline | `nibe_tx_queue` |
 | `QueryScheduler` + `Query` | repeat refill, poll-reply policy, outbound commands | `nibe_queries` |
 | `nibe_codec` | value decode/encode, passive 0x72 request/answer primitives | `nibe_codec` |
 | `ScreenState` | rows, symbol strip, knob, content latch | `nibe_screen` |

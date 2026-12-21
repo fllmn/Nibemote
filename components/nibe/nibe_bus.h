@@ -8,6 +8,7 @@
 #include "esphome/core/component.h"
 #include "esphome/core/log.h"
 #include "nibe_codec.h"
+#include "nibe_emulator.h"
 #include "nibe_frame.h"
 #include "nibe_observer.h"
 #include "nibe_profile.h"
@@ -155,7 +156,7 @@ static constexpr uint32_t POLL_REPLY_DELAY_US = 2400;
 static constexpr uint32_t GRANT_FRAME_DELAY_US = 160;
 static constexpr uint32_t TX_BYTE_GAP_US = 180;
 static constexpr uint32_t FRAME_CLOSE_DELAY_US = 670;
-static constexpr uint32_t PUSH_ACK_DELAY_US = 15400;
+// PUSH_ACK_DELAY_US lives in nibe_emulator.h (emulator policy)
 static constexpr uint32_t NO_POLL_TIMEOUT_S = 30;
 
 class NibeBus : public Component, public ExchangeSink, public QueryContext {
@@ -181,9 +182,7 @@ class NibeBus : public Component, public ExchangeSink, public QueryContext {
   }
   void set_bus(rs485_bus::RS485Bus* bus) { this->bus_ = bus; }
   const NodeProfile& profile() const { return this->profile_; }
-  void set_menu_reply(bool enable) {
-    this->menu_reply_ = resolve_menu_reply(this->profile_, enable);
-  }
+  void set_menu_reply(bool enable) { this->emulator_.set_menu_reply(enable); }
 #ifdef USE_TIME
   /// D4 clock reply source: answering a 0xD4 sets the SYSTEM CLOCK — opt-in,
   /// silenced unless synced/valid.
@@ -191,12 +190,10 @@ class NibeBus : public Component, public ExchangeSink, public QueryContext {
     this->time_source_ = clock;
   }
 #endif
-  void set_d4_reply(bool enable) {
-    this->d4_reply_ = resolve_clock_reply(this->profile_, enable);
-  }
+  void set_d4_reply(bool enable) { this->emulator_.set_clock_reply(enable); }
   /// tail byte of the D4 clock answer (0 = auto: day-of-week; see
   /// hypotheses.md)
-  void set_d4_tail(uint8_t tail) { this->d4_tail_ = tail; }
+  void set_d4_tail(uint8_t tail) { this->emulator_.set_d4_tail(tail); }
 #ifdef USE_NIBE_DISPLAY_WEB
   /// Virtual-display web page: port 0 disables; served from loop() so rendering
   /// never touches wire timing.
@@ -287,25 +284,17 @@ class NibeBus : public Component, public ExchangeSink, public QueryContext {
   }
   /// RE 10 temperature report (hypotheses.md 7): config-time enable; the arm
   /// switch still gates TX.
-  void set_temp_probe(bool on) {
-    this->temp_probe_ = resolve_temperature_report(this->profile_, on);
-  }
+  void set_temp_probe(bool on) { this->emulator_.set_temp_probe(on); }
   /// RE 10 report-owned fields. The setpoint is also the room unit's data[1]
   /// source for content requests and key frames; panel state stays independent.
   void set_report_setpoint_byte(uint8_t value);
   /// Task-side HA/config update. A real change increments the version read by
   /// the report query.
   void set_probe_temp_tenths(int16_t tenths) {
-    if (!this->profile_.allow_temperature_report ||
-        this->report_state_.temp_tenths == tenths)
-      return;
-    this->report_state_.temp_tenths = tenths;
-    this->report_state_.temp_version++;
+    this->emulator_.set_probe_temp_tenths(tenths);
   }
   int16_t get_probe_temp_tenths() const {
-    return this->profile_.allow_temperature_report
-               ? this->report_state_.temp_tenths
-               : 0;
+    return this->emulator_.probe_temp_tenths();
   }
   /// Volunteer the report frame on granted polls, period-gated (hypotheses.md
   /// 7): the no-key delivery path — keys navigate the master's menu, this
@@ -341,7 +330,7 @@ class NibeBus : public Component, public ExchangeSink, public QueryContext {
   /// Only the generated profile classes construct the shared engine; address
   /// and identity are fixed.
   explicit NibeBus(const NodeProfile& profile)
-      : profile_(profile), my_addr_(profile.address) {
+      : profile_(profile), my_addr_(profile.address), emulator_(profile) {
     this->parser_.set_address(profile.address);
   }
 
@@ -352,17 +341,18 @@ class NibeBus : public Component, public ExchangeSink, public QueryContext {
   }
 
   // Task-side resolved policy only; none of these helpers is ISR-reachable.
+  // The emulator module owns the resolution; these forward to it.
   bool key_controls_enabled_() const {
     return resolve_key_controls(this->profile_, this->key_controls_);
   }
   bool menu_reply_enabled_() const {
-    return resolve_menu_reply(this->profile_, this->menu_reply_);
+    return this->emulator_.menu_reply_enabled();
   }
   bool clock_reply_enabled_() const {
-    return resolve_clock_reply(this->profile_, this->d4_reply_);
+    return this->emulator_.clock_reply_enabled();
   }
   bool temperature_answer_enabled_() const {
-    return resolve_temperature_report(this->profile_, this->temp_probe_);
+    return this->emulator_.temperature_answer_enabled();
   }
 
   // ---- queries (task side): the engine as a QueryContext
@@ -378,11 +368,11 @@ class NibeBus : public Component, public ExchangeSink, public QueryContext {
   bool queue_has_once() override;
   uint32_t queue_used() override;
   uint8_t request_byte() const override {
-    return this->profile_.allow_temperature_report
-               ? this->report_state_.setpoint_byte
-               : this->request_byte_;
+    return this->emulator_.request_byte();
   }
-  Re10ReportState re10_report() const override { return this->report_state_; }
+  Re10ReportState re10_report() const override {
+    return this->emulator_.report_state();
+  }
   /// queue tail after skipping expired repeatables (the peek the poll policy
   /// uses)
   uint32_t live_tail_();
@@ -447,8 +437,11 @@ class NibeBus : public Component, public ExchangeSink, public QueryContext {
   static void IRAM_ATTR poll_reply_tick_(void* arg);
   esp_timer_handle_t reply_timer_{nullptr};
 #endif
-  /// fires aged push receipts when the line is quiet (loop context)
+  /// fires aged push receipts when the line is quiet (loop context); the ring
+  /// and the aging live in the emulator module
   void emulator_push_ack_tick_();
+  /// The 0xD4 answer's clock fields, read from the configured time source.
+  ClockFields read_clock_fields_();
 
   /// ISR tracker: just enough structure to answer polls and arm grants. The
   /// full parse is task-side.
@@ -476,23 +469,10 @@ class NibeBus : public Component, public ExchangeSink, public QueryContext {
   uint16_t my_addr_;
   rs485_bus::RS485Bus* bus_{nullptr};
   bool key_controls_{false};
-  bool menu_reply_{false};
   int log_level_{1};
 
-  // Push receipts: a loop-only ring — the parser arms, emulator_push_ack_tick_
-  // fires.
-  volatile uint32_t push_acks_[4];  // arm timestamps, µs, indexed wr/rd % 4
-  volatile uint8_t push_ack_write_idx_{0};
-  volatile uint8_t push_ack_read_idx_{0};
-  uint8_t request_byte_{0x88};  // panel-only relaid system value
   uint8_t register_address_{
       0};  // probe target pinned by the register-address number
-
-  // RE 10 report state is owned here, separately from the panel request/key
-  // relay byte. The count is encoded from integer tenths by the empirical
-  // LOWER-BRANCH inverse in nibe_codec.
-  bool temp_probe_{false};
-  Re10ReportState report_state_;
 
   // Delayed replies (mute-turnaround): armed in the RX ISR; fired by the tick
   // (device) or loop (host).
@@ -615,6 +595,12 @@ class NibeBus : public Component, public ExchangeSink, public QueryContext {
   BusObserver observer_;
   ScreenState screen_;  // what the panel shows: rows, symbol strip, knob
 
+  // Own-slot emulator policy: master-push answer decisions, the cmd-0x40
+  // data[1] source, the RE 10 report state, and the push-receipt ring. The
+  // hub executes and logs the decisions; the TX gate (emulating()) stays
+  // here at the seam.
+  NodeEmulator emulator_;
+
   // Content-request pump (protocol.md "The display slot"): refills while the
   // master is unready.
 
@@ -643,9 +629,6 @@ class NibeBus : public Component, public ExchangeSink, public QueryContext {
 #ifdef USE_TIME
   time::RealTimeClock* time_source_{nullptr};
 #endif
-  // D4 clock answer config: opt-in and gated on a valid synced clock.
-  bool d4_reply_{false};
-  uint8_t d4_tail_{0x01};
 };
 
 /// Generated firmware instantiates exactly one of these types; both share the
