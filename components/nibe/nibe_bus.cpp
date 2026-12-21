@@ -11,13 +11,6 @@ static const char* const TAG = "nibe";
 
 static const char* const KEY_NAMES[] = {"?", "PLUS", "MINUS", "?", "ENTER"};
 
-static inline uint32_t IRAM_ATTR q_load_(volatile uint32_t* ptr) {
-  return __atomic_load_n(ptr, __ATOMIC_ACQUIRE);
-}
-static inline void IRAM_ATTR q_store_(volatile uint32_t* ptr, uint32_t value) {
-  __atomic_store_n(ptr, value, __ATOMIC_RELEASE);
-}
-
 /// SPSC ring push: one producer (ISR or the host loop) writes head, one
 /// consumer writes tail.
 template <typename T, size_t N>
@@ -121,20 +114,12 @@ bool IRAM_ATTR NibeBus::deliver_frame_(uint32_t ts) {
     __atomic_store_n(&this->answer_pending_, false, __ATOMIC_RELEASE);
     return this->start_paced_(frame_buf, len, ts);
   }
-  uint32_t head = q_load_(&this->tx_queue_head_);
-  uint32_t tail = q_load_(&this->tx_queue_tail_);
-  if ((head - tail + 2 * TX_QUEUE_N) % (2 * TX_QUEUE_N) == 0) return false;
-  const PendingTx& pending = this->tx_queue_[tail % TX_QUEUE_N];
-  if (pending.len <= 1)  // only whole frames are queued (send builds cmd..chk);
-                         // the guard cannot fire
-    return false;
+  PendingTx pending;
+  if (!this->tx_queue_.pop(&pending)) return false;
   uint8_t frame_buf[TX_FRAME_MAX];
   memcpy(frame_buf, pending.buf, pending.len);
   // sender-closes: master receipt 06 -> our closing 03 (FRAME_CLOSE_DELAY_US);
   // no receipt = dying frame, never retried
-  uint32_t next_tail = (tail + 1) % (2 * TX_QUEUE_N);
-  q_store_(&this->tx_queue_tail_,
-           next_tail);  // pop first: a refused send drops, never retries
   return this->start_paced_(frame_buf, pending.len, ts);
 }
 
@@ -339,18 +324,10 @@ void IRAM_ATTR NibeBus::arm_reply_(uint8_t kind, uint8_t ctrl_byte, uint32_t ts,
   q_store_(&this->reply_fire_at_us_, ts + delay_us);
 }
 
-// consumer-side request purge: pops what at_poll_lo_ only peeks (tx_queue_tail_
-// stays single-writer: tick/loop only)
+// consumer-side request purge: pops what live_tail_ only peeks (the TxQueue
+// module owns the single-writer tail discipline)
 void IRAM_ATTR NibeBus::purge_stale_requests_() {
-  if (!this->emulating() || !this->screen_.any()) return;
-  uint32_t head = q_load_(&this->tx_queue_head_);
-  uint32_t tail = q_load_(&this->tx_queue_tail_);
-  uint32_t tail_start = tail;
-  while (head != tail && this->tx_queue_[tail % TX_QUEUE_N].repeatable)
-    tail = (tail + 1) % (2 * TX_QUEUE_N);
-  if (tail != tail_start)
-    q_store_(&this->tx_queue_tail_,
-             tail);  // requests expire at the first content row
+  this->tx_queue_.purge_repeatable(this->emulating() && this->screen_.any());
 }
 
 void IRAM_ATTR NibeBus::fire_pending_reply_(uint32_t now_us) {
@@ -458,30 +435,19 @@ void NibeBus::setup() {
 uint32_t NibeBus::live_tail_() {
   // once content is complete, requests are dead weight: look past them (the ISR
   // purges them for real)
-  uint32_t tail = q_load_(&this->tx_queue_tail_);
-  if (this->screen_.any()) {
-    uint32_t head = q_load_(&this->tx_queue_head_);
-    while (tail != head && this->tx_queue_[tail % TX_QUEUE_N].repeatable)
-      tail = (tail + 1) % (2 * TX_QUEUE_N);
-  }
-  return tail;
+  return this->tx_queue_.live_tail(this->screen_.any());
 }
 
 bool NibeBus::queue_empty() {
-  return q_load_(&this->tx_queue_head_) == this->live_tail_();
+  return this->tx_queue_.empty(this->screen_.any());
 }
 
 bool NibeBus::queue_has_once() {
-  uint32_t head = q_load_(&this->tx_queue_head_);
-  for (uint32_t index = this->live_tail_(); index != head;
-       index = (index + 1) % (2 * TX_QUEUE_N))
-    if (!this->tx_queue_[index % TX_QUEUE_N].repeatable) return true;
-  return false;
+  return this->tx_queue_.has_once(this->screen_.any());
 }
 
 uint32_t NibeBus::queue_used() {
-  uint32_t head = q_load_(&this->tx_queue_head_);
-  return (head - this->live_tail_() + 2 * TX_QUEUE_N) % (2 * TX_QUEUE_N);
+  return this->tx_queue_.used(this->screen_.any());
 }
 
 bool NibeBus::send(uint8_t cmd, const uint8_t* data, size_t len,
@@ -521,20 +487,10 @@ bool NibeBus::queue_raw_(const uint8_t* frame, size_t len) {
 }
 
 bool NibeBus::queue_built_(const uint8_t* frame, size_t len, bool repeatable) {
-  uint32_t head = q_load_(&this->tx_queue_head_);
-  uint32_t tail = q_load_(&this->tx_queue_tail_);
-  uint32_t used = (head + 2 * TX_QUEUE_N - tail) % (2 * TX_QUEUE_N);
-  if (used >=
-      TX_QUEUE_N) {  // 8 slots over mod-16 indices: count, never head==tail-1
+  if (!this->tx_queue_.push(frame, (uint8_t)len, repeatable)) {
     ESP_LOGW(TAG, "outbound queue full; frame %02X dropped", frame[0]);
     return false;
   }
-  uint32_t next = (head + 1) % (2 * TX_QUEUE_N);
-  PendingTx& slot = this->tx_queue_[head % TX_QUEUE_N];
-  slot.len = (uint8_t)len;
-  slot.repeatable = repeatable;
-  memcpy(slot.buf, frame, len);
-  q_store_(&this->tx_queue_head_, next);
   return true;
 }
 
@@ -1239,7 +1195,7 @@ void NibeBus::loop() {
   // queued seconds ago
   if (this->emulating() && this->last_own_poll_ms_ != 0 &&
       now_ms - this->last_own_poll_ms_ > NO_POLL_TIMEOUT_S * 1000) {
-    q_store_(&this->tx_queue_tail_, q_load_(&this->tx_queue_head_));
+    this->tx_queue_.clear();
     ESP_LOGW(TAG, "no polls to %04X for %u s: outbound queue dropped",
              this->my_addr_, (unsigned)NO_POLL_TIMEOUT_S);
     this->on_anomaly(0, AN_OWN_POLL_TIMEOUT);

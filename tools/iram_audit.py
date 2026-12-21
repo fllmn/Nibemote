@@ -39,6 +39,9 @@ ISR_SYMBOLS = [
     "esphome::nibe::NibeBus::purge_stale_requests_",
     "esphome::nibe::NibeBus::poll_reply_tick_",
     "esphome::nibe::ScreenState::any",
+    # the outbound queue module: consumed by the reply tick
+    "esphome::nibe::TxQueue::pop",
+    "esphome::nibe::TxQueue::purge_repeatable",
     # predicates and capability checks: inlined today, IRAM if ever emitted
     "esphome::nibe::NibeBus::emulating",
     "esphome::nibe::NibeBus::transmit_capable_",

@@ -13,6 +13,7 @@
 #include "nibe_profile.h"
 #include "nibe_queries.h"
 #include "nibe_screen.h"
+#include "nibe_tx_queue.h"
 #include "nibe_wire.h"
 
 #ifdef USE_TEXT_SENSOR
@@ -127,10 +128,8 @@ class NibeButton : public button::Button, public Component {
 };
 #endif
 
-/// Fixed allocations, all in DRAM (ISR-visible).
-static constexpr size_t TX_QUEUE_N =
-    8;  // pending frames deliverable on our polls
-static constexpr size_t TX_FRAME_MAX = 64;  // engine frame bytes incl. ETX
+/// Fixed allocations, all in DRAM (ISR-visible). The outbound queue's own
+/// constants (TX_QUEUE_N, TX_FRAME_MAX) live in nibe_tx_queue.h.
 static constexpr size_t WIRE_RING_N =
     512;                                  // captured bytes between loop passes
 static constexpr size_t TX_NOTICE_N = 8;  // ISR->task tx-log notifications
@@ -515,8 +514,8 @@ class NibeBus : public Component, public ExchangeSink, public QueryContext {
   void IRAM_ATTR fire_pending_reply_(uint32_t now_us);
   void IRAM_ATTR feed_paced_(
       uint32_t now_us);  // one byte per cadence step while a frame is in flight
-  // Pops expired announce-requests at fire entry: tx_queue_tail_ stays
-  // single-writer (tick/loop, never the UART ISR).
+  // Pops expired announce-requests at fire entry; the TxQueue module owns the
+  // single-writer tail discipline (tick/loop, never the UART ISR).
   void IRAM_ATTR purge_stale_requests_();
 
   // Paced frame delivery: one feeding context per build (tick on device, loop
@@ -543,14 +542,9 @@ class NibeBus : public Component, public ExchangeSink, public QueryContext {
   volatile uint32_t last_reply_ts_us_{0};
   uint32_t byte_us_{521};  // 10 bit-times at 19200
 
-  // frames queued for delivery on our polls (task produces, ISR consumes)
-  struct PendingTx {
-    uint8_t len;
-    bool repeatable;  // a request the engine may expire once content arrives
-    uint8_t buf[TX_FRAME_MAX - 1];
-  };
-  PendingTx tx_queue_[TX_QUEUE_N];
-  volatile uint32_t tx_queue_head_{0}, tx_queue_tail_{0};
+  // frames queued for delivery on our polls (task produces, the reply
+  // tick/loop consumes) — occupancy logic lives in the TxQueue module
+  TxQueue tx_queue_;
 
   // wire ring: captured bytes (ISR produces, loop parses) — replaces the event
   // ring + arena

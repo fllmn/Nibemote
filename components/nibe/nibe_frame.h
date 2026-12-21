@@ -19,4 +19,13 @@ static inline IRAM_ATTR bool is_ctrl_byte(uint8_t byte) {
          byte == CTRL_ETX;
 }
 
+/// Acquire/release loads and stores for the SPSC rings the ISR shares with the
+/// task — one spelling, so the rings cannot drift apart.
+static inline IRAM_ATTR uint32_t q_load_(volatile uint32_t* ptr) {
+  return __atomic_load_n(ptr, __ATOMIC_ACQUIRE);
+}
+static inline IRAM_ATTR void q_store_(volatile uint32_t* ptr, uint32_t value) {
+  __atomic_store_n(ptr, value, __ATOMIC_RELEASE);
+}
+
 }  // namespace esphome::nibe

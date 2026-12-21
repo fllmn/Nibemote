@@ -18,7 +18,7 @@ ALL_CONFIGS    := $(DEVICE_CONFIGS) nibemote-host
 STYLE_SOURCES  := $(wildcard components/nibe/*.cpp components/nibe/*.h components/rs485_bus/*.cpp components/rs485_bus/*.h tests/*.cpp tests/stubs/esphome/core/*.h)
 
 .DEFAULT_GOAL := help
-.PHONY: help env validate compile sim gate test test-observer test-profile test-display test-queries test-config tidy format format-check iram-audit flash flash-emulator flash-sniffer logs clean distclean
+.PHONY: help env validate compile sim gate test test-observer test-profile test-display test-queries test-txqueue test-config tidy format format-check iram-audit flash flash-emulator flash-sniffer logs clean distclean
 
 help: ## list targets
 	@grep -hE '^[a-z-]+:.*?##' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  %-16s %s\n",$$1,$$2}'
@@ -56,6 +56,10 @@ test-queries: ## plain-C++ tests for task-side query payloads and repeat policy
 	@$(CXX) -std=c++20 -Wall -Wextra -Werror -Wno-unused-parameter -O1 -Itests/stubs -Icomponents/nibe tests/test_queries.cpp components/nibe/nibe_queries.cpp components/nibe/nibe_codec.cpp -o /tmp/nibemote-query-test
 	@/tmp/nibemote-query-test; rc=$$?; rm -f /tmp/nibemote-query-test; exit $$rc
 
+test-txqueue: ## plain-C++ tests for the outbound queue module (occupancy, expiry, fenceposts)
+	@$(CXX) -std=c++20 -Wall -Wextra -Werror -O1 -Itests/stubs -Icomponents/nibe tests/test_txqueue.cpp -o /tmp/nibemote-txqueue-test
+	@/tmp/nibemote-txqueue-test; rc=$$?; rm -f /tmp/nibemote-txqueue-test; exit $$rc
+
 test-config: env ## public ESPHome schema tests for the room-unit report path
 	@$(PY) tests/test_nibe_config.py
 
@@ -86,7 +90,7 @@ sim: env ## run the host build against sim/vvm300_sim.py (all checks must pass)
 	  if [ $$ok -ne 1 ]; then echo "host firmware never opened tcp_uart 6638 (see /tmp/nibemote-host-run.log)" >&2; exit 1; fi; \
 	  $(PY) sim/vvm300_sim.py; rc=$$?; kill $$host 2>/dev/null; pkill -f "$$pat" 2>/dev/null; exit $$rc
 
-gate: validate compile iram-audit test test-observer test-profile test-display test-queries test-config sim ## pre-commit gate: all configs, IRAM, codec/observer/profile/display/query/config tests, host sim
+gate: validate compile iram-audit test test-observer test-profile test-display test-queries test-txqueue test-config sim ## pre-commit gate: all configs, IRAM, codec/observer/profile/display/query/txqueue/config tests, host sim
 
 flash: env ## OTA-flash CONFIG to DEVICE (default: display emulator)
 	$(ESPHOME) upload --device $(DEVICE) $(CONFIG)
