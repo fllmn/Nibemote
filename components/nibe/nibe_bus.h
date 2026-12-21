@@ -11,6 +11,7 @@
 #include "nibe_frame.h"
 #include "nibe_observer.h"
 #include "nibe_profile.h"
+#include "nibe_publish.h"
 #include "nibe_queries.h"
 #include "nibe_screen.h"
 #include "nibe_tx_queue.h"
@@ -223,59 +224,55 @@ class NibeBus : public Component, public ExchangeSink, public QueryContext {
                                               &NibeBus::tx_done_trampoline_});
   }
 
-  // ---- task-side entity plumbing ------------------------------------------
+  // ---- task-side entity plumbing (forwarders; the sinks and the publish
+  // ordering live in the EntityPublisher adapter) ---------------------------
 
 #ifdef USE_TEXT_SENSOR
   void attach_row_sensor(uint8_t row, text_sensor::TextSensor* sink) {
-    this->row_sinks_.push_back({row, sink});
+    this->publisher_.attach_row_sensor(row, sink);
   }
   void attach_key_name(text_sensor::TextSensor* sink) {
-    this->key_name_sink_ = sink;
+    this->publisher_.attach_key_name(sink);
   }
   /// Decoded row-1 state ("running / fan A", "off", ...) from
   /// nibe_codec::describe_symbol_state.
   void attach_compressor_state(text_sensor::TextSensor* sink) {
-    this->compressor_state_sink_ = sink;
+    this->publisher_.attach_compressor_state(sink);
   }
   /// Raw 16-bit sensor-block word as hex ("0x3400") — for non-thermal words
   /// that /10-°C rendering cannot carry.
   void attach_f2025_word_hex(uint8_t word_index,
                              text_sensor::TextSensor* sink) {
-    this->f2025_word_hex_sinks_.push_back({word_index, sink});
+    this->publisher_.attach_f2025_word_hex(word_index, sink);
   }
   /// Raw data bytes (hex) of the F2025's answer to cmd N — delivered to the
   /// decoding watch.
   void attach_f2025_frame_hex(uint8_t cmd, text_sensor::TextSensor* sink) {
-    this->f2025_frame_hex_sinks_.push_back({cmd, sink});
+    this->publisher_.attach_f2025_frame_hex(cmd, sink);
   }
 #endif
 #ifdef USE_SENSOR
   void attach_counter(uint8_t counter_index, sensor::Sensor* sink) {
-    this->counter_sinks_.push_back({counter_index, sink});
+    this->publisher_.attach_counter(counter_index, sink);
   }
   /// Generic F2025 register: u16/s16 LE at byte `offset` of cmd's answer, times
   /// `scale` (docs/commands.md).
-  struct F2025RegSpec {
-    uint8_t cmd;
-    uint8_t offset;
-    float scale;
-    bool is_signed;
-  };
   void attach_f2025_register(uint8_t cmd, uint8_t offset, float scale,
                              bool is_signed, sensor::Sensor* sink) {
-    this->f2025_reg_sinks_.push_back(
-        {F2025RegSpec{cmd, offset, scale, is_signed}, sink});
+    this->publisher_.attach_f2025_register(cmd, offset, scale, is_signed, sink);
   }
-  void attach_gap_sensor(sensor::Sensor* sink) { this->gap_sink_ = sink; }
+  void attach_gap_sensor(sensor::Sensor* sink) {
+    this->publisher_.attach_gap_sensor(sink);
+  }
 #endif
 #ifdef USE_BINARY_SENSOR
   void attach_polled(binary_sensor::BinarySensor* sink) {
-    this->polled_sink_ = sink;
+    this->publisher_.attach_polled(sink);
   }
   /// A decoded row-1 annunciator: `mask` selects the SymbolFlag bit(s) this
   /// entity publishes.
   void attach_symbol(binary_sensor::BinarySensor* sink, uint32_t mask) {
-    this->symbol_sinks_.push_back({mask, sink});
+    this->publisher_.attach_symbol(sink, mask);
   }
 #endif
 
@@ -613,8 +610,8 @@ class NibeBus : public Component, public ExchangeSink, public QueryContext {
       tx_refused_{0};
   volatile uint32_t last_gap_us_{0};
 
-  // Task-side foreign-node observation; entity publishing remains in the hub
-  // adapter for now.
+  // Task-side foreign-node observation; entity publishing lives in the
+  // EntityPublisher adapter below.
   BusObserver observer_;
   ScreenState screen_;  // what the panel shows: rows, symbol strip, knob
 
@@ -627,19 +624,10 @@ class NibeBus : public Component, public ExchangeSink, public QueryContext {
       0};  // µs stamp of the handled event before this one (log tail)
   uint32_t next_summary_ms_{0};
 
-#ifdef USE_TEXT_SENSOR
-  struct RowSink {
-    uint8_t row;
-    text_sensor::TextSensor* sensor;
-  };
-  std::vector<RowSink> row_sinks_;
-  text_sensor::TextSensor* key_name_sink_{nullptr};
-  text_sensor::TextSensor* compressor_state_sink_{nullptr};
-  std::vector<std::pair<uint8_t, text_sensor::TextSensor*>>
-      f2025_word_hex_sinks_{};
-  std::vector<std::pair<uint8_t, text_sensor::TextSensor*>>
-      f2025_frame_hex_sinks_{};
-#endif
+  // Entity sinks and publish ordering: the adapter module owns them; the hub
+  // only forwards attach_* calls and hands it decode results.
+  EntityPublisher publisher_;
+
 #ifdef USE_NIBE_DISPLAY_WEB
   // ---- display adapter: snapshots and intents cross the seam; HTTP stays in
   // DisplayWeb ----
@@ -658,19 +646,6 @@ class NibeBus : public Component, public ExchangeSink, public QueryContext {
   // D4 clock answer config: opt-in and gated on a valid synced clock.
   bool d4_reply_{false};
   uint8_t d4_tail_{0x01};
-#ifdef USE_SENSOR
-  std::vector<std::pair<uint8_t, sensor::Sensor*>> counter_sinks_;
-  std::vector<std::pair<F2025RegSpec, sensor::Sensor*>> f2025_reg_sinks_{};
-  sensor::Sensor* gap_sink_{nullptr};
-#endif
-#ifdef USE_BINARY_SENSOR
-  binary_sensor::BinarySensor* polled_sink_{nullptr};
-  struct SymbolSink {
-    uint32_t mask;
-    binary_sensor::BinarySensor* sensor;
-  };
-  std::vector<SymbolSink> symbol_sinks_;
-#endif
 };
 
 /// Generated firmware instantiates exactly one of these types; both share the

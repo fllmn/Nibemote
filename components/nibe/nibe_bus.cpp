@@ -9,8 +9,6 @@ namespace esphome::nibe {
 
 static const char* const TAG = "nibe";
 
-static const char* const KEY_NAMES[] = {"?", "PLUS", "MINUS", "?", "ENTER"};
-
 /// SPSC ring push: one producer (ISR or the host loop) writes head, one
 /// consumer writes tail.
 template <typename T, size_t N>
@@ -919,79 +917,28 @@ void NibeBus::on_frame(uint32_t ts, uint8_t cmd, uint16_t sender,
       if (this->screen_.complete() && this->log_level_ >= 2) {
         ESP_LOGI(TAG, "rows 2-4 received: display content complete");
       }
-#ifdef USE_TEXT_SENSOR
-      for (const auto& sink : this->row_sinks_)
-        if (sink.row == row) sink.sensor->publish_state(this->screen_.row(row));
-#endif
-    } else {  // row 1: the frame carries more than the 3-byte strip — publish
-              // the raw frame for decoding
+    } else {  // row 1: the symbol strip
       this->screen_.set_symbols(payload, clamped_len);
-#ifdef USE_BINARY_SENSOR
-      const uint32_t flags = this->screen_.symbol_flags();
-      for (const auto& sink : this->symbol_sinks_)
-        sink.sensor->publish_state((flags & sink.mask) != 0);
-#endif
-#ifdef USE_TEXT_SENSOR
-      if (this->compressor_state_sink_ != nullptr) {
-        char state_text[48];
-        describe_symbol_state(this->screen_.symbol_flags(), state_text,
-                              sizeof(state_text));
-        this->compressor_state_sink_->publish_state(state_text);
-      }
-      for (const auto& sink : this->row_sinks_)
-        if (sink.row == 1) sink.sensor->publish_state(payload_hex);
-#endif
     }
+    // entity publishing crosses the adapter seam, after the screen update
+    this->publisher_.publish_screen_row(row, this->screen_, payload_hex);
   }
 
   BusObservation observation = this->observer_.observe(view);
+  this->publisher_.publish_observation(view, observation, payload_hex);
 
   // F2025 sensor block: passive decode only, we are not part of that exchange
   // (commands.md)
-  if (observation.f2025_sensor) {
-#ifdef USE_TEXT_SENSOR
-    for (const auto& sink : this->f2025_word_hex_sinks_) {
+  if (observation.f2025_sensor && this->log_level_ >= 1) {
+    float celsius[5] = {};
+    for (uint8_t i = 0; i < 5; i++) {
       int16_t raw = 0;
-      if (observation.f2025_word(sink.first, &raw)) {
-        char word_hex[8];
-        snprintf(word_hex, sizeof(word_hex), "0x%04X", (unsigned)(uint16_t)raw);
-        sink.second->publish_state(word_hex);
-      }
+      if (observation.f2025_word(i, &raw))
+        celsius[i] = celsius_from_tenths(raw);
     }
-#endif
-    if (this->log_level_ >= 1) {
-      float celsius[5] = {};
-      for (uint8_t i = 0; i < 5; i++) {
-        int16_t raw = 0;
-        if (observation.f2025_word(i, &raw))
-          celsius[i] = celsius_from_tenths(raw);
-      }
-      ESP_LOGD(TAG, "F2025 sensor block (word0..4: %.1f %.1f %.1f %.1f %.1f)",
-               celsius[0], celsius[1], celsius[2], celsius[3], celsius[4]);
-    }
+    ESP_LOGD(TAG, "F2025 sensor block (word0..4: %.1f %.1f %.1f %.1f %.1f)",
+             celsius[0], celsius[1], celsius[2], celsius[3], celsius[4]);
   }
-
-#ifdef USE_SENSOR
-  // generic F2025 answer register: u16/s16 LE at a byte offset, scaled
-  // (commands.md)
-  if (observation.f2025_frame) {
-    for (const auto& sink : this->f2025_reg_sinks_) {
-      if (sink.first.cmd != cmd) continue;
-      float value = 0;
-      if (f2025_register(view, sink.first.offset, sink.first.is_signed,
-                         sink.first.scale, &value))
-        sink.second->publish_state(value);
-    }
-  }
-#endif
-
-#ifdef USE_TEXT_SENSOR
-  // F2025 frame hex for the decoding watch (commands.md)
-  if (observation.f2025_frame) {
-    for (const auto& sink : this->f2025_frame_hex_sinks_)
-      if (sink.first == cmd) sink.second->publish_state(payload_hex);
-  }
-#endif
 
   // Passive 0x72 pairing stays at its original dispatch point, after entity
   // publication.
@@ -1007,12 +954,9 @@ void NibeBus::on_frame(uint32_t ts, uint8_t cmd, uint16_t sender,
   if (sender == this->my_addr_ && cmd == CMD_KEY && len == 4 &&
       clamped_len >= 2 && payload[0] <= 4) {
     uint8_t key = payload[0];
-    const char* name = KEY_NAMES[key];
+    const char* name = this->publisher_.key_name(key);
     ESP_LOGI(TAG, "key frame: 0x%02X (%s)", key, name);
-#ifdef USE_TEXT_SENSOR
-    if (this->key_name_sink_ != nullptr)
-      this->key_name_sink_->publish_state(name);
-#endif
+    this->publisher_.publish_key_name(key);
   }
   if (sender == this->my_addr_ && cmd == CMD_ANNOUNCE && len == 4 &&
       clamped_len >= 2 && payload[0] == 0x40) {
@@ -1177,13 +1121,13 @@ void NibeBus::loop() {
   // display emulator: trailing push receipts (protocol.md)
   this->emulator_push_ack_tick_();
 
-#ifdef USE_BINARY_SENSOR
-  if (this->polled_sink_ != nullptr) {
-    uint32_t last_poll_ms = this->last_own_poll_ms_;
-    bool fresh = last_poll_ms != 0 && (now_ms - last_poll_ms) < 5000;
-    this->polled_sink_->publish_state(fresh);
+  // whether the master still polls our slot (the adapter no-ops when no
+  // binary_sensor entity is attached)
+  {
+    const uint32_t last_poll_ms = this->last_own_poll_ms_;
+    this->publisher_.publish_polled(last_poll_ms != 0 &&
+                                    (now_ms - last_poll_ms) < 5000);
   }
-#endif
 
 #ifdef USE_NIBE_DISPLAY_WEB
   // virtual display page LAST: rendering is loop-rate work, it never stalls
@@ -1235,47 +1179,23 @@ void NibeBus::loop() {
                                    ? 0
                                    : stats.min_rx_delta_us));
     }
-#ifdef USE_SENSOR
-    for (const auto& sink : this->counter_sinks_) {
-      auto* sensor_ptr = sink.second;
-      switch (sink.first) {
-        case 0:
-          sensor_ptr->publish_state(this->parser_.frames_ok());
-          break;
-        case 1:
-          sensor_ptr->publish_state(this->parser_.frames_bad());
-          break;
-        case 2:
-          sensor_ptr->publish_state(this->polls_own_);
-          break;
-        case 3:
-          sensor_ptr->publish_state(this->polls_other_);
-          break;
-        case 4:
-          sensor_ptr->publish_state(this->tx_sent_);
-          break;
-        case 5:
-          sensor_ptr->publish_state(this->anomalies_);
-          break;
-        case 6:
-          sensor_ptr->publish_state(this->echo_filtered_);
-          break;
-        case 7:
-          sensor_ptr->publish_state(this->wire_overflow_);
-          break;
-        case 8:
-          sensor_ptr->publish_state(
-              this->bus_ != nullptr ? this->bus_->stats().par_errs : 0);
-          break;
-        case 9:
-          sensor_ptr->publish_state(
-              this->bus_ != nullptr ? this->bus_->stats().frm_errs : 0);
-          break;
-      }
-    }
-    if (this->gap_sink_ != nullptr)
-      this->gap_sink_->publish_state(this->last_gap_us_ / 1000.0f);
-#endif
+    // counter and gap entities: one consistent snapshot per summary period,
+    // routed by the adapter
+    SummarySnapshot summary;
+    summary.frames_ok = this->parser_.frames_ok();
+    summary.frames_bad = this->parser_.frames_bad();
+    summary.polls_own = this->polls_own_;
+    summary.polls_other = this->polls_other_;
+    summary.tx_sent = this->tx_sent_;
+    summary.anomalies = this->anomalies_;
+    summary.echo_filtered = this->echo_filtered_;
+    summary.wire_overflow = this->wire_overflow_;
+    summary.parity_errors =
+        this->bus_ != nullptr ? this->bus_->stats().par_errs : 0;
+    summary.framing_errors =
+        this->bus_ != nullptr ? this->bus_->stats().frm_errs : 0;
+    summary.gap_seconds = this->last_gap_us_ / 1000.0f;
+    this->publisher_.publish_summary(summary);
   }
 }
 
