@@ -15,6 +15,7 @@
 #include "nibe_publish.h"
 #include "nibe_queries.h"
 #include "nibe_screen.h"
+#include "nibe_tracker.h"
 #include "nibe_tx_policy.h"
 #include "nibe_tx_queue.h"
 #include "nibe_wire.h"
@@ -156,10 +157,9 @@ static constexpr size_t TX_NOTICE_N = 8;  // ISR->task tx-log notifications
 //                          nibe_queries.h)
 //   NO_POLL_TIMEOUT_S     safety: drop the outbound queue when our polls stop
 static constexpr uint32_t POLL_REPLY_DELAY_US = 2400;
-static constexpr uint32_t GRANT_FRAME_DELAY_US = 160;
 static constexpr uint32_t TX_BYTE_GAP_US = 180;
-static constexpr uint32_t FRAME_CLOSE_DELAY_US = 670;
-// PUSH_ACK_DELAY_US lives in nibe_emulator.h (emulator policy)
+// GRANT_FRAME_DELAY_US / FRAME_CLOSE_DELAY_US live in nibe_tracker.h (the slot
+// tracker arms those replies); PUSH_ACK_DELAY_US in nibe_emulator.h.
 static constexpr uint32_t NO_POLL_TIMEOUT_S = 30;
 
 class NibeBus : public Component, public ExchangeSink, public QueryContext {
@@ -336,6 +336,11 @@ class NibeBus : public Component, public ExchangeSink, public QueryContext {
         policy_(profile),
         emulator_(profile, policy_) {
     this->parser_.set_address(profile.address);
+    this->tracker_.set_address(profile.address);
+    this->tracker_hooks_ = TrackerHooks{this, &NibeBus::emulating_trampoline_,
+                                        &NibeBus::arm_frame_reply_trampoline_,
+                                        &NibeBus::arm_ctrl_reply_trampoline_,
+                                        &NibeBus::void_paced_feed_trampoline_};
   }
 
   /// the transport may drive the line (config `active: true`, resolved in the
@@ -393,6 +398,26 @@ class NibeBus : public Component, public ExchangeSink, public QueryContext {
     static_cast<NibeBus*>(ctx)->tx_done_(ts);
   }
 
+  // TrackerHooks trampolines: the slot tracker's emission actions cross back
+  // into this hub through function pointers (the EngineHooks pattern).
+  static bool IRAM_ATTR emulating_trampoline_(void* ctx) {
+    return static_cast<NibeBus*>(ctx)->emulating();
+  }
+  static void IRAM_ATTR arm_frame_reply_trampoline_(void* ctx, uint32_t ts,
+                                                    uint32_t delay_us) {
+    static_cast<NibeBus*>(ctx)->arm_reply_(REPLY_FRAME, 0, ts, delay_us);
+  }
+  static void IRAM_ATTR arm_ctrl_reply_trampoline_(void* ctx, uint8_t byte,
+                                                   uint32_t ts,
+                                                   uint32_t delay_us) {
+    static_cast<NibeBus*>(ctx)->arm_reply_(REPLY_CTRL, byte, ts, delay_us);
+  }
+  static void IRAM_ATTR void_paced_feed_trampoline_(void* ctx) {
+    auto* self = static_cast<NibeBus*>(ctx);
+    self->paced_pos_ = 0;  // any poll pair voids an in-flight paced feed
+    self->paced_len_ = 0;
+  }
+
   void rx_byte_(uint8_t byte, uint32_t ts, uint8_t flags);
   void gap_(uint32_t ts);
   void tx_done_(uint32_t ts) {}
@@ -412,9 +437,6 @@ class NibeBus : public Component, public ExchangeSink, public QueryContext {
       uint32_t ts, uint8_t ctrl_byte);  // one control byte as our poll reply
   bool IRAM_ATTR
   deliver_frame_(uint32_t ts);  // frame + ETX from the queue head
-  /// Wire mechanics only (ISR): poll pair, grant, close, frame boundaries —
-  /// never checksums or meaning.
-  void IRAM_ATTR track_byte_(uint8_t byte, uint32_t ts, bool marked);
   void IRAM_ATTR push_wire_(uint8_t byte, uint32_t ts, uint8_t flags);
   void IRAM_ATTR push_wire_gap_(uint32_t ts);
   void IRAM_ATTR push_tx_notice_(uint32_t ts, uint8_t kind, uint8_t byte,
@@ -447,24 +469,6 @@ class NibeBus : public Component, public ExchangeSink, public QueryContext {
   /// The 0xD4 answer's clock fields, read from the configured time source.
   ClockFields read_clock_fields_();
 
-  /// ISR tracker: just enough structure to answer polls and arm grants. The
-  /// full parse is task-side.
-  enum WireState : uint8_t {
-    WS_BOUNDARY,    // exchange boundary: poll-pair candidate, frame start, or
-                    // stray control
-    WS_POLL_HI,     // seen the hi byte of a poll pair
-    WS_CTRL,        // response slot of the just-polled node
-    WS_FRAME_HDR,   // skipping sender hi/lo and len
-    WS_FRAME_LEN,   // reading the declared data length
-    WS_FRAME_BODY,  // counting data bytes + checksum
-    WS_POST_FRAME,  // frame delivered: expect ETX (an ACK may interleave)
-    WS_HUNT,        // desynced: only ETX or a gap re-opens the boundary
-  };
-  WireState wire_state_{WS_BOUNDARY};
-  uint8_t poll_hi_byte_{0};
-  uint8_t hdr_bytes_remaining_{0};
-  uint16_t body_bytes_remaining_{0};
-
   const NodeProfile profile_;
   bool emulator_intent_{false};  // config intent: this build impersonates the
                                  // selected node profile
@@ -485,8 +489,7 @@ class NibeBus : public Component, public ExchangeSink, public QueryContext {
   volatile uint8_t reply_kind_{REPLY_NONE};
   volatile uint8_t reply_ctrl_byte_{0};  // REPLY_CTRL: the byte to transmit
   volatile uint32_t reply_delay_us_{
-      2400};                // the window this reply was armed with
-  bool close_owed_{false};  // our delivered frame is awaiting its receipt&close
+      2400};                          // the window this reply was armed with
   volatile uint32_t reply_drops_{0};  // line spoke inside the turnaround window
 
   void IRAM_ATTR arm_reply_(uint8_t kind, uint8_t ctrl_byte, uint32_t ts,
@@ -511,14 +514,11 @@ class NibeBus : public Component, public ExchangeSink, public QueryContext {
   volatile uint8_t tx_log_buf_[TX_FRAME_MAX];
   volatile uint8_t tx_log_len_{0};
 
-  // own reply bookkeeping (echo discrimination)
+  // own reply bookkeeping (echo discrimination); the grant/close state lives
+  // in the WireTracker module
   uint8_t last_reply_byte_{0};
   volatile bool heard_since_tx_{
       true};  // ISR: the first byte after our reply may be its echo
-  bool slot_ours_{false};  // true while inside an exchange for our address
-  bool enq_pending_{
-      false};  // we ENQed; the next master ACK (06) is our grant, even
-               // across a gap — but any poll pair in between revokes it
   volatile uint32_t last_reply_ts_us_{0};
   uint32_t byte_us_{521};  // 10 bit-times at 19200
 
@@ -551,6 +551,11 @@ class NibeBus : public Component, public ExchangeSink, public QueryContext {
   volatile uint32_t tx_notice_head_{0}, tx_notice_tail_{0};
 
   ExchangeParser parser_;
+
+  // ISR slot tracker (wire mechanics only: poll pair, grant, close, frame
+  // boundaries) + the hook seam back to this hub for the emission actions.
+  WireTracker tracker_;
+  TrackerHooks tracker_hooks_;
 
   // outbound commands as units (ADR-0003); the scheduler owns repeat policy and
   // the poll reply

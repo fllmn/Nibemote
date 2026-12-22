@@ -69,7 +69,7 @@ bool IRAM_ATTR NibeBus::reply_to_poll_(uint32_t ts, uint8_t ctrl_byte) {
     return false;
   }
   this->tx_sent_++;
-  this->enq_pending_ = (ctrl_byte == CTRL_ENQ);
+  this->tracker_.note_own_reply(ctrl_byte);
   this->heard_since_tx_ = false;  // the next byte heard may be our own echo
   this->push_tx_notice_(ts, TXN_REPLY, ctrl_byte, 0);
   return true;
@@ -93,9 +93,9 @@ bool IRAM_ATTR NibeBus::start_paced_(const uint8_t* frame, uint8_t len,
   this->paced_gap_min_ = ~0u;
   this->paced_gap_max_ = 0;
   this->tx_sent_++;
-  this->enq_pending_ = false;
-  this->close_owed_ =
-      true;  // granted-frame sender closes after the master's receipt
+  this->tracker_.note_paced_start();  // no grant pending; the close is owed
+                                      // (granted-frame sender closes after the
+                                      // master's receipt)
   this->push_tx_notice_(ts, TXN_FRAME, frame[0], len);
   this->feed_paced_(ts);  // byte 0 is due right now
   return true;
@@ -164,139 +164,20 @@ void IRAM_ATTR NibeBus::rx_byte_(uint8_t byte, uint32_t ts, uint8_t flags) {
   // our own reply can be its echo.
   const bool first_since_tx = !this->heard_since_tx_;
   this->heard_since_tx_ = true;
-  if (first_since_tx && this->wire_state_ == WS_CTRL &&
+  if (first_since_tx && this->tracker_.in_ctrl_slot() &&
       byte == this->last_reply_byte_ &&
       (ts - this->last_reply_ts_us_) < 4 * this->byte_us_) {
     this->echo_filtered_++;
     return;
   }
-  this->track_byte_(byte, ts, marked);
+  this->tracker_.track_byte(byte, ts, marked, this->tracker_hooks_);
   this->push_wire_(byte, ts, marked ? WRF_MARKED : 0);
-}
-
-/// Wire mechanics only: who was polled, when a grant/close is ours, where a
-/// frame ends. No checksums, no meaning.
-void IRAM_ATTR NibeBus::track_byte_(uint8_t byte, uint32_t ts, bool marked) {
-  switch (this->wire_state_) {
-    case WS_BOUNDARY: {
-      if (is_poll_hi(byte)) {  // poll hi: nodes are 00xx (VVM
-                               // accessories/display), F2025 = 41xx
-        this->poll_hi_byte_ = byte;
-        this->wire_state_ = WS_POLL_HI;
-      } else if (byte == CTRL_ACK) {
-        if (this->enq_pending_ && this->emulating()) {
-          // only a poll pair revokes the grant: this ACK (across a gap) is ours
-          // — deliver through the window
-          this->arm_reply_(REPLY_FRAME, 0, ts, GRANT_FRAME_DELAY_US);
-          this->enq_pending_ = false;
-        } else if (this->close_owed_ && this->emulating()) {
-          // sender-closes: this ACK is the master's receipt for OUR frame — we
-          // owe the ETX ~+670 us later
-          this->arm_reply_(REPLY_CTRL, CTRL_ETX, ts, FRAME_CLOSE_DELAY_US);
-          this->close_owed_ = false;  // the close is armed/fired — exactly once
-        }
-      } else if (!is_ctrl_byte(byte)) {
-        this->wire_state_ = WS_FRAME_HDR;
-        this->hdr_bytes_remaining_ =
-            2;  // sender hi/lo; the len byte is read by WS_FRAME_LEN
-      }
-      break;
-    }
-    case WS_POLL_HI: {
-      const uint16_t addr = ((uint16_t)this->poll_hi_byte_ << 8) | byte;
-      this->slot_ours_ = (addr == this->my_addr_);
-      this->enq_pending_ =
-          false;             // a new exchange opened; the old grant is void
-      this->paced_pos_ = 0;  // any poll pair voids an in-flight paced feed
-      this->paced_len_ = 0;
-      if (this->slot_ours_)
-        this->close_owed_ = false;  // the master moved on; no close is owed
-      this->wire_state_ = WS_CTRL;
-      break;
-    }
-    case WS_CTRL:
-      if (byte == CTRL_ACK) {
-        if (this->enq_pending_ && this->slot_ours_) {
-          // grant -> frames start ~+160 us (GRANT_FRAME_DELAY_US) — the queue
-          // head is taken, never retried
-          this->arm_reply_(REPLY_FRAME, 0, ts, GRANT_FRAME_DELAY_US);
-          this->enq_pending_ = false;
-        }
-        this->wire_state_ = WS_BOUNDARY;
-      } else if (is_ctrl_byte(byte)) {
-        this->wire_state_ = WS_BOUNDARY;
-      } else if (is_poll_hi(byte)) {
-        this->poll_hi_byte_ =
-            byte;  // node silent; the master moved straight to the next poll
-        this->wire_state_ = WS_POLL_HI;
-      } else {
-        this->wire_state_ = WS_FRAME_HDR;  // a frame in the slot (rows after
-                                           // our ACK, or a node after its ENQ)
-        this->hdr_bytes_remaining_ = 2;
-      }
-      break;
-    case WS_FRAME_HDR:
-      if (--this->hdr_bytes_remaining_ == 0) this->wire_state_ = WS_FRAME_LEN;
-      break;
-    case WS_FRAME_LEN:
-      if (byte > FRAME_MAX_DATA) {
-        this->wire_state_ = WS_HUNT;
-      } else {
-        this->body_bytes_remaining_ = (uint16_t)byte + 1;  // data + checksum
-        this->wire_state_ = WS_FRAME_BODY;
-      }
-      break;
-    case WS_FRAME_BODY:
-      if (marked) {
-        // data bytes are unmarked (protocol.md); a marked byte here can only be
-        // a genuine boundary token, so treat it as one rather than counting it
-        // as payload
-        if (is_poll_hi(byte)) {
-          this->poll_hi_byte_ = byte;
-          this->wire_state_ = WS_POLL_HI;
-          break;
-        }
-        if (byte == CTRL_ETX || byte == CTRL_ENQ) {
-          this->wire_state_ = WS_BOUNDARY;
-          break;
-        }
-      }
-      if (this->body_bytes_remaining_ > 0 && --this->body_bytes_remaining_ == 0)
-        this->wire_state_ = WS_POST_FRAME;
-      break;
-    case WS_POST_FRAME:
-      if (byte == CTRL_ETX || byte == CTRL_ENQ) {
-        this->wire_state_ = WS_BOUNDARY;
-      } else if (byte == CTRL_ACK || byte == CTRL_NAK) {
-        if (this->enq_pending_ && this->emulating()) {
-          // grant for the answer we ENQed after the master's push: deliver it,
-          // then we owe the close
-          this->arm_reply_(REPLY_FRAME, 0, ts, GRANT_FRAME_DELAY_US);
-          this->enq_pending_ = false;
-        } else if (this->close_owed_ && this->emulating()) {
-          // receipt for our answer frame: sender-closes
-          this->arm_reply_(REPLY_CTRL, CTRL_ETX, ts, FRAME_CLOSE_DELAY_US);
-          this->close_owed_ = false;
-        }
-      } else if (is_poll_hi(byte)) {
-        // missing ETX; salvage by treating the pair as the next poll and move
-        // on
-        this->poll_hi_byte_ = byte;
-        this->wire_state_ = WS_POLL_HI;
-      } else {
-        this->wire_state_ = WS_HUNT;
-      }
-      break;
-    case WS_HUNT:
-      if (byte == CTRL_ETX) this->wire_state_ = WS_BOUNDARY;
-      break;
-  }
 }
 
 void IRAM_ATTR NibeBus::gap_(uint32_t ts) {
   this->push_wire_gap_(ts);
-  this->wire_state_ = WS_BOUNDARY;
-  // enq_pending_ SURVIVES the gap: masters may grant an ENQ milliseconds later
+  this->tracker_.on_gap();  // enq_pending_ SURVIVES the gap (in the tracker):
+                            // masters may grant an ENQ milliseconds later
 }
 
 // ------------------------------ task side ------------------------------
@@ -341,7 +222,7 @@ void IRAM_ATTR NibeBus::fire_pending_reply_(uint32_t now_us) {
       fire_at_us)
     return;
   if (!this->emulating()) {
-    this->enq_pending_ = false;
+    this->tracker_.clear_enq_pending();
     return;  // kill switch between arm and fire: transmit nothing
   }
   // quiet-line guard: anything RX'd inside the arming window means the exchange
