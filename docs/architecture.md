@@ -14,6 +14,8 @@
 │                RE 10 report state, push receipts (hub executes/logs) │
 │   nibe_publish EntityPublisher: entity sink lists + publish ordering │
 │   nibe_tx_queue TxQueue: outbound ring occupancy + request expiry    │
+│   nibe_tx_policy TxPolicy: TX capability matrix + refusal reasons    │
+│   nibe_tracker WireTracker: ISR slot tracker (poll/grant/close)      │
 │   nibe_wire    ExchangeParser: boundaries, checksum, len-lie rescue  │
 │   nibe_queries Query units + QueryScheduler: repeat refill and the   │
 │                poll-reply policy (ENQ iff deliverable, 2/2 governor) │
@@ -48,8 +50,8 @@ interrupt path keeps:
 
 - **capture**: every byte with its timestamp and ninth bit, and a gap marker from the
   hardware rx-timeout, pushed into a wire ring;
-- **wire mechanics**: a small slot tracker that knows a poll pair, our slot, the grant,
-  the close and where a frame ends. It answers only from those positions, so payload
+- **wire mechanics**: a small slot tracker (`WireTracker`, `nibe_tracker.h/.cpp`) that knows
+  a poll pair, our slot, the grant, the close and where a frame ends. It answers only from those positions, so payload
   bytes can never mimic a poll. On hardware a *marked* byte is a boundary token by
   protocol fact, which also resyncs the tracker after a length lie;
 - **emission**: the delayed reply byte, paced frame delivery and the closing ETX —
@@ -98,8 +100,10 @@ the `NodeEmulator` module (`nibe_emulator.h/.cpp`): master-push answer decisions
 data[1] source, the RE 10 report state and the push-receipt ring — the hub evaluates the TX gate,
 executes the decisions and logs in the original order; own-slot row/key handling stays in the
 hub. Entity sink lists and publish ordering live in the `EntityPublisher` adapter
-(`nibe_publish.h/.cpp`), and outbound ring occupancy with its single-writer discipline in
-`TxQueue` (`nibe_tx_queue.h`). The dedicated sniffer config also still inherits the default
+(`nibe_publish.h/.cpp`), outbound ring occupancy with its single-writer discipline in
+`TxQueue` (`nibe_tx_queue.h`), every TX capability resolution and per-request-kind gate in
+`TxPolicy` (`nibe_tx_policy.h`), and the ISR slot tracker in `WireTracker`
+(`nibe_tracker.h/.cpp`) with its emission actions crossing a function-pointer hook seam. The dedicated sniffer config also still inherits the default
 panel profile for its own-slot display entities; that is existing config coupling, not the
 observer's scope.
 
@@ -179,6 +183,8 @@ timing, not intent.
 | `NodeEmulator` | own-slot answer policy, data[1] source, RE 10 report state, push receipts | `nibe_emulator` |
 | `EntityPublisher` | entity sink lists and publish ordering | `nibe_publish` |
 | `TxQueue` | outbound ring occupancy, repeatable-request expiry, single-writer discipline | `nibe_tx_queue` |
+| `TxPolicy` | TX capability matrix: one allow/refused-with-reason answer per request kind | `nibe_tx_policy` |
+| `WireTracker` | ISR slot tracker: poll pair, our slot, grant, close, frame end; emission actions via hooks | `nibe_tracker` |
 | `QueryScheduler` + `Query` | repeat refill, poll-reply policy, outbound commands | `nibe_queries` |
 | `nibe_codec` | value decode/encode, passive 0x72 request/answer primitives | `nibe_codec` |
 | `ScreenState` | rows, symbol strip, knob, content latch | `nibe_screen` |
