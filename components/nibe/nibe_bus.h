@@ -54,7 +54,9 @@ class NibeBus;  // defined below; NibeButton references it
 #ifdef USE_NUMBER
 /// Selected-node knob number: panel value is the placement (u8 0-255); RE 10
 /// value is the room-setpoint byte. control() queues the profile's captured
-/// cmd-0x40 knob grammar via queue_key_number() (docs/commands.md).
+/// cmd-0x40 knob grammar via queue_key_number() (docs/commands.md). The
+/// envelope (min/max) is re-asserted from the node profile in setup() — the
+/// profile is the single source of truth; the hub clamps every source.
 class NibeKnobNumber : public number::Number, public Component {
  public:
   void setup() override;

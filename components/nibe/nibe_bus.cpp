@@ -1295,15 +1295,22 @@ uint8_t NibeBus::set_knob_placement(uint8_t position) {
 
 #ifdef USE_NUMBER
 void NibeKnobNumber::setup() {
+  // The selected node profile is the single source of truth for the knob
+  // envelope: re-assert the entity traits from it, so a YAML range can never
+  // drift from the policy the hub clamps to (tests/test_nibe_config.py checks
+  // the two agree at config time). The step stays a UI granularity concern —
+  // the profile's knob_step is the web detent, not the HA slider step.
+  this->traits.set_min_value(this->hub_->profile().knob_min);
+  this->traits.set_max_value(this->hub_->profile().knob_max);
   this->publish_state(this->hub_->knob_placement());
 }
 
 void NibeKnobNumber::control(float value) {
-  const float min_value = this->traits.get_min_value();
-  const float max_value = this->traits.get_max_value();
-  value =
-      value < min_value ? min_value : (value > max_value ? max_value : value);
-  uint8_t placement = (uint8_t)(long)lroundf(value);
+  // Clamp only into the byte's representable range so the cast is safe; the
+  // hub clamps every interactive source to the profile envelope (ADR-0003) —
+  // one clamp point, at the seam.
+  value = value < 0 ? 0 : (value > 255 ? 255 : value);
+  const uint8_t placement = (uint8_t)(long)lroundf(value);
   const uint8_t applied_position = this->hub_->set_knob_placement(placement);
   // Optimistic echo of the policy-clamped value; the master has no readback.
   this->publish_state((float)applied_position);

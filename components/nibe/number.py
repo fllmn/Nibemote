@@ -16,6 +16,9 @@ CONF_PROBE_TEMP = "probe_temp"  # true: RE 10 actual room temperature, degrees C
 # RE 10 value = room-setpoint byte, queued as [03, setpoint, measured_hi, measured_lo].
 # Panel placement coding remains owner-recall; the RE 10 grammar is capture-proven (commands.md).
 # Emulator role and key_controls are required; no readback exists — the state is an optimistic echo.
+# The min/max below are checked against the C++ node profile's knob envelope by
+# tests/test_nibe_config.py, and NibeKnobNumber::setup() re-asserts the traits from
+# the profile at runtime — the profile is the single source of truth.
 NibeKnobNumber = nibe_ns.class_("NibeKnobNumber", number.Number, cg.Component)
 
 # Register-address number: value = the register the read button probes with

@@ -277,5 +277,65 @@ class TxPolicyAgreementTest(unittest.TestCase):
                                         report_setpoint_byte=0x67))
 
 
+class KnobEnvelopeAgreementTest(unittest.TestCase):
+    """The knob envelope has one source of truth: the C++ node profile
+    (nibe_profile.h). The YAML number traits must agree with it — NibeKnobNumber
+    ::setup() re-asserts the traits from the profile at runtime, and this test
+    fails the build if a config's range drifts from the profile it selects."""
+
+    @staticmethod
+    def _cpp_knob_envelope():
+        import re
+
+        text = (ROOT / "components/nibe/nibe_profile.h").read_text()
+        envelope = {}
+        for profile in ("PANEL_PROFILE", "ROOM_UNIT_PROFILE"):
+            block = re.search(profile + r"\{(.*?)\};", text, re.S).group(1)
+            knob_min = int(re.search(r"(\d+),\s*// knob minimum", block).group(1))
+            knob_max = int(re.search(r"(\d+),\s*// knob maximum", block).group(1))
+            envelope[profile] = (knob_min, knob_max)
+        return envelope
+
+    @staticmethod
+    def _config_knob_envelopes():
+        """(config file, profile, min, max) for every config with a knob number."""
+        import re
+
+        profiles = {"panel": "PANEL_PROFILE", "room_unit": "ROOM_UNIT_PROFILE"}
+        found = []
+        for path in sorted((ROOT / "configs").glob("*.yaml")):
+            text = path.read_text()
+            lines = text.splitlines()
+            for index, line in enumerate(lines):
+                if re.match(r"\s*knob:\s*true", line):
+                    window = "\n".join(lines[index : index + 15])
+                    min_value = float(re.search(r"min_value:\s*([\d.]+)", window).group(1))
+                    max_value = float(re.search(r"max_value:\s*([\d.]+)", window).group(1))
+                    profile_match = re.search(r"^\s*profile:\s*(\w+)", text, re.M)
+                    profile = profile_match.group(1) if profile_match else "panel"
+                    found.append((path.name, profiles[profile], min_value, max_value))
+        return found
+
+    def test_every_config_knob_range_matches_its_profile(self):
+        envelope = self._cpp_knob_envelope()
+        configs = self._config_knob_envelopes()
+        self.assertTrue(configs, "no knob numbers found in configs — test is vacuous")
+        for name, cpp_profile, min_value, max_value in configs:
+            with self.subTest(config=name):
+                knob_min, knob_max = envelope[cpp_profile]
+                self.assertEqual(min_value, float(knob_min),
+                                 f"{name} min_value drifts from {cpp_profile}")
+                self.assertEqual(max_value, float(knob_max),
+                                 f"{name} max_value drifts from {cpp_profile}")
+
+    def test_profile_envelopes_are_sane(self):
+        envelope = self._cpp_knob_envelope()
+        for profile, (knob_min, knob_max) in envelope.items():
+            with self.subTest(profile=profile):
+                self.assertLessEqual(knob_min, knob_max)
+                self.assertGreaterEqual(knob_min, 0)
+                self.assertLessEqual(knob_max, 255)
+
+
 if __name__ == "__main__":
     unittest.main()
