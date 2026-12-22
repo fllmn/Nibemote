@@ -278,6 +278,64 @@ void test_push_receipts() {
              .push_receipt_overflow);
 }
 
+void test_key_frame_grammar() {
+  Rig panel(PANEL_PROFILE);
+  uint8_t data[4];
+  // panel: [key, value, 0, 0] for every key, knob included
+  CHECK(panel.emulator.plan_key_frame(KEY_PLUS, 0x88, data));
+  CHECK(data[0] == KEY_PLUS && data[1] == 0x88 && data[2] == 0 && data[3] == 0);
+  CHECK(panel.emulator.plan_key_frame(KEY_KNOB, 127, data));
+  CHECK(data[0] == KEY_KNOB && data[1] == 127 && data[2] == 0 && data[3] == 0);
+
+  Rig room(ROOM_UNIT_PROFILE);
+  // room-unit non-knob keys keep the panel grammar (value = the data[1] source)
+  CHECK(room.emulator.plan_key_frame(KEY_PLUS, 0x67, data));
+  CHECK(data[0] == KEY_PLUS && data[1] == 0x67 && data[2] == 0 && data[3] == 0);
+  // room-unit knob frames share the report layout [id, setpoint, count_hi, lo]
+  uint8_t expected[4];
+  CHECK(re10_encode_report(180, KEY_KNOB, 0x67, expected));
+  CHECK(room.emulator.plan_key_frame(KEY_KNOB, 0x67, data));
+  CHECK(std::memcmp(data, expected, 4) == 0);
+  // out-of-range temperature: the knob frame is refused...
+  CHECK(room.emulator.set_probe_temp_tenths(-791));
+  CHECK(!room.emulator.plan_key_frame(KEY_KNOB, 0x67, data));
+  // ...but non-knob keys still plan (they carry no count)
+  CHECK(room.emulator.plan_key_frame(KEY_PLUS, 0x67, data));
+}
+
+void test_knob_placement_policy() {
+  Rig panel(PANEL_PROFILE);
+  // panel: every explicit placement queues, duplicates included; the report
+  // state is untouched (no setpoint alias)
+  CHECK(panel.emulator.apply_knob_placement(100, true));
+  CHECK(panel.emulator.apply_knob_placement(100, false));
+  CHECK(panel.emulator.report_state().setpoint_byte == 0x67);
+  CHECK(panel.emulator.report_state().temp_version == 0);
+
+  Rig room(ROOM_UNIT_PROFILE);
+  // room unit: the placement aliases the report setpoint; duplicates are
+  // suppressed (a duplicate room-unit knob frame can win the bus)
+  CHECK(room.emulator.apply_knob_placement(0x5A, true));
+  CHECK(room.emulator.report_state().setpoint_byte == 0x5A);
+  CHECK(room.emulator.report_state().temp_version == 1);
+  CHECK(!room.emulator.apply_knob_placement(0x5A, false));
+  CHECK(room.emulator.report_state().temp_version == 1);  // no version bump
+  CHECK(room.emulator.apply_knob_placement(0x67, true));
+  CHECK(room.emulator.report_state().setpoint_byte == 0x67);
+  CHECK(room.emulator.request_byte() == 0x67);  // the shared data[1] source
+}
+
+void test_report_setpoint_write() {
+  Rig panel(PANEL_PROFILE);
+  CHECK(!panel.emulator.set_report_setpoint_byte(0x5A));       // capability off
+  CHECK(panel.emulator.report_state().setpoint_byte == 0x67);  // untouched
+
+  Rig room(ROOM_UNIT_PROFILE);
+  CHECK(room.emulator.set_report_setpoint_byte(0x5A));
+  CHECK(room.emulator.report_state().setpoint_byte == 0x5A);
+  CHECK(room.emulator.request_byte() == 0x5A);  // the shared data[1] source
+}
+
 void test_plain_frame_decides_nothing_but_arms() {
   Rig panel(PANEL_PROFILE);
   panel.policy.set_menu_reply(true);
@@ -302,6 +360,9 @@ int main() {
   test_report_answer_matrix();
   test_request_byte_source();
   test_probe_temp_versioning();
+  test_key_frame_grammar();
+  test_knob_placement_policy();
+  test_report_setpoint_write();
   test_push_receipts();
   test_plain_frame_decides_nothing_but_arms();
   if (failures == 0)

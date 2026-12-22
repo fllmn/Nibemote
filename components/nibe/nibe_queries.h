@@ -82,12 +82,14 @@ class ContentRequestQuery : public Query {
   bool active_{false};
 };
 
-/// Key and knob events: cmd 0x40, data `[id, value, 00, 00]` — one shot per
-/// press.
+/// Key and knob events: cmd 0x40, one shot per press. The unit stays
+/// registered so the outbound command surface (dump_config) lists it; the
+/// frame grammar itself is planned by NodeEmulator::plan_key_frame, because
+/// the room-unit knob layout depends on the report state the emulator owns
+/// (ADR-0003/0005).
 class KeyQuery : public Query {
  public:
   const char* name() const override { return "key"; }
-  bool press(QueryContext& context, uint8_t key, uint8_t value);
 };
 
 /// Register read: cmd 0x72, data `05 <reg>` — one shot.

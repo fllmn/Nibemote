@@ -79,6 +79,40 @@ class NodeEmulator {
     this->request_byte_ = value;
     return false;
   }
+  /// Config-time setpoint write (report_setpoint_byte). False when the profile
+  /// has no temperature report — the hub then leaves the screen knob alone.
+  bool set_report_setpoint_byte(uint8_t value) {
+    if (!this->profile_.allow_temperature_report) return false;
+    this->report_state_.set_setpoint_byte(value);
+    return true;
+  }
+  /// The cmd-0x40 key/knob frame grammar for the selected profile. Panel (and
+  /// room-unit non-knob keys): [key, value, 0, 0]. Room-unit knob frames share
+  /// the report layout [id, setpoint, count_hi, count_lo] — keeping the
+  /// measured count in data[2..3] avoids the dashed repaint a panel-style
+  /// 00 00 field causes. False when the room-unit temperature is outside the
+  /// empirical encoded range (the hub logs and drops the frame).
+  bool plan_key_frame(uint8_t key, uint8_t value, uint8_t out[4]) const {
+    if (key == KEY_KNOB && this->profile_.allow_temperature_report) {
+      return re10_encode_report(this->report_state_.temp_tenths, key, value,
+                                out);
+    }
+    out[0] = key;
+    out[1] = value;
+    out[2] = 0;
+    out[3] = 0;
+    return true;
+  }
+  /// Apply a clamped knob placement to the report state. Returns true when a
+  /// knob frame should be queued: the panel queues every explicit placement;
+  /// the room unit aliases the placement to the report setpoint (the shared
+  /// data[1] source for content requests, keys and reports) and suppresses
+  /// duplicate frames.
+  bool apply_knob_placement(uint8_t bounded, bool placement_changed) {
+    if (!this->profile_.allow_temperature_report) return true;
+    this->report_state_.set_setpoint_byte(bounded);
+    return placement_changed;
+  }
   /// The RE 10 report-owned state (hypotheses.md 7).
   Re10ReportState& report_state() { return this->report_state_; }
   const Re10ReportState& report_state() const { return this->report_state_; }

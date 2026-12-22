@@ -12,13 +12,6 @@ bool ContentRequestQuery::pump(QueryContext& context) {
   return context.send(CMD_ANNOUNCE, data, sizeof(data), Repeat::YES);
 }
 
-bool KeyQuery::press(QueryContext& context, uint8_t key, uint8_t value) {
-  uint8_t data[4] = {
-      key, value, 0,
-      0};  // data[1]: relaid system value / knob placement (commands.md)
-  return context.send(CMD_KEY, data, sizeof(data), Repeat::NO);
-}
-
 bool RegisterQuery::read(QueryContext& context, uint8_t register_number) {
   uint8_t data[2] = {REG_PREFIX, register_number};
   return context.send(CMD_REG_READ, data, sizeof(data), Repeat::NO);

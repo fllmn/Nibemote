@@ -373,9 +373,10 @@ void NibeBus::set_request_byte(uint8_t value) {
 }
 
 void NibeBus::set_report_setpoint_byte(uint8_t value) {
-  if (!this->profile_.allow_temperature_report) return;
-  this->emulator_.report_state().set_setpoint_byte(value);
-  this->screen_.set_knob(value);
+  // The emulator owns the capability guard; the screen knob (owned here)
+  // follows the setpoint only when the profile aliases it.
+  if (this->emulator_.set_report_setpoint_byte(value))
+    this->screen_.set_knob(value);
 }
 
 void NibeBus::setup() {
@@ -520,18 +521,14 @@ bool NibeBus::queue_key_number(uint8_t key, uint8_t value) {
     }
     return false;
   }
-  if (key == KEY_KNOB && this->profile_.allow_temperature_report) {
-    // RE 10 knob frames share the report layout. Keeping the measured count in
-    // data[2..3] avoids the dashed repaint caused by a panel-style 00 00 field.
-    uint8_t data[4];
-    if (!re10_encode_report(this->emulator_.report_state().temp_tenths, key,
-                            value, data)) {
-      ESP_LOGW(TAG, "RE 10 knob temperature is outside the encoded range");
-      return false;
-    }
-    return this->send(CMD_KEY, data, sizeof(data), Repeat::NO);
+  // The emulator plans the frame grammar (panel [key, value, 0, 0]; room-unit
+  // knob frames share the report layout); the hub only sends.
+  uint8_t data[4];
+  if (!this->emulator_.plan_key_frame(key, value, data)) {
+    ESP_LOGW(TAG, "RE 10 knob temperature is outside the encoded range");
+    return false;
   }
-  return this->key_query_.press(*this, key, value);
+  return this->send(CMD_KEY, data, sizeof(data), Repeat::NO);
 }
 
 bool NibeBus::queue_register_read() {
@@ -1288,15 +1285,11 @@ uint8_t NibeBus::set_knob_placement(uint8_t position) {
   }
   const bool placement_changed = bounded_position != this->screen_.knob();
   this->screen_.set_knob(bounded_position);
-  if (this->profile_.allow_temperature_report) {
-    // request_byte() reads this same state for RE 10 content/key/report frames.
-    this->emulator_.report_state().set_setpoint_byte(bounded_position);
-    if (!placement_changed)
-      return this->screen_.knob();  // duplicate room-unit knob frames can win
-  }
-  // Panel behavior is unchanged: every explicit placement queues an event.
-  // queue_key_number applies the independent emulator/arm gate.
-  this->queue_key_number(KEY_KNOB, bounded_position);
+  // The emulator owns the room-unit setpoint alias and the duplicate-frame
+  // suppression; the panel queues every explicit placement. queue_key_number
+  // applies the independent emulator/arm gate.
+  if (this->emulator_.apply_knob_placement(bounded_position, placement_changed))
+    this->queue_key_number(KEY_KNOB, bounded_position);
   return this->screen_.knob();
 }
 
