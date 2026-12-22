@@ -1,10 +1,11 @@
 # Phase-1 capture checklist
 
-Run the sniffer with the physical display attached and capture each item
-(`esphome logs configs/nibemote-sniffer.yaml | tee captures/<name>.txt`).
+Run a passive capture build (a profile config flipped to `role: passive`,
+`active: false`) with the physical display attached and capture each item
+(`esphome logs configs/nibemote-display.yaml | tee captures/<name>.txt`).
 Mark items [x] when confirmed; note surprises in docs/hypotheses.md.
 
-## Boot sequence (requires VVM300 power-cycle with sniffer + display present)
+## Boot sequence (requires VVM300 power-cycle with capture build + display present)
 
 - [x] first activity: 0x76 storm to 41C9, EE exchange, then 0x22 → announces → 0x62 → 0x35/0x33/0x63 (captured 18:29:06)
 - [x] 0x22 ping payload EMPTY (prior `85 00` disconfirmed), immediately after: panel polls get ENQ announces

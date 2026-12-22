@@ -13,20 +13,20 @@
 # effect is not. Raw frames, register probes, menu-state queries, D4 and menu replies stay off.
 #
 # SAFETY / HOW TO RUN:
-#   1. Keep the physical 00F9 panel connected. Restore configs/nibemote.yaml to bring it back.
-#   2. Flash deliberately: make flash CONFIG=configs/nibemote-fa.yaml. active: true is
+#   1. Keep the physical 00F9 panel connected. Restore configs/nibemote-display.yaml to bring it back.
+#   2. Flash deliberately: make flash-roomunit. active: true is
 #      explicit, but every reboot boots UNARMED and silent; the sniffer always stays on.
 #   3. Set temperature 18.0 C and knob 0x67 (103) before arming. Switch off is the kill switch.
 #   4. Wait for each key-triggered repaint before the next key. Enter on 6.0 opens 6.1
 #      in view mode; Enter again enters edit mode (@ cursor). NEVER press plus/minus in
 #      edit mode: heating settings can change. Never sweep unknown IDs; ID 0x08 changes mode.
-#   5. Watch make logs CONFIG=configs/nibemote-fa.yaml and the HA row sensors. The web page
-#      at http://nibemote-fa.local:8080/ has the same button bank as the panel. Its knob
+#   5. Watch make logs CONFIG=configs/nibemote-roomunit.yaml and the HA row sensors. The web page
+#      at http://nibemote-roomunit.local:8080/ has the same button bank as the panel. Its knob
 #      adjusts the RE 10 room setpoint within 0x5A..0x67; raw-frame experiments stay off.
 #   6. Keep the 10k GPIO21 pull-down fitted; see docs/bring-up.md for hardware safety notes.
 
 substitutions:
-  name: nibemote-fa        # distinct name per config: the esphome config cache
+  name: nibemote-roomunit  # distinct name per config: the esphome config cache
   friendly_name: "Nibe RE 10 temp probe"  # is keyed by name — sharing it flashed wrong binaries
 
 esphome:
@@ -177,7 +177,7 @@ binary_sensor:
 # SAFETY STAGING: the sniffer always runs, but the emulator boots UNARMED and answers
 # nothing. Set HA temperature 18.0 C and knob 103 first, then arm only when wanted.
 # Switch off is an instant kill switch; a reboot always returns to unarmed. This build never
-# answers 00F9 — without the physical panel, restore configs/nibemote.yaml to recover it.
+# answers 00F9 — without the physical panel, restore configs/nibemote-display.yaml to recover it.
 switch:
   - platform: nibe
     nibe_id: nibe_bus

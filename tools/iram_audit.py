@@ -88,7 +88,7 @@ def matches(sym, entry):
 
 
 def main():
-    elf = "configs/.esphome/build/nibemote/build/firmware.elf"
+    elf = "configs/.esphome/build/nibemote-display/build/firmware.elf"
     entries = list(ISR_SYMBOLS)
     argv = sys.argv[1:]
     i = 0

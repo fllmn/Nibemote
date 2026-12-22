@@ -32,9 +32,10 @@ make env                                                # provision .venv from p
 
 cp configs/secrets.yaml.example configs/secrets.yaml   # wifi credentials
 
-# phase 1 — passive sniffer (NEVER transmits)
-make flash-sniffer                                      # network OTA (DEVICE=... override)
-# first-ever USB-C flash: .venv/bin/esphome run configs/nibemote-sniffer.yaml
+# phase 1 — passive capture build (NEVER transmits): flip a profile config to
+# `role: passive` + `rs485_bus: active: false` first, then flash that
+make flash CONFIG=configs/nibemote-display.yaml         # network OTA (DEVICE=... override)
+# first-ever USB-C flash: .venv/bin/esphome run configs/nibemote-display.yaml
 
 # host protocol tests (no hardware)
 make sim                                                # → ALL CHECKS PASSED
@@ -67,10 +68,10 @@ Recover by making the ISR quiet for the upload (no RX interrupts → no flash ac
 1. Unplug the RS485 connector from the board (or hold the board on its own USB supply
    with A/B disconnected). The master drops the panel to its backoff poll; the heating
    keeps running without a display.
-2. `make flash-emulator` (or `make flash-sniffer`).
+2. `make flash-display` (or `make flash-roomunit`, or `make flash CONFIG=...` for a passive capture build).
 3. Reconnect the bus. The master re-detects the panel within one backoff poll.
 
-Alternatively flash over USB-C: `.venv/bin/esphome run configs/nibemote.yaml --device
+Alternatively flash over USB-C: `.venv/bin/esphome run configs/nibemote-display.yaml --device
 /dev/ttyACM0` (find the port with `ls /dev/ttyACM* /dev/ttyUSB*`). After this ticket the
 whole ISR path is verified in IRAM, so OTA works with the bus live again.
 
@@ -79,9 +80,10 @@ whole ISR path is verified in IRAM, so OTA works with the bus live again.
 Goal: confirm the open items in docs/hypotheses.md using our own captures
 before the emulator is allowed on the bus.
 
-1. Flash the sniffer build; confirm boot logs show `active: False`.
+1. Flash the passive capture build (a profile config flipped to `role: passive`,
+   `active: false`); confirm boot logs show `active: False`.
 2. Wire **A↔VVM A, B↔VVM B, RS485 GND↔display-port GND** with the physical display
-   still connected (the sniffer listens in parallel; EN is held low).
+   still connected (the build listens in parallel; EN is held low).
 3. Power the board first, watch `esphome logs`; then power-cycle the VVM300 to
    capture its boot sequence (0x22 ping, announces).
 4. Work the checklist in docs/capture-checklist.md while `tee`-ing the log.
@@ -91,7 +93,7 @@ before the emulator is allowed on the bus.
 
 Expect to see in the log: polls to 00F9/00F1/00F5/41C9, the real panel's ENQs +
 announce frames (sender 00F9), key frames when you press panel buttons (these prove
-the key bytes), rows (cmd 50..53) — the sniffer's text sensors mirror rows 2–4 live.
+the key bytes), rows (cmd 50..53) — the capture build's text sensors mirror rows 2–4 live.
 
 ## Phase 2 — become the display (HOT SWAP)
 
@@ -106,7 +108,7 @@ power-cycle, no announce window to catch.
 2. Rerun the host sim against any engine change (`esphome run
    configs/nibemote-host.yaml` + `python3 sim/vvm300_sim.py` — must end
    `ALL CHECKS PASSED`).
-3. Flash configs/nibemote.yaml (`role: emulator`, `active: true`).
+3. Flash configs/nibemote-display.yaml (`role: emulator`, `active: true`) — `make flash-display`.
 
    It boots UNARMED and fully silent, so it may sit on the bus beside the
    physical panel — power it whenever, even before the panel is out.
@@ -120,7 +122,7 @@ power-cycle, no announce window to catch.
    the VVM300 (listen for relay clicks / check a sensor value changing) — one
    action at a time, watching the anomaly counter.
 7. If anything looks wrong: flip the arm switch off (the master falls straight
-   back to its absent-node backoff), or reflash the sniffer, reinstall the
+   back to its absent-node backoff), or reflash a passive capture build, reinstall the
    physical display, and capture. The heating tolerates a missing display far
    better than a lying one. Recovery after a physical-panel reinstall needs
    no reboot either — same grammar in reverse.
@@ -129,7 +131,7 @@ power-cycle, no announce window to catch.
 
 Reinstall the physical display and power-cycle the VVM300 — that immediately
 restores the stock system (verified by the prior project). Then compare the
-sniffer captures of the failure window (the firmware logs every anomaly), and
+passive captures of the failure window (the firmware logs every anomaly), and
 remember the rule: **silence is safe, unauthorized bytes are not.**
 
 **If the VVM300 boots with no display answering its polls** (emulator disarmed,

@@ -11,14 +11,14 @@ CLANG_TIDY ?= clang-tidy
 CLANG_FORMAT ?= clang-format
 
 DEVICE  ?= 10.42.0.131             # the Waveshare ESP32-S3 on the bus (network OTA)
-CONFIG  ?= configs/nibemote.yaml  # default flash/logs target: the display emulator
+CONFIG  ?= configs/nibemote-display.yaml  # default flash/logs target: the display emulator
 
-DEVICE_CONFIGS := nibemote nibemote-sniffer nibemote-fa
+DEVICE_CONFIGS := nibemote-display nibemote-roomunit
 ALL_CONFIGS    := $(DEVICE_CONFIGS) nibemote-host
 STYLE_SOURCES  := $(wildcard components/nibe/*.cpp components/nibe/*.h components/rs485_bus/*.cpp components/rs485_bus/*.h tests/*.cpp tests/stubs/esphome/core/*.h)
 
 .DEFAULT_GOAL := help
-.PHONY: help env validate compile sim gate test test-observer test-profile test-display test-queries test-txqueue test-publish test-emulator test-txpolicy test-tracker test-config tidy format format-check iram-audit flash flash-emulator flash-sniffer logs clean distclean
+.PHONY: help env validate compile sim gate test test-observer test-profile test-display test-queries test-txqueue test-publish test-emulator test-txpolicy test-tracker test-config tidy format format-check iram-audit flash flash-display flash-roomunit logs clean distclean
 
 help: ## list targets
 	@grep -hE '^[a-z-]+:.*?##' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  %-16s %s\n",$$1,$$2}'
@@ -111,10 +111,10 @@ gate: validate compile iram-audit test test-observer test-profile test-display t
 flash: env ## OTA-flash CONFIG to DEVICE (default: display emulator)
 	$(ESPHOME) upload --device $(DEVICE) $(CONFIG)
 
-flash-emulator: CONFIG = configs/nibemote.yaml
-flash-sniffer: CONFIG = configs/nibemote-sniffer.yaml
-flash-emulator: flash ## flash the display emulator (nibemote.yaml)
-flash-sniffer: flash ## flash the passive sniffer (nibemote-sniffer.yaml)
+flash-display: CONFIG = configs/nibemote-display.yaml
+flash-roomunit: CONFIG = configs/nibemote-roomunit.yaml
+flash-display: flash ## flash the display emulator (nibemote-display.yaml)
+flash-roomunit: flash ## flash the room unit emulator (nibemote-roomunit.yaml)
 
 logs: env ## tail live logs of DEVICE (Ctrl-C to stop)
 	$(ESPHOME) logs --device $(DEVICE) $(CONFIG)

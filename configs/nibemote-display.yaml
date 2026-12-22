@@ -30,7 +30,7 @@
 #     mirrors it); we only receipt-ACK the push until that's probed safely.
 
 substitutions:
-  name: nibemote
+  name: nibemote-display
   friendly_name: "Nibe VVM300"
 
 esphome:
@@ -71,7 +71,7 @@ time:
 nibe:
   - id: nibe_bus
     rs485_bus_id: nibe_rs485
-    # virtual display: http://nibemote.local:8080/ — the ported ../nibemote
+    # virtual display: http://nibemote-display.local:8080/ — the ported ../nibemote
     # renderer: symbol strip, rows 2-4, raw symbol hex, a bit-matching
     # table, and a button bank (plus/minus/enter + knob). Served from
     # loop(); wire timing is ISR-driven, so rendering can never stall the

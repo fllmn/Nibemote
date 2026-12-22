@@ -91,7 +91,7 @@ is one of three TX factors, not a gate on observation:
 - `emulating()` = intent AND transmit-capable AND armed.
 
 `role: emulator` on a passive transport is refused loudly at setup and stays inert.
-The sniffer config (`role: passive`, `active: false`) cannot transmit at all:
+A passive build (`role: passive`, `active: false`) cannot transmit at all:
 `send_burst` refuses at the transport, independently of the arm switch.
 
 **Implementation status:** foreign-node F2025 snapshots and passive register pairing live in
@@ -103,14 +103,12 @@ hub. Entity sink lists and publish ordering live in the `EntityPublisher` adapte
 (`nibe_publish.h/.cpp`), outbound ring occupancy with its single-writer discipline in
 `TxQueue` (`nibe_tx_queue.h`), every TX capability resolution and per-request-kind gate in
 `TxPolicy` (`nibe_tx_policy.h`), and the ISR slot tracker in `WireTracker`
-(`nibe_tracker.h/.cpp`) with its emission actions crossing a function-pointer hook seam. The dedicated sniffer config also still inherits the default
-panel profile for its own-slot display entities; that is existing config coupling, not the
-observer's scope.
+(`nibe_tracker.h/.cpp`) with its emission actions crossing a function-pointer hook seam.
 
 Host builds feed the same engine through a `tcp_uart` stream (stream mode), so
 `make gate` exercises the real parser and query code against `sim/vvm300_sim.py`,
 asserted byte-exact; only byte capture differs. The host sim covers the panel profile;
-the RE 10 report has plain-C++ byte-exact query tests, and all three device images receive
+the RE 10 report has plain-C++ byte-exact query tests, and both device images receive
 an IRAM audit. A dedicated RE 10 host-sim scenario remains future coverage.
 
 ## Node profiles: compile-time selection, shared protocol

@@ -15,3 +15,12 @@ cannot transmit even if its profile contains emulator capabilities.
 Sharing transport, parser, or decode implementation between the observer and emulator is allowed.
 Making observation depend on the selected profile, the emulator role, or the arm state is not. The
 observer must continue to decode foreign-node traffic while an emulator is unarmed, armed, or absent.
+
+## Amendment (2026-12-22): dedicated sniffer config removed
+
+The dedicated `configs/nibemote-sniffer.yaml` build is gone; the profile configs were renamed to
+`configs/nibemote-display.yaml` (panel) and `configs/nibemote-roomunit.yaml` (room unit). Passive
+capture work now flips a profile config to `role: passive` with `rs485_bus: active: false`, which
+keeps the transport receive-locked exactly as the dedicated build did. The decision above is
+unchanged: observation stays always-on and profile-independent, and `emulating()` remains the
+conjunction of intent, transmit capability, and the arm switch.

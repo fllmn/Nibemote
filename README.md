@@ -5,7 +5,8 @@ A Waveshare ESP32-S3-Relay-1CH replaces the VVM300's display card (bus address
 framing. The VVM300 keeps serving its display rows; the ESP
 publishes them to Home Assistant using esphome's builtin interface and a
 built-in web page, and sends button and knob input back as display key events.
-A sniffer build (listens only, never transmits) is included for wire debugging.
+Either profile config can be flipped to a passive capture build (`role: passive`,
+`active: false`) for wire debugging.
 
 The exchange engine is split by timing: byte capture, the poll/grant/close
 mechanics and timed emission run on the interrupt side (UART ISR plus a 125 µs
@@ -26,8 +27,8 @@ make env                                              # one-time: .venv from uv.
 cp configs/secrets.yaml.example configs/secrets.yaml  # wifi credentials
 make gate                                             # validate + compile + IRAM audit + tests + sim
 
-make flash-emulator                                  # production image (OTA)
-make flash-sniffer                                    # passive listener (OTA)
+make flash-display                                   # display emulator image (OTA)
+make flash-roomunit                                  # room unit (RE 10) image (OTA)
 ```
 
 First-ever flash is over USB-C (see docs/bring-up.md); `DEVICE=` overrides
@@ -39,15 +40,15 @@ the OTA address. Adoption into the Esphome controller required for Home Assistan
 |---|---|
 | `components/rs485_bus/` | generic ISR RS485 transport, 9-bit line format |
 | `components/nibe/` | Nibe bus engine, display emulator, ESPHome entities |
-| `configs/nibemote.yaml` | display emulator |
-| `configs/nibemote-sniffer.yaml` | passive sniffer |
+| `configs/nibemote-display.yaml` | display emulator (panel, 0x00F9) |
+| `configs/nibemote-roomunit.yaml` | room unit emulator (RE 10, 0x00FA) |
 | `configs/nibemote-host.yaml` + `sim/vvm300_sim.py` | host build + simulated VVM300 for tests |
 | `docs/` | protocol, command map, architecture, bring-up |
 
 ## Web page
 
 The emulator serves the virtual display on `display_web_port` (8080 in
-`configs/nibemote.yaml`): `/` is the page, `/j` the JSON state it polls. Actions are
+`configs/nibemote-display.yaml`): `/` is the page, `/j` the JSON state it polls. Actions are
 `GET /?k=<action>`: `plus`, `minus`, `enter`, `kl`/`kr` (one knob detent), and
 `frame`/`raw` for arbitrary frames:
 
@@ -91,7 +92,7 @@ legacy panel can be reinstalled at any time.
 
 ## Safety posture
 
-- Sniffer build cannot transmit (EN pinned low, `send_burst()` refuses).
+- A passive build (`role: passive`, `active: false`) cannot transmit (EN pinned low, `send_burst()` refuses).
 - The emulator boots silent and acts only when the arm switch is on;
   flipping it off is instant silence and the master falls back to its
   absent-node backoff.

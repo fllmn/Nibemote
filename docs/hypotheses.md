@@ -60,9 +60,10 @@ relayed system value.
 - Against: NO knob rotation was ever captured — the user pressed plus/minus/
   enter during every phase-1/2 capture, never turned the knob. The id and the
   placement coding could both be wrong.
-- Settle by: reattach the original display, run the sniffer
-  (`configs/nibemote-sniffer.yaml`), turn the knob slowly across its full
-  travel and back, one detent at a time, recording the frames. The frames
+- Settle by: reattach the original display, run a passive capture build
+  (profile config with `role: passive`, `active: false`), turn the knob slowly
+  across its full travel and back, one detent at a time, recording the frames.
+  The frames
   that appear during rotation answer id, direction coding, placement scale,
   and detent count in one pass.
 - Shipped today: the `Display knob` number and the :8080 dial emit
@@ -145,7 +146,7 @@ explains the probe results: panel grammar works at 00FA because the hardware
 is the panel's; the reduced function set is why the slot sees no D4 or
 keepalive traffic.
 
-Probe result (2026-12-17, `configs/nibemote-fa.yaml`, capture
+Probe result (2026-12-17, `configs/nibemote-roomunit.yaml`, capture
 `captures/2026-12-17_00fa-armed.txt`): the display RENDERS at 00FA. Armed
 22:10:30, first ENQ granted 1.5 s later, first row 19 ms after that. 240
 exchanges, all answered; the master pushed rows 0x50-0x53 (×30/32/31/31) and
@@ -591,7 +592,7 @@ suppression outside that range. The table combines 327 stable rows from the cont
 earlier anchors; dashed rows and the unstable 0x0168 sample are excluded. In a 65-point
 held-out check, count RMSE was 0.4114 with maximum error 1 (old 63-point table: 8.4115 and 27),
 and temperature RMSE was 0.0262 C with maximum error 0.1 C (old: 1.3062 C and 4.5 C). Both
-report paths use this shared encoder. The final `configs/nibemote-fa.yaml` path fixes cmd 0x40
+report paths use this shared encoder. The final `configs/nibemote-roomunit.yaml` path fixes cmd 0x40
 and ID 0x05 for periodic reports, starts the existing HA temperature entity at 18.0 C with
 setpoint byte 0x67, and removes the raw ID/command entities and sweep global. Explicit
 `key_controls: true` exposes the captured menu keys and a staging knob limited to 0x5A..0x67
@@ -785,8 +786,8 @@ capture).
 
 ## Process
 
-Doing any of these: `configs/nibemote-sniffer.yaml` for pure captures; the
-arm switch + `log_level: 2` for µs-grade ledgers of emulator behavior;
-`sensors/` `f2025_register` stanzas to probe new fields without reflashing
-logic. Captures live in `captures/` (`live-N`, `probe-fa-N`, `hotswap-N` are
-the load-bearing ones for the claims in protocol.md).
+Doing any of these: a passive capture build (profile config with `role: passive`,
+`active: false`) for pure captures; the arm switch + `log_level: 2` for µs-grade
+ledgers of emulator behavior; `sensors/` `f2025_register` stanzas to probe new
+fields without reflashing logic. Captures live in `captures/` (`live-N`,
+`probe-fa-N`, `hotswap-N` are the load-bearing ones for the claims in protocol.md).

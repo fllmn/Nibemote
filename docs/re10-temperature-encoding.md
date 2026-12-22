@@ -35,7 +35,7 @@ integer linear interpolation. Both report paths share this encoder.
 Interpolated counts remain an empirical approximation, **not** a claim that the exact universal
 encoding has been solved; the high branch is unused.
 
-**Final HA-controlled config:** `configs/nibemote-fa.yaml` keeps the existing HA temperature
+**Final HA-controlled config:** `configs/nibemote-roomunit.yaml` keeps the existing HA temperature
 entity name, starts it at **18.0 °C**, and removes the raw report-ID/command entities and the
 old sweep global. The report is fixed at cmd **0x40**, ID **0x05**, second byte **0x67**
 (setpoint 18.0 °C), followed by the big-endian ADC count. While the always-off-at-boot arm

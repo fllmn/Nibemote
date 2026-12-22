@@ -146,7 +146,7 @@ class RoomUnitReportConfigTest(unittest.TestCase):
         with self.assertRaises(cv.Invalid):
             nibe.CONFIG_SCHEMA(nibe_config(temp_probe=True, temp_probe_volunteer=True))
 
-    def test_existing_panel_and_sniffer_configs_remain_valid(self):
+    def test_panel_profile_passive_and_emulator_roles_remain_valid(self):
         for role in ("passive", "emulator"):
             with self.subTest(role=role):
                 config = nibe.CONFIG_SCHEMA(

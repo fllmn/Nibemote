@@ -35,7 +35,7 @@ can decode.
   and passive configs default it off. Enabling it does not enable raw frames, register probes,
   menu-state queries, menu replies, register answers or D4.
 - Both profiles receive the same protocol fixes and shared tests, plus profile-specific
-  byte-exact tests and IRAM audits of every device firmware image (panel, sniffer, and room unit).
+  byte-exact tests and IRAM audits of every device firmware image (panel and room unit).
 - Simultaneous 00F9 and 00FA **emulation** is out of scope. Changing that requires a new ADR for
   receive fanout and a single transmit arbiter, not two independent engine attachments. Passive
   observation of foreign nodes is a separate concern and is not restricted by this decision.

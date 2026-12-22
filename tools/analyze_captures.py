@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Offline analysis of nibemote2 sniffer log captures.
+"""Offline analysis of nibemote2 bus log captures.
 
-Feed it a saved `esphome logs` / serial console session of the sniffer build
+Feed it a saved `esphome logs` / serial console session of a passive capture build
 (passed as a file or on stdin) and it reconstructs the bus picture:
 
   - poll schedule per node (count, min/median/max interval)
@@ -13,7 +13,7 @@ Feed it a saved `esphome logs` / serial console session of the sniffer build
 
 Usage:
     python3 tools/analyze_captures.py captures/boot.txt
-    esphome logs configs/nibemote-sniffer.yaml | tee /tmp/cap.txt
+    esphome logs configs/nibemote-display.yaml | tee /tmp/cap.txt  # passive capture build
     python3 tools/analyze_captures.py /tmp/cap.txt
 """
 
