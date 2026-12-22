@@ -6,6 +6,11 @@
   - `make flash-display` / `make flash-roomunit` — network OTA to the device (`DEVICE=10.42.0.131` by default; `CONFIG=`/`DEVICE=` override).
   - `make logs` — tail the device; `make sim` — the sim gate alone; `make test` — the decode unit tests alone; `make distclean` — drop builds + .venv.
   - Raw esphome works too: `.venv/bin/esphome config|compile|upload configs/nibemote-display.yaml`.
+  - CI: `.github/workflows/ci.yml` runs `make gate` on push/PR to main; `release.yml` runs the
+    gate, builds dummy-credential binaries via `CI=1 tools/build_release.sh` and publishes a
+    GitHub release on tag push (`v*`) or manual dispatch. Dummy credentials come from
+    `tools/write_dummy_secrets.sh` (needed before `make gate` — validate reads `!secret`).
+    Release notes template: `docs/release-notes.md` ({{VERSION}}/{{COMMIT}} placeholders).
 - Verify before committing: `make gate`.
 
 ## Conventions

@@ -1,7 +1,7 @@
 [project]
 name = "nibemote2"
 version = "0.1.0"
-description = "Nibe VVM300/F2025 display replacement firmware (ESPHome)"
+description = "Nibe VVM300/F20xx display replacement firmware (ESPHome)"
 # Firmware toolchain project: only the esphome build tooling; the sim/tools scripts are stdlib-only.
 requires-python = ">=3.13"
 dependencies = [

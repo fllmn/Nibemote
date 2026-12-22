@@ -9,6 +9,12 @@
 # Run `make gate` first — this target does not re-run it. Requires a clean
 # working tree so the binaries can be tied to a commit (recorded in
 # dist/<version>/BUILD-INFO.txt).
+#
+# CI=1 mode (used by .github/workflows/release.yml): no developer secrets
+# exist on the runner, so the local secret restore and the final recompile
+# are skipped; the EXIT trap still removes the dummy secrets file created
+# here. The workflow writes dummy credentials before `make gate` via
+# tools/write_dummy_secrets.sh, which this script also uses.
 
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -48,11 +54,8 @@ echo "== release $VERSION from commit $(git rev-parse --short HEAD)"
 
 # 1. dummy credentials, so downloaders' devices fall back to the
 #    '<name> Fallback' AP + captive portal instead of joining a stranger's wifi
-cat > "$SECRETS" <<'EOF'
-wifi_ssid: "release-dummy-invalid"
-wifi_password: "release-dummy-invalid"
-EOF
-echo "== wrote dummy credentials to $SECRETS (real ones backed up to $BACKUP_FILE)"
+tools/write_dummy_secrets.sh
+echo "== real credentials backed up to $BACKUP_FILE (if any existed)"
 
 # 2. build both device profiles with the dummy credentials
 for c in $CONFIGS; do
@@ -78,6 +81,15 @@ done
   echo "  kill switch. Heating is safety-critical — read docs/bring-up.md before connecting."
   echo "  Hardware: Waveshare ESP32-S3-Relay-1CH, 10k pull-down on GPIO21 mandatory."
 } > "$DIST/BUILD-INFO.txt"
+
+if [ "${CI:-0}" = "1" ]; then
+  # CI runner: no developer secrets exist here. The EXIT trap removes the
+  # dummy secrets file this script created; skip the local restore/recompile.
+  echo "== CI mode: skipping local secret restore and recompile"
+  echo "== assets in $DIST:"
+  ls -la "$DIST"
+  exit 0
+fi
 
 # 4. restore the real credentials and recompile, so the local OTA build cache
 #    holds the developer's own binaries again (a dummy build must never be

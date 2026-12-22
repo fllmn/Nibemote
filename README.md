@@ -34,6 +34,16 @@ make flash-roomunit                                  # room unit (RE 10) image (
 First-ever flash is over USB-C (see docs/bring-up.md); `DEVICE=` overrides
 the OTA address. Adoption into the Esphome controller required for Home Assistant.
 
+## Releases
+
+Tagged pushes (`v*`) trigger `.github/workflows/release.yml`: it runs `make gate`,
+builds both profiles with dummy wifi credentials and publishes a GitHub release
+with `factory` (full USB flash) and `ota` binaries plus `BUILD-INFO.txt`. Download
+from the [Releases page](https://github.com/fllmn/Nibemote/releases) — devices boot
+into the fallback AP + captive portal for wifi provisioning. Notes come from the
+template in `docs/release-notes.md`. Local equivalent: `make release VERSION=vX.Y.Z`
+(assembles into `dist/`, leaves tag/push/`gh release create` to you).
+
 ## Layout
 
 | path | contents |
