@@ -2,5 +2,6 @@
 .venv*/
 __pycache__/
 configs/secrets.yaml
+dist/
 *.pyc
 .DS_Store

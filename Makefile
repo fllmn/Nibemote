@@ -12,13 +12,14 @@ CLANG_FORMAT ?= clang-format
 
 DEVICE  ?= 10.42.0.131             # the Waveshare ESP32-S3 on the bus (network OTA)
 CONFIG  ?= configs/nibemote-display.yaml  # default flash/logs target: the display emulator
+VERSION ?= v0.1.0                  # release version for `make release`
 
 DEVICE_CONFIGS := nibemote-display nibemote-roomunit
 ALL_CONFIGS    := $(DEVICE_CONFIGS) nibemote-host
 STYLE_SOURCES  := $(wildcard components/nibe/*.cpp components/nibe/*.h components/rs485_bus/*.cpp components/rs485_bus/*.h tests/*.cpp tests/stubs/esphome/core/*.h)
 
 .DEFAULT_GOAL := help
-.PHONY: help env validate compile sim gate test test-observer test-profile test-display test-queries test-txqueue test-publish test-emulator test-txpolicy test-tracker test-config tidy format format-check iram-audit flash flash-display flash-roomunit logs clean distclean
+.PHONY: help env validate compile sim gate test test-observer test-profile test-display test-queries test-txqueue test-publish test-emulator test-txpolicy test-tracker test-config tidy format format-check iram-audit flash flash-display flash-roomunit logs clean distclean release
 
 help: ## list targets
 	@grep -hE '^[a-z-]+:.*?##' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  %-16s %s\n",$$1,$$2}'
@@ -115,6 +116,9 @@ flash-display: CONFIG = configs/nibemote-display.yaml
 flash-roomunit: CONFIG = configs/nibemote-roomunit.yaml
 flash-display: flash ## flash the display emulator (nibemote-display.yaml)
 flash-roomunit: flash ## flash the room unit emulator (nibemote-roomunit.yaml)
+
+release: env ## build distributable binaries (dummy wifi) into dist/$(VERSION) — run make gate first; tag/push/gh release are left to the operator
+	@tools/build_release.sh $(VERSION)
 
 logs: env ## tail live logs of DEVICE (Ctrl-C to stop)
 	$(ESPHOME) logs --device $(DEVICE) $(CONFIG)

@@ -1,0 +1,100 @@
+#!/usr/bin/env bash
+# Build distributable firmware binaries with DUMMY wifi credentials, assemble
+# versioned assets into dist/<version>/, then restore the real secrets and
+# recompile so the local OTA build cache matches the developer's own network
+# again. Local only: tagging, pushing and `gh release create` are left to the
+# operator (commands printed at the end).
+#
+# Usage: tools/build_release.sh vX.Y.Z    (or: make release VERSION=vX.Y.Z)
+# Run `make gate` first — this target does not re-run it. Requires a clean
+# working tree so the binaries can be tied to a commit (recorded in
+# dist/<version>/BUILD-INFO.txt).
+
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+VERSION="${1:?usage: build_release.sh vX.Y.Z}"
+ESPHOME=.venv/bin/esphome
+SECRETS=configs/secrets.yaml
+CONFIGS="nibemote-display nibemote-roomunit"
+DIST="dist/$VERSION"
+
+if [ -n "$(git status --porcelain)" ]; then
+  echo "refusing: working tree is dirty; commit first so binaries match a commit" >&2
+  exit 1
+fi
+
+BACKUP_FILE=$(mktemp)
+HAD_SECRETS=0
+CREATED_SECRETS=0
+if [ -f "$SECRETS" ]; then
+  cp "$SECRETS" "$BACKUP_FILE"
+  HAD_SECRETS=1
+else
+  CREATED_SECRETS=1
+fi
+
+cleanup() {
+  if [ "$HAD_SECRETS" = 1 ] && [ -f "$BACKUP_FILE" ]; then
+    cp "$BACKUP_FILE" "$SECRETS" && echo "== restored $SECRETS"
+  elif [ "$CREATED_SECRETS" = 1 ]; then
+    rm -f "$SECRETS" && echo "== removed dummy $SECRETS (no real file existed)"
+  fi
+  rm -f "$BACKUP_FILE"
+}
+trap cleanup EXIT
+
+echo "== release $VERSION from commit $(git rev-parse --short HEAD)"
+
+# 1. dummy credentials, so downloaders' devices fall back to the
+#    '<name> Fallback' AP + captive portal instead of joining a stranger's wifi
+cat > "$SECRETS" <<'EOF'
+wifi_ssid: "release-dummy-invalid"
+wifi_password: "release-dummy-invalid"
+EOF
+echo "== wrote dummy credentials to $SECRETS (real ones backed up to $BACKUP_FILE)"
+
+# 2. build both device profiles with the dummy credentials
+for c in $CONFIGS; do
+  echo "== compile $c (dummy credentials)"
+  $ESPHOME compile "configs/$c.yaml"
+done
+
+# 3. assemble versioned assets + build info
+mkdir -p "$DIST"
+for c in $CONFIGS; do
+  b="configs/.esphome/build/$c/build"
+  cp "$b/firmware.factory.bin" "$DIST/$c-$VERSION.factory.bin"
+  cp "$b/firmware.ota.bin"    "$DIST/$c-$VERSION.ota.bin"
+done
+{
+  echo "version: $VERSION"
+  echo "commit: $(git rev-parse HEAD)"
+  echo "built: $(date -Iseconds)"
+  echo "esphome: $($ESPHOME version)"
+  echo "configs: $CONFIGS"
+  echo "credentials: dummy (devices boot into the '<name> Fallback' AP + captive portal)"
+  echo "safety: both profiles boot UNARMED (restore_mode ALWAYS_OFF); the arm switch is the"
+  echo "  kill switch. Heating is safety-critical — read docs/bring-up.md before connecting."
+  echo "  Hardware: Waveshare ESP32-S3-Relay-1CH, 10k pull-down on GPIO21 mandatory."
+} > "$DIST/BUILD-INFO.txt"
+
+# 4. restore the real credentials and recompile, so the local OTA build cache
+#    holds the developer's own binaries again (a dummy build must never be
+#    flashed to the developer's own device by accident)
+cleanup
+trap - EXIT
+HAD_SECRETS=0
+for c in $CONFIGS; do
+  echo "== recompile $c (real credentials — restores the local OTA cache)"
+  $ESPHOME compile "configs/$c.yaml"
+done
+
+echo
+echo "== assets in $DIST:"
+ls -la "$DIST"
+echo
+echo "== next steps (operator runs these — not part of this target):"
+echo "   git tag $VERSION && git push origin $VERSION"
+echo "   gh release create $VERSION --title \"$VERSION\" --generate-notes $DIST/*.bin"
+echo "   (attach $DIST/BUILD-INFO.txt too, and add the safety notes from docs/bring-up.md)"
