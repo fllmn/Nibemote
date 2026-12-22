@@ -459,16 +459,18 @@ bool NibeBus::queue_raw_(const uint8_t* frame, size_t len) {
   // Armed-only panel experiment escape hatch. Arbitrary bytes are not part of
   // the room-unit profile's proven grammar, so that profile never exposes this
   // path.
-  if (!this->profile_.allow_raw_experiments) {
-    ESP_LOGW(TAG, "profile %s has no raw-frame experiment path",
-             this->profile_.name);
-    return false;
-  }
-  // checksum included — it is as powerful as a shell on the bus, which is why
-  // the arm gate applies.
-  if (!this->emulating()) {
-    ESP_LOGW(TAG, "role is %s: raw frame not queued (refuses to transmit)",
-             this->role_name());
+  const TxDecision gate =
+      this->policy_.allow(TxRequest::RAW_FRAME, this->emulating());
+  if (!gate.allowed) {
+    if (gate.refusal == TxRefusal::CAPABILITY_OFF) {
+      ESP_LOGW(TAG, "profile %s has no raw-frame experiment path",
+               this->profile_.name);
+    } else {
+      // checksum included — it is as powerful as a shell on the bus, which is
+      // why the arm gate applies.
+      ESP_LOGW(TAG, "role is %s: raw frame not queued (refuses to transmit)",
+               this->role_name());
+    }
     return false;
   }
   if (len < 5 || len > TX_FRAME_MAX - 1) {
@@ -502,17 +504,20 @@ bool NibeBus::queue_key(uint8_t key) {
 }
 
 bool NibeBus::queue_key_number(uint8_t key, uint8_t value) {
-  if (!this->key_controls_enabled_()) {
-    ESP_LOGW(TAG,
-             "profile %s has key/knob control disabled: key 0x%02X not queued",
-             this->profile_.name, key);
-    return false;
-  }
-  if (!this->emulating()) {
-    ESP_LOGW(
-        TAG,
-        "role is %s: key 0x%02X val 0x%02X not queued (refuses to transmit)",
-        this->role_name(), key, value);
+  const TxDecision gate = this->policy_.allow(
+      key == KEY_KNOB ? TxRequest::KNOB : TxRequest::KEY, this->emulating());
+  if (!gate.allowed) {
+    if (gate.refusal == TxRefusal::CAPABILITY_OFF) {
+      ESP_LOGW(
+          TAG,
+          "profile %s has key/knob control disabled: key 0x%02X not queued",
+          this->profile_.name, key);
+    } else {
+      ESP_LOGW(
+          TAG,
+          "role is %s: key 0x%02X val 0x%02X not queued (refuses to transmit)",
+          this->role_name(), key, value);
+    }
     return false;
   }
   if (key == KEY_KNOB && this->profile_.allow_temperature_report) {
@@ -530,16 +535,18 @@ bool NibeBus::queue_key_number(uint8_t key, uint8_t value) {
 }
 
 bool NibeBus::queue_register_read() {
-  if (!this->profile_.allow_panel_experiments) {
-    ESP_LOGW(TAG, "profile %s has no panel register control: read not queued",
-             this->profile_.name);
-    return false;
-  }
-  if (!this->emulating()) {
-    ESP_LOGW(
-        TAG,
-        "role is %s: register read 05 %02X not queued (refuses to transmit)",
-        this->role_name(), this->register_address_);
+  const TxDecision gate =
+      this->policy_.allow(TxRequest::REGISTER_READ, this->emulating());
+  if (!gate.allowed) {
+    if (gate.refusal == TxRefusal::CAPABILITY_OFF) {
+      ESP_LOGW(TAG, "profile %s has no panel register control: read not queued",
+               this->profile_.name);
+    } else {
+      ESP_LOGW(
+          TAG,
+          "role is %s: register read 05 %02X not queued (refuses to transmit)",
+          this->role_name(), this->register_address_);
+    }
     return false;
   }
   ESP_LOGI(TAG,
@@ -550,16 +557,18 @@ bool NibeBus::queue_register_read() {
 }
 
 bool NibeBus::queue_state_query() {
-  if (!this->profile_.allow_panel_experiments) {
-    ESP_LOGW(TAG,
-             "profile %s has no panel menu-state control: query not queued",
-             this->profile_.name);
-    return false;
-  }
-  if (!this->emulating()) {
-    ESP_LOGW(TAG,
-             "role is %s: state query 0x32 not queued (refuses to transmit)",
-             this->role_name());
+  const TxDecision gate =
+      this->policy_.allow(TxRequest::STATE_QUERY, this->emulating());
+  if (!gate.allowed) {
+    if (gate.refusal == TxRefusal::CAPABILITY_OFF) {
+      ESP_LOGW(TAG,
+               "profile %s has no panel menu-state control: query not queued",
+               this->profile_.name);
+    } else {
+      ESP_LOGW(TAG,
+               "role is %s: state query 0x32 not queued (refuses to transmit)",
+               this->role_name());
+    }
     return false;
   }
   ESP_LOGI(TAG,
@@ -569,12 +578,14 @@ bool NibeBus::queue_state_query() {
 }
 
 bool NibeBus::trigger_announce() {
-  if (!this->profile_.allow_content_request) {
-    ESP_LOGW(TAG, "profile %s has no content-request behavior",
-             this->profile_.name);
-    return false;
+  const TxDecision gate =
+      this->policy_.allow(TxRequest::ANNOUNCE, this->emulating());
+  if (!gate.allowed) {
+    if (gate.refusal == TxRefusal::CAPABILITY_OFF)
+      ESP_LOGW(TAG, "profile %s has no content-request behavior",
+               this->profile_.name);
+    return false;  // unarmed: silent, as before
   }
-  if (!this->emulating()) return false;
   // fresh request cycle after re-arm: the repeat pump re-runs until the first
   // content row
   this->screen_.clear_seen();

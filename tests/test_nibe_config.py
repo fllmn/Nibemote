@@ -182,5 +182,100 @@ class RoomUnitTemperatureNumberTest(unittest.TestCase):
                     number.CONFIG_SCHEMA(number_config(**{mode: True}, probe_temp=False))
 
 
+class TxPolicyAgreementTest(unittest.TestCase):
+    """The C++ profile capabilities (nibe_profile.h, consumed by TxPolicy) and
+    the Python schema validation must agree — one matrix, two layers, checked."""
+
+    @staticmethod
+    def _cpp_capabilities():
+        """Parse the two NodeProfile initializers in nibe_profile.h: each
+        capability boolean carries a labeling comment."""
+        import re
+
+        text = (ROOT / "components/nibe/nibe_profile.h").read_text()
+        labels = {
+            "content request": "allow_content_request",
+            "key/knob": "allow_key_controls",
+            "panel register/menu-state": "allow_panel_experiments",
+            "raw web experiments": "allow_raw_experiments",
+            "menu reply": "allow_menu_reply",
+            "panel register-block": "allow_register_answers",
+            "clock reply": "allow_clock_reply",
+            "RE 10 temperature report": "allow_temperature_report",
+        }
+        caps = {}
+        for profile in ("PANEL_PROFILE", "ROOM_UNIT_PROFILE"):
+            block = re.search(profile + r"\{(.*?)\};", text, re.S).group(1)
+            mapping = {}
+            for value, comment in re.findall(r"(true|false),\s*// ([^\n]+)", block):
+                for prefix, name in labels.items():
+                    if comment.startswith(prefix):
+                        mapping[name] = value == "true"
+            missing = set(labels.values()) - set(mapping)
+            assert not missing, f"{profile}: unparsed capabilities {missing}"
+            caps[profile] = mapping
+        return caps
+
+    @staticmethod
+    def _profiles():
+        return (("PANEL_PROFILE", "panel", 0x00F9),
+                ("ROOM_UNIT_PROFILE", "room_unit", 0x00FA))
+
+    def test_menu_reply_and_clock_reply_agree_with_the_schema(self):
+        caps = self._cpp_capabilities()
+        for cpp_profile, profile, address in self._profiles():
+            for key, cap in (("menu_reply", "allow_menu_reply"),
+                             ("d4_reply", "allow_clock_reply")):
+                with self.subTest(profile=profile, key=key):
+                    if caps[cpp_profile][cap]:
+                        config = nibe.CONFIG_SCHEMA(
+                            nibe_config(profile=profile, address=address, **{key: True}))
+                        self.assertTrue(config[key])
+                    else:
+                        with self.assertRaises(cv.Invalid):
+                            nibe.CONFIG_SCHEMA(
+                                nibe_config(profile=profile, address=address, **{key: True}))
+
+    def test_report_paths_agree_with_the_schema(self):
+        caps = self._cpp_capabilities()
+        for cpp_profile, profile, address in self._profiles():
+            for key in ("temp_probe", "temp_probe_volunteer"):
+                with self.subTest(profile=profile, key=key):
+                    if caps[cpp_profile]["allow_temperature_report"]:
+                        config = nibe.CONFIG_SCHEMA(
+                            nibe_config(profile=profile, address=address, **{key: True}))
+                        self.assertTrue(config[key])
+                    else:
+                        with self.assertRaises(cv.Invalid):
+                            nibe.CONFIG_SCHEMA(
+                                nibe_config(profile=profile, address=address, **{key: True}))
+
+    def test_key_controls_capability_agrees_with_the_schema(self):
+        caps = self._cpp_capabilities()
+        for cpp_profile, profile, address in self._profiles():
+            with self.subTest(profile=profile):
+                # both profiles carry the captured key grammar; the schema
+                # allows the opt-in for both (emulator role required)
+                self.assertTrue(caps[cpp_profile]["allow_key_controls"])
+                config = nibe.CONFIG_SCHEMA(
+                    nibe_config(profile=profile, address=address, key_controls=True))
+                self.assertTrue(config["key_controls"])
+
+    def test_report_setpoint_byte_agrees_with_the_schema(self):
+        caps = self._cpp_capabilities()
+        for cpp_profile, profile, address in self._profiles():
+            with self.subTest(profile=profile):
+                if caps[cpp_profile]["allow_temperature_report"]:
+                    config = nibe.CONFIG_SCHEMA(
+                        nibe_config(profile=profile, address=address,
+                                    report_setpoint_byte=0x67))
+                    self.assertEqual(config["report_setpoint_byte"], 0x67)
+                else:
+                    with self.assertRaises(cv.Invalid):
+                        nibe.CONFIG_SCHEMA(
+                            nibe_config(profile=profile, address=address,
+                                        report_setpoint_byte=0x67))
+
+
 if __name__ == "__main__":
     unittest.main()

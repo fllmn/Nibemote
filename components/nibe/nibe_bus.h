@@ -15,6 +15,7 @@
 #include "nibe_publish.h"
 #include "nibe_queries.h"
 #include "nibe_screen.h"
+#include "nibe_tx_policy.h"
 #include "nibe_tx_queue.h"
 #include "nibe_wire.h"
 
@@ -177,12 +178,10 @@ class NibeBus : public Component, public ExchangeSink, public QueryContext {
   /// the shared data[1] source for content requests, keys and reports.
   void set_request_byte(uint8_t value);
   /// Key/knob input is a separate opt-in from register/menu-state experiments.
-  void set_key_controls(bool enable) {
-    this->key_controls_ = resolve_key_controls(this->profile_, enable);
-  }
+  void set_key_controls(bool enable) { this->policy_.set_key_controls(enable); }
   void set_bus(rs485_bus::RS485Bus* bus) { this->bus_ = bus; }
   const NodeProfile& profile() const { return this->profile_; }
-  void set_menu_reply(bool enable) { this->emulator_.set_menu_reply(enable); }
+  void set_menu_reply(bool enable) { this->policy_.set_menu_reply(enable); }
 #ifdef USE_TIME
   /// D4 clock reply source: answering a 0xD4 sets the SYSTEM CLOCK — opt-in,
   /// silenced unless synced/valid.
@@ -190,7 +189,7 @@ class NibeBus : public Component, public ExchangeSink, public QueryContext {
     this->time_source_ = clock;
   }
 #endif
-  void set_d4_reply(bool enable) { this->emulator_.set_clock_reply(enable); }
+  void set_d4_reply(bool enable) { this->policy_.set_clock_reply(enable); }
   /// tail byte of the D4 clock answer (0 = auto: day-of-week; see
   /// hypotheses.md)
   void set_d4_tail(uint8_t tail) { this->emulator_.set_d4_tail(tail); }
@@ -284,7 +283,7 @@ class NibeBus : public Component, public ExchangeSink, public QueryContext {
   }
   /// RE 10 temperature report (hypotheses.md 7): config-time enable; the arm
   /// switch still gates TX.
-  void set_temp_probe(bool on) { this->emulator_.set_temp_probe(on); }
+  void set_temp_probe(bool on) { this->policy_.set_temp_probe(on); }
   /// RE 10 report-owned fields. The setpoint is also the room unit's data[1]
   /// source for content requests and key frames; panel state stays independent.
   void set_report_setpoint_byte(uint8_t value);
@@ -330,7 +329,10 @@ class NibeBus : public Component, public ExchangeSink, public QueryContext {
   /// Only the generated profile classes construct the shared engine; address
   /// and identity are fixed.
   explicit NibeBus(const NodeProfile& profile)
-      : profile_(profile), my_addr_(profile.address), emulator_(profile) {
+      : profile_(profile),
+        my_addr_(profile.address),
+        policy_(profile),
+        emulator_(profile, policy_) {
     this->parser_.set_address(profile.address);
   }
 
@@ -341,18 +343,18 @@ class NibeBus : public Component, public ExchangeSink, public QueryContext {
   }
 
   // Task-side resolved policy only; none of these helpers is ISR-reachable.
-  // The emulator module owns the resolution; these forward to it.
+  // The TxPolicy module owns the resolution; these forward to it.
   bool key_controls_enabled_() const {
-    return resolve_key_controls(this->profile_, this->key_controls_);
+    return this->policy_.key_controls_enabled();
   }
   bool menu_reply_enabled_() const {
-    return this->emulator_.menu_reply_enabled();
+    return this->policy_.menu_reply_enabled();
   }
   bool clock_reply_enabled_() const {
-    return this->emulator_.clock_reply_enabled();
+    return this->policy_.clock_reply_enabled();
   }
   bool temperature_answer_enabled_() const {
-    return this->emulator_.temperature_answer_enabled();
+    return this->policy_.temperature_answer_enabled();
   }
 
   // ---- queries (task side): the engine as a QueryContext
@@ -468,7 +470,6 @@ class NibeBus : public Component, public ExchangeSink, public QueryContext {
                                 // host builds, armed in setup()) can raise this
   uint16_t my_addr_;
   rs485_bus::RS485Bus* bus_{nullptr};
-  bool key_controls_{false};
   int log_level_{1};
 
   uint8_t register_address_{
@@ -594,6 +595,11 @@ class NibeBus : public Component, public ExchangeSink, public QueryContext {
   // EntityPublisher adapter below.
   BusObserver observer_;
   ScreenState screen_;  // what the panel shows: rows, symbol strip, knob
+
+  // TX safety policy: every capability resolution and per-request-kind gate in
+  // one module. The ISR paths never cross into it — they use emulating()
+  // directly (ADR-0001/0002).
+  TxPolicy policy_;
 
   // Own-slot emulator policy: master-push answer decisions, the cmd-0x40
   // data[1] source, the RE 10 report state, and the push-receipt ring. The

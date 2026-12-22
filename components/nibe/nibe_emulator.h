@@ -6,6 +6,7 @@
 #include "nibe_codec.h"
 #include "nibe_profile.h"
 #include "nibe_queries.h"
+#include "nibe_tx_policy.h"
 
 namespace esphome::nibe {
 
@@ -50,33 +51,16 @@ struct EmulatorDecisions {
 /// node answers to master pushes, the cmd-0x40 data[1] source, the RE 10
 /// report state, and the push-receipt ring. Task context only. The TX gate
 /// (emulating()) is evaluated by the caller and passed in, so the ISR-safe
-/// conjunction stays at the hub seam (ADR-0002); profile capabilities are
-/// resolved here with the nibe_profile.h helpers (ADR-0005).
+/// conjunction stays at the hub seam (ADR-0002); every capability question
+/// goes to the TxPolicy module (one matrix, one place).
 class NodeEmulator {
  public:
-  explicit NodeEmulator(const NodeProfile& profile) : profile_(profile) {}
+  NodeEmulator(const NodeProfile& profile, const TxPolicy& policy)
+      : profile_(profile), policy_(policy) {}
 
-  // ---- resolved config (task side) ----------------------------------------
-  void set_menu_reply(bool enable) {
-    this->menu_reply_ = resolve_menu_reply(this->profile_, enable);
-  }
-  bool menu_reply_enabled() const {
-    return resolve_menu_reply(this->profile_, this->menu_reply_);
-  }
-  void set_clock_reply(bool enable) {
-    this->d4_reply_ = resolve_clock_reply(this->profile_, enable);
-  }
-  bool clock_reply_enabled() const {
-    return resolve_clock_reply(this->profile_, this->d4_reply_);
-  }
+  // ---- clock answer parameter (not a gate; the gate is TxPolicy) -----------
   void set_d4_tail(uint8_t tail) { this->d4_tail_ = tail; }
   uint8_t d4_tail() const { return this->d4_tail_; }
-  void set_temp_probe(bool on) {
-    this->temp_probe_ = resolve_temperature_report(this->profile_, on);
-  }
-  bool temperature_answer_enabled() const {
-    return resolve_temperature_report(this->profile_, this->temp_probe_);
-  }
 
   // ---- cmd-0x40 data[1] source and the RE 10 report state ------------------
   /// Panel relay byte, or the RE 10 shared setpoint byte (commands.md).
@@ -119,7 +103,7 @@ class NodeEmulator {
   /// reads its time source only when a decision needs it.
   bool needs_clock(const FrameView& view, bool in_our_slot,
                    bool emulating) const {
-    return emulating && this->clock_reply_enabled() &&
+    return this->policy_.allow(TxRequest::CLOCK_REPLY, emulating).allowed &&
            view.sender == ADDR_VVM300 && in_our_slot && view.cmd == CMD_CLOCK;
   }
 
@@ -137,9 +121,7 @@ class NodeEmulator {
 
  private:
   const NodeProfile& profile_;
-  bool menu_reply_{false};
-  bool d4_reply_{false};
-  bool temp_probe_{false};
+  const TxPolicy& policy_;
   uint8_t d4_tail_{0x01};
   uint8_t request_byte_{0x88};  // panel-only relaid system value
   Re10ReportState report_state_{};

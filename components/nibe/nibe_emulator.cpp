@@ -14,15 +14,15 @@ EmulatorDecisions NodeEmulator::on_master_frame(const FrameView& view,
   const uint16_t sender = view.sender;
 
   // menu request 0x62: the panel answers [0x0F] (commands.md)
-  if (emulating && this->menu_reply_enabled() && sender == ADDR_VVM300 &&
-      in_our_slot && cmd == CMD_MENU2) {
+  if (this->policy_.allow(TxRequest::MENU_REPLY, emulating).allowed &&
+      sender == ADDR_VVM300 && in_our_slot && cmd == CMD_MENU2) {
     decisions.queue_menu_reply = true;
   }
 
   // clock query 0xD4: 7-byte BCD + day-of-week reply; opt-in — it sets the
   // master's clock (protocol.md)
-  if (emulating && this->clock_reply_enabled() && sender == ADDR_VVM300 &&
-      in_our_slot && cmd == CMD_CLOCK) {
+  if (this->policy_.allow(TxRequest::CLOCK_REPLY, emulating).allowed &&
+      sender == ADDR_VVM300 && in_our_slot && cmd == CMD_CLOCK) {
     if (clock == nullptr || !clock->valid) {
       decisions.clock_invalid = true;
     } else {
@@ -39,8 +39,8 @@ EmulatorDecisions NodeEmulator::on_master_frame(const FrameView& view,
   // Answer in-window the way the real panel does: the delayed reply becomes
   // ENQ and the grant delivers this frame.
   bool answered = false;
-  if (in_our_slot && emulating && this->profile_.allow_register_answers &&
-      sender == ADDR_VVM300 && cmd == CMD_REG_READ) {
+  if (this->policy_.allow(TxRequest::REGISTER_ANSWER, emulating).allowed &&
+      in_our_slot && sender == ADDR_VVM300 && cmd == CMD_REG_READ) {
     uint8_t reg = 0;
     uint8_t value = 0;
     if (parse_register_request(view, &reg) &&
@@ -61,9 +61,9 @@ EmulatorDecisions NodeEmulator::on_master_frame(const FrameView& view,
   // in-window answer — the receipt slot ENQs and the grant delivers this
   // report frame. Both report paths share the empirical LOWER-BRANCH encoder;
   // invalid/out-of-range temperatures get no answer.
-  if (!answered && in_our_slot && emulating &&
-      this->temperature_answer_enabled() && sender == ADDR_VVM300 &&
-      cmd == CMD_ONE_SHOT_33) {
+  if (!answered &&
+      this->policy_.allow(TxRequest::TEMP_REPORT, emulating).allowed &&
+      in_our_slot && sender == ADDR_VVM300 && cmd == CMD_ONE_SHOT_33) {
     uint8_t data[4];
     if (re10_encode_report(this->report_state_.temp_tenths,
                            this->report_state_.id,
@@ -82,7 +82,8 @@ EmulatorDecisions NodeEmulator::on_master_frame(const FrameView& view,
   }
 
   // a valid frame in our slot is receipt-ACKed late, when quiet (protocol.md)
-  if (in_our_slot && emulating) {
+  if (in_our_slot &&
+      this->policy_.allow(TxRequest::PUSH_RECEIPT, emulating).allowed) {
     const uint8_t write_idx = this->push_ack_write_idx_;
     if ((uint8_t)(write_idx - this->push_ack_read_idx_) < 4) {
       this->push_acks_[write_idx % 4] = ts;
@@ -99,7 +100,8 @@ NodeEmulator::PushAck NodeEmulator::push_ack_tick(uint32_t now_us,
                                                   uint32_t rx_silence_us,
                                                   bool emulating,
                                                   bool answer_pending) {
-  if (!emulating) return PushAck::NONE;
+  if (!this->policy_.allow(TxRequest::PUSH_RECEIPT, emulating).allowed)
+    return PushAck::NONE;
   const uint8_t read_idx = this->push_ack_read_idx_;
   if ((uint8_t)(this->push_ack_write_idx_ - read_idx) == 0)
     return PushAck::NONE;

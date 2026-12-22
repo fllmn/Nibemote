@@ -26,7 +26,8 @@ DisplaySnapshot NibeBus::display_snapshot_() {
   // Both nodes have the same physical button bank. The selected firmware
   // profile supplies knob semantics; raw experiments remain a separate gate.
   snapshot.allow_key_controls = this->key_controls_enabled_();
-  snapshot.allow_raw_experiments = this->profile_.allow_raw_experiments;
+  snapshot.allow_raw_experiments =
+      this->policy_.capability_for(TxRequest::RAW_FRAME);
   return snapshot;
 }
 
@@ -77,7 +78,7 @@ void NibeBus::web_handle_action_(const std::string& action) {
 /// `?k=frame&hex=..` appends the XOR-8; `?k=raw&hex=..` sends the bytes
 /// verbatim (checksum experiments).
 void NibeBus::web_handle_raw_(const std::string& hex_text, bool add_checksum) {
-  if (!this->profile_.allow_raw_experiments) {
+  if (!this->policy_.capability_for(TxRequest::RAW_FRAME)) {
     ESP_LOGW(TAG, "profile %s has no raw-frame experiment path",
              this->profile_.name);
     return;
