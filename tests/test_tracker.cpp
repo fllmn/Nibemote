@@ -236,8 +236,8 @@ void scenario_our_slot_flag() {
   for (size_t i = 0; i < stream.size(); i++) {
     run.sink.index = i;
     const uint32_t ts = (uint32_t)(i * 700);
-    parser.feed(
-        WireRecord{ts, stream[i].byte, (uint8_t)(stream[i].marked ? WRF_MARKED : 0)});
+    parser.feed(WireRecord{ts, stream[i].byte,
+                           (uint8_t)(stream[i].marked ? WRF_MARKED : 0)});
     run.tracker.track_byte(stream[i].byte, ts, stream[i].marked,
                            run.tracker_hooks);
     run.states.push_back(run.tracker.state());
@@ -347,8 +347,8 @@ void scenario_gap_resync() {
   size_t index = 0;
   for (const Byte& b : first) {
     run.sink.index = index;
-    parser.feed(
-        WireRecord{(uint32_t)(index * 700), b.byte, (uint8_t)(b.marked ? WRF_MARKED : 0)});
+    parser.feed(WireRecord{(uint32_t)(index * 700), b.byte,
+                           (uint8_t)(b.marked ? WRF_MARKED : 0)});
     run.tracker.track_byte(b.byte, (uint32_t)(index * 700), b.marked,
                            run.tracker_hooks);
     run.states.push_back(run.tracker.state());
@@ -363,8 +363,8 @@ void scenario_gap_resync() {
   index++;
   for (const Byte& b : second) {
     run.sink.index = index;
-    parser.feed(
-        WireRecord{(uint32_t)(index * 700), b.byte, (uint8_t)(b.marked ? WRF_MARKED : 0)});
+    parser.feed(WireRecord{(uint32_t)(index * 700), b.byte,
+                           (uint8_t)(b.marked ? WRF_MARKED : 0)});
     run.tracker.track_byte(b.byte, (uint32_t)(index * 700), b.marked,
                            run.tracker_hooks);
     run.states.push_back(run.tracker.state());
