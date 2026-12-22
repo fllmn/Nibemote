@@ -207,7 +207,7 @@ void describe_symbol_state(uint32_t flags, char* output, size_t length) {
   }
 }
 
-bool f2025_word(const FrameView& frame, uint8_t index, int16_t* raw) {
+bool f20xx_word(const FrameView& frame, uint8_t index, int16_t* raw) {
   size_t byte_offset = static_cast<size_t>(index) * 2;
   if (raw == nullptr || frame.data == nullptr || byte_offset + 2 > frame.len) {
     return false;
@@ -273,7 +273,7 @@ bool re10_encode_report(int16_t celsius_tenths, uint8_t id, uint8_t relay,
   return true;
 }
 
-bool f2025_register(const FrameView& frame, uint8_t offset, bool is_signed,
+bool f20xx_register(const FrameView& frame, uint8_t offset, bool is_signed,
                     float scale, float* value) {
   if (value == nullptr || frame.data == nullptr ||
       static_cast<size_t>(offset) + 2 > frame.len) {

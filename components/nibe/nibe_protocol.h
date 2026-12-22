@@ -23,7 +23,9 @@ static constexpr uint16_t ADDR_PANEL = 0x00F9;      // default display panel
 static constexpr uint16_t ADDR_ROOM_UNIT = 0x00FA;  // Nibe RE 10 room unit
 static constexpr uint16_t ADDR_RELAY = 0x00F5;
 static constexpr uint16_t ADDR_ACCESSORY = 0x00F1;
-static constexpr uint16_t ADDR_F2025 = 0x41C9;
+static constexpr uint16_t ADDR_HEAT_PUMP = 0x41C9;  // heat pump slot; address and
+// cmd 0x65/0x71 layouts observed on an F2025 — other F20xx units unverified
+// (docs/hypotheses.md, cross-unit verification)
 
 // panel -> master frames, cmd 0x40, data [b0, b1, 00, 00] (commands.md)
 static constexpr uint8_t CMD_KEY = 0x40;
@@ -50,11 +52,11 @@ static constexpr uint8_t CMD_KEEPALIVE = 0xFF;  // empty keepalive frame
 // (protocol.md "The clock")
 static constexpr uint8_t CMD_CLOCK = 0xD4;
 
-// F2025 sensor block: empty push, 19-byte answer (9 LE s16 words + pad) — word
+// F20xx sensor block: empty push, 19-byte answer (9 LE s16 words + pad) — word
 // map: commands.md
 static constexpr uint8_t CMD_SENSOR = 0x65;
 
-// F2025 status block: len-0 push, 16-byte answer, byte-packed (offset map:
+// F20xx status block: len-0 push, 16-byte answer, byte-packed (offset map:
 // commands.md)
 static constexpr uint8_t CMD_STATUS = 0x71;
 

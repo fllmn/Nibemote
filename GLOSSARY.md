@@ -19,6 +19,12 @@ The Nibe RE 10 on address 0x00FA: the same display hardware as the panel, but di
 a wired temperature sensor and a reduced function set.
 _Avoid_: second display, remote panel, extra panel
 
+**F20xx**:
+The Nibe heat-pump unit family the VVM300 supports (F2025, F2030, F2040, …) — "the heat pump" on
+the bus, address 0x41C9. This repo's wire evidence (the address, the cmd 0x65 word layout, the
+cmd 0x71 status block) comes from one F2025; other family units are unverified (docs/hypotheses.md).
+_Avoid_: assuming one unit's address or layout covers the whole family
+
 **Node profile**:
 The identity and firmware behavior associated with one kind of emulated node: the panel or the
 room unit. It does not select different display hardware or define which other nodes the sniffer

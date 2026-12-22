@@ -1,4 +1,4 @@
-# Nibe VVM300/F2025 internal bus
+# Nibe VVM300/F20xx internal bus
 
 A polled master/slave protocol on RS485 half duplex, 19200 baud. Wire chars
 carry 8 data bits plus a 9th marking bit (address-marked, MDB style): poll,
@@ -17,7 +17,7 @@ marking table: [hypotheses.md](hypotheses.md).
 | 0x00F5 | relay board |
 | 0x00F1 | accessory |
 | 0x00FA | RE 10 room unit — panel-identical display hardware + wired temp sensor |
-| 0x41C9 | F2025 heat pump |
+| 0x41C9 | F20xx heat pump |
 
 ## Grammar
 

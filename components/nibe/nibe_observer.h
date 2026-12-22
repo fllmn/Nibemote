@@ -10,22 +10,22 @@ namespace esphome::nibe {
 
 /// CMD_SENSOR carries nine little-endian words followed by a pad byte
 /// (docs/commands.md).
-static constexpr size_t F2025_WORD_COUNT = 9;
+static constexpr size_t F20XX_WORD_COUNT = 9;
 
 /// Task-side decode results passed from the observer to entity/log adapters.
 /// This type deliberately has no transport, profile, or ESPHome dependencies.
 struct BusObservation {
-  bool f2025_frame{false};
-  bool f2025_sensor{false};
-  std::array<int16_t, F2025_WORD_COUNT> f2025_words{};
-  std::array<bool, F2025_WORD_COUNT> f2025_word_valid{};
+  bool f20xx_frame{false};
+  bool f20xx_sensor{false};
+  std::array<int16_t, F20XX_WORD_COUNT> f20xx_words{};
+  std::array<bool, F20XX_WORD_COUNT> f20xx_word_valid{};
 
   bool register_answer{false};
   uint8_t register_number{0};
 
   /// Read one decoded word. False when the source frame did not contain that
   /// word.
-  bool f2025_word(uint8_t index, int16_t* raw) const;
+  bool f20xx_word(uint8_t index, int16_t* raw) const;
 };
 
 /// Always-on, task-side observation of foreign-node traffic.

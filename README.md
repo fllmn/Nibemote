@@ -1,4 +1,4 @@
-# Nibemote — Nibe VVM300/F2025 display replacement (ESPHome)
+# Nibemote — Nibe VVM300/F20xx display replacement (ESPHome)
 
 A Waveshare ESP32-S3-Relay-1CH replaces the VVM300's display card (bus address
 `0x00F9`) on the pump's internal RS485 bus — 19200 baud, Nibe 9-bit legacy
@@ -15,8 +15,8 @@ command meaning and policy run in the task, where they are plain C++ and testabl
 The previous attempt (../nibemote) did byte capture from the main loop and bus
 chaos ensued; this design is the fix.
 
-Validated live against a VVM300 + F2025: rows, menu navigation, knob (heating
-curve), clock answer, F2025 telemetry sensors.
+Validated live against a VVM300 + F2025 (one F20xx family unit): rows, menu navigation, knob (heating
+curve), clock answer, F20xx telemetry sensors.
 
 ![Web based control panel](docs/images/screenshot.png)
 

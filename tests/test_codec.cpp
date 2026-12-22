@@ -53,19 +53,19 @@ int main() {
     CHECK((uint8_t)utf8[0] == 0xC3 && (uint8_t)utf8[1] == 0xBF);
   }
 
-  // --- F2025 sensor block: 19 bytes, signed LE words ---
+  // --- F20xx sensor block: 19 bytes, signed LE words ---
   {
     const uint8_t block[19] = {0xBA, 0xFF, 0x0A, 0x00, 0x64, 0x00, 0x11,
                                0x00, 0x74, 0x01, 0x00, 0x40, 0x00, 0x00,
                                0x01, 0x80, 0xA0, 0x01, 0x20};
-    FrameView frame{CMD_SENSOR, ADDR_F2025, block, sizeof(block)};
+    FrameView frame{CMD_SENSOR, ADDR_HEAT_PUMP, block, sizeof(block)};
     int16_t word = 0;
-    CHECK(f2025_word(frame, 0, &word) && word == -70);  // 0xFFBA
-    CHECK(f2025_word(frame, 1, &word) && word == 10);
-    CHECK(f2025_word(frame, 2, &word) && word == 100);
-    CHECK(f2025_word(frame, 4, &word) && word == 372);  // 0x0174
-    CHECK(f2025_word(frame, 8, &word));   // last complete word: bytes 16..17
-    CHECK(!f2025_word(frame, 9, &word));  // past the 18 payload bytes
+    CHECK(f20xx_word(frame, 0, &word) && word == -70);  // 0xFFBA
+    CHECK(f20xx_word(frame, 1, &word) && word == 10);
+    CHECK(f20xx_word(frame, 2, &word) && word == 100);
+    CHECK(f20xx_word(frame, 4, &word) && word == 372);  // 0x0174
+    CHECK(f20xx_word(frame, 8, &word));   // last complete word: bytes 16..17
+    CHECK(!f20xx_word(frame, 9, &word));  // past the 18 payload bytes
     CHECK(celsius_from_tenths(-70) == -7.0f);
     CHECK(celsius_from_tenths(372) == 37.2f);
   }
@@ -122,16 +122,16 @@ int main() {
     }
   }
 
-  // --- generic F2025 register: signed/unsigned, scale, bounds ---
+  // --- generic F20xx register: signed/unsigned, scale, bounds ---
   {
     const uint8_t block[4] = {0x9C, 0xFF, 0x2C, 0x01};
-    FrameView frame{CMD_STATUS, ADDR_F2025, block, sizeof(block)};
+    FrameView frame{CMD_STATUS, ADDR_HEAT_PUMP, block, sizeof(block)};
     float value = 0;
-    CHECK(f2025_register(frame, 0, true, 1.0f, &value) && value == -100.0f);
-    CHECK(f2025_register(frame, 0, false, 1.0f, &value) && value == 65436.0f);
-    CHECK(f2025_register(frame, 2, true, 0.5f, &value) &&
+    CHECK(f20xx_register(frame, 0, true, 1.0f, &value) && value == -100.0f);
+    CHECK(f20xx_register(frame, 0, false, 1.0f, &value) && value == 65436.0f);
+    CHECK(f20xx_register(frame, 2, true, 0.5f, &value) &&
           value == 150.0f);                                // 300 * 0.5
-    CHECK(!f2025_register(frame, 3, true, 1.0f, &value));  // needs two bytes
+    CHECK(!f20xx_register(frame, 3, true, 1.0f, &value));  // needs two bytes
   }
 
   // --- register request `05 <reg>` ---
@@ -166,23 +166,23 @@ int main() {
   // node ---
   {
     const uint8_t answer_payload[1] = {0x00};
-    FrameView answer{CMD_REG_READ, ADDR_F2025, answer_payload,
+    FrameView answer{CMD_REG_READ, ADDR_HEAT_PUMP, answer_payload,
                      sizeof(answer_payload)};
     RegisterPairing pairing;
     uint8_t register_number = 0;
 
-    pairing.request(0x11, ADDR_F2025);
-    pairing.poll(ADDR_F2025);  // the node's next turn is its answer's exchange
+    pairing.request(0x11, ADDR_HEAT_PUMP);
+    pairing.poll(ADDR_HEAT_PUMP);  // the node's next turn is its answer's exchange
     CHECK(pairing.answer(answer, &register_number) && register_number == 0x11);
     pairing.clear();
     CHECK(!pairing.answer(answer,
                           &register_number));  // consumed after one answer
 
-    pairing.request(0x22, ADDR_F2025);
+    pairing.request(0x22, ADDR_HEAT_PUMP);
     pairing.poll(ADDR_RELAY);  // master moved on
     CHECK(!pairing.answer(answer, &register_number));
 
-    pairing.request(0x33, ADDR_F2025);
+    pairing.request(0x33, ADDR_HEAT_PUMP);
     FrameView other_node_frame{CMD_REG_READ, ADDR_RELAY, answer_payload,
                                sizeof(answer_payload)};
     CHECK(
@@ -190,11 +190,11 @@ int main() {
                         &register_number));  // another node is not this answer
 
     pairing.clear();
-    pairing.request(0x44, ADDR_F2025);
-    FrameView wrong_command_frame{CMD_STATUS, ADDR_F2025, answer_payload,
+    pairing.request(0x44, ADDR_HEAT_PUMP);
+    FrameView wrong_command_frame{CMD_STATUS, ADDR_HEAT_PUMP, answer_payload,
                                   sizeof(answer_payload)};
     CHECK(!pairing.answer(wrong_command_frame, &register_number));
-    CHECK(is_register_answer(answer, ADDR_F2025));
+    CHECK(is_register_answer(answer, ADDR_HEAT_PUMP));
     CHECK(!is_register_answer(answer, ADDR_RELAY));
   }
 

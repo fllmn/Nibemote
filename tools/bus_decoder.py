@@ -7,10 +7,10 @@ Ingests sniffer/monitor captures (any era: log lines of the form
   1. inventory — per (sender, cmd): frame count, lengths, how many distinct
      payloads, byte-position volatility (which bytes are static vs live),
      sample payloads. Known decodes from docs/commands.md are annotated
-     (display rows rendered as text, F2025 sensor words as LE s16).
-  2. sensor timeline — F2025 word blocks (cmd 0x65) decoded over time.
+     (display rows rendered as text, F20xx sensor words as LE s16).
+  2. sensor timeline — F20xx word blocks (cmd 0x65) decoded over time.
   3. correlation — the display's row 2 (Varmvattentemperatur) as a number,
-     joined against the temporally closest F2025 word block, so eyeballing
+     joined against the temporally closest F20xx word block, so eyeballing
      which register tracks the displayed value is immediate.
 
 Usage:
@@ -39,9 +39,9 @@ CMD_NOTES = {
     0x55: "relay board push (00F5)",
     0x62: "menu request (-> reply 0F)",
     0x63: "menu-ish (0F seen)",
-    0x65: "F2025 sensor block: LE s16 pairs, value/10 = unit ('C read)",
-    0x71: "F2025 status request/answer pair",
-    0x72: "F2025 pair (req `05 11` -> `.. 00`)",
+    0x65: "F20xx sensor block: LE s16 pairs, value/10 = unit ('C read)",
+    0x71: "F20xx status request/answer pair",
+    0x72: "F20xx pair (req `05 11` -> `.. 00`)",
     0xD4: "clock query/report: BCD yy mm dd hh mm ss + tail",
     0xFF: "keepalive (empty)",
     0xA1: "F1 accessory answer (len 1)",
@@ -54,7 +54,7 @@ NODE_NOTES = {
     0x00F9: "display card (panel / us)",
     0x00F5: "relay board",
     0x00F1: "accessory (polled)",
-    0x41C9: "F2025 heat pump",
+    0x41C9: "F20xx heat pump",
 }
 
 ROW_CMDS = {0x50, 0x51, 0x52, 0x53}
@@ -195,7 +195,7 @@ def inventory(frames: list) -> None:
 
 def correlate(frames: list, window: float = 8.0) -> None:
     """row 2 (the display's primary value, e.g. HW temp '  48.2°C') against the
-    temporally closest F2025 sensor block (cmd 0x65 from 41C9)"""
+    temporally closest F20xx sensor block (cmd 0x65 from 41C9)"""
     rows = []
     sensors = []
     for f in frames:
@@ -207,13 +207,13 @@ def correlate(frames: list, window: float = 8.0) -> None:
         elif f.sender == 0x41C9 and f.cmd == 0x65 and len(f.data) >= 10:
             sensors.append((f.t_seconds, s16_words(f.data)))
     if not rows or not sensors:
-        print("\n(no row-2 frames or F2025 sensor blocks — nothing to correlate)")
+        print("\n(no row-2 frames or F20xx sensor blocks — nothing to correlate)")
         return
 
     print("\n" + "=" * 78)
-    print("CORRELATION — display row 2 value  vs  nearest F2025 0x65 words (<= +%ds)" % window)
+    print("CORRELATION — display row 2 value  vs  nearest F20xx 0x65 words (<= +%ds)" % window)
     print("=" * 78)
-    print(f"{'time':>10}  {'row2':>7}  word_idx: value/idx of the F2025 block")
+    print(f"{'time':>10}  {'row2':>7}  word_idx: value/idx of the F20xx block")
     for rt, val, text in rows:
         best = min(sensors, key=lambda s: abs(s[0] - rt))
         if abs(best[0] - rt) > window:
@@ -222,7 +222,7 @@ def correlate(frames: list, window: float = 8.0) -> None:
         cands = " ".join(f"[{i}]={w}" for i, w in enumerate(words))
         print(f"{fmt_hms(rt):>10}  {val:6.1f}°  {cands}")
     print("\nhint: the register that tracks row2's value (also check /10 and "
-          "sign; docs say words are value/10 in 'C for the F2025 block)")
+          "sign; docs say words are value/10 in 'C for the F20xx block)")
 
 
 def main(argv):

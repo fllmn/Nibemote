@@ -3,7 +3,7 @@
 ```
 ┌─────────────────────────────────────────────────────────────────────┐
 │ ESPHome entity layer                                                │
-│   text_sensor (rows, key, F2025 hex)   sensor (values, counters)     │
+│   text_sensor (rows, key, F20xx hex)   sensor (values, counters)     │
 │   button (keys, re-announce, read register, 0x32 query)   number     │
 │   binary_sensor (polled) — plain HA entities over the sink lists     │
 ├─────────────────────────────────────────────────────────────────────┤
@@ -77,7 +77,7 @@ list in `tools/iram_audit.py`; `make gate` fails if a listed symbol lands in fla
 ## Observation and emulation are independent
 
 The **bus observer** is not an unactivated panel or room-unit emulator. It consumes captured
-traffic from the other bus nodes — the VVM300 master, F2025 heat pump, relay board, accessory,
+traffic from the other bus nodes — the VVM300 master, F20xx heat pump, relay board, accessory,
 and physical display nodes — and decodes them independently of the selected profile, role, and
 arm state. The selected profile's own-slot display handling is a separate concern: it describes
 the node this firmware may emulate, not the scope of sniffing.
@@ -94,7 +94,7 @@ is one of three TX factors, not a gate on observation:
 A passive build (`role: passive`, `active: false`) cannot transmit at all:
 `send_burst` refuses at the transport, independently of the arm switch.
 
-**Implementation status:** foreign-node F2025 snapshots and passive register pairing live in
+**Implementation status:** foreign-node F20xx snapshots and passive register pairing live in
 the task-side `BusObserver` module (`nibe_observer.h/.cpp`). The own-slot answer policy lives in
 the `NodeEmulator` module (`nibe_emulator.h/.cpp`): master-push answer decisions, the cmd-0x40
 data[1] source, the RE 10 report state and the push-receipt ring — the hub evaluates the TX gate,

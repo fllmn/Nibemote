@@ -22,9 +22,9 @@
 
 namespace esphome::nibe {
 
-/// Generic F2025 answer register: u16/s16 LE at byte `offset` of cmd's answer,
+/// Generic F20xx answer register: u16/s16 LE at byte `offset` of cmd's answer,
 /// times `scale` (docs/commands.md).
-struct F2025RegSpec {
+struct F20xxRegSpec {
   uint8_t cmd;
   uint8_t offset;
   float scale;
@@ -69,24 +69,24 @@ class EntityPublisher {
   }
   /// Raw 16-bit sensor-block word as hex ("0x3400") — for non-thermal words
   /// that /10-°C rendering cannot carry.
-  void attach_f2025_word_hex(uint8_t word_index,
+  void attach_f20xx_word_hex(uint8_t word_index,
                              text_sensor::TextSensor* sink) {
-    this->f2025_word_hex_sinks_.push_back({word_index, sink});
+    this->f20xx_word_hex_sinks_.push_back({word_index, sink});
   }
-  /// Raw data bytes (hex) of the F2025's answer to cmd N — delivered to the
+  /// Raw data bytes (hex) of the F20xx's answer to cmd N — delivered to the
   /// decoding watch.
-  void attach_f2025_frame_hex(uint8_t cmd, text_sensor::TextSensor* sink) {
-    this->f2025_frame_hex_sinks_.push_back({cmd, sink});
+  void attach_f20xx_frame_hex(uint8_t cmd, text_sensor::TextSensor* sink) {
+    this->f20xx_frame_hex_sinks_.push_back({cmd, sink});
   }
 #endif
 #ifdef USE_SENSOR
   void attach_counter(uint8_t counter_index, sensor::Sensor* sink) {
     this->counter_sinks_.push_back({counter_index, sink});
   }
-  void attach_f2025_register(uint8_t cmd, uint8_t offset, float scale,
+  void attach_f20xx_register(uint8_t cmd, uint8_t offset, float scale,
                              bool is_signed, sensor::Sensor* sink) {
-    this->f2025_reg_sinks_.push_back(
-        {F2025RegSpec{cmd, offset, scale, is_signed}, sink});
+    this->f20xx_reg_sinks_.push_back(
+        {F20xxRegSpec{cmd, offset, scale, is_signed}, sink});
   }
   void attach_gap_sensor(sensor::Sensor* sink) { this->gap_sink_ = sink; }
 #endif
@@ -108,7 +108,7 @@ class EntityPublisher {
   void publish_screen_row(uint8_t row, const ScreenState& screen,
                           const char* row1_hex);
 
-  /// A foreign-node observation: F2025 sensor words as hex, then the generic
+  /// A foreign-node observation: F20xx sensor words as hex, then the generic
   /// answer registers, then the raw answer hex for the decoding watch.
   void publish_observation(const FrameView& view,
                            const BusObservation& observation,
@@ -134,13 +134,13 @@ class EntityPublisher {
   text_sensor::TextSensor* key_name_sink_{nullptr};
   text_sensor::TextSensor* compressor_state_sink_{nullptr};
   std::vector<std::pair<uint8_t, text_sensor::TextSensor*>>
-      f2025_word_hex_sinks_{};
+      f20xx_word_hex_sinks_{};
   std::vector<std::pair<uint8_t, text_sensor::TextSensor*>>
-      f2025_frame_hex_sinks_{};
+      f20xx_frame_hex_sinks_{};
 #endif
 #ifdef USE_SENSOR
   std::vector<std::pair<uint8_t, sensor::Sensor*>> counter_sinks_;
-  std::vector<std::pair<F2025RegSpec, sensor::Sensor*>> f2025_reg_sinks_{};
+  std::vector<std::pair<F20xxRegSpec, sensor::Sensor*>> f20xx_reg_sinks_{};
   sensor::Sensor* gap_sink_{nullptr};
 #endif
 #ifdef USE_BINARY_SENSOR

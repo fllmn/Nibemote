@@ -45,7 +45,7 @@ void test_menu_reply_matrix() {
              .queue_menu_reply);  // unarmed: the TX gate refuses
   CHECK(!panel.emulator.on_master_frame(menu, false, true, nullptr, 0)
              .queue_menu_reply);  // not our slot
-  const FrameView other_sender{CMD_MENU2, ADDR_F2025, NO_PAYLOAD, 0};
+  const FrameView other_sender{CMD_MENU2, ADDR_HEAT_PUMP, NO_PAYLOAD, 0};
   CHECK(!panel.emulator.on_master_frame(other_sender, true, true, nullptr, 0)
              .queue_menu_reply);
   const FrameView other_cmd = master_frame(CMD_KEEPALIVE);

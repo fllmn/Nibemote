@@ -10,7 +10,7 @@ DEPENDENCIES = ["nibe", "sensor"]
 
 CONF_COUNTER = "counter"
 CONF_LAST_GAP_MS = "last_gap_ms"
-CONF_F2025_REGISTER = "f2025_register"
+CONF_F20XX_REGISTER = "f20xx_register"
 CONF_CMD = "cmd"
 CONF_OFFSET = "offset"
 CONF_SCALE = "scale"
@@ -30,10 +30,10 @@ COUNTERS = {
 }
 
 def _validate(config):
-    picked = [k for k in (CONF_COUNTER, CONF_LAST_GAP_MS, CONF_F2025_REGISTER) if k in config]
+    picked = [k for k in (CONF_COUNTER, CONF_LAST_GAP_MS, CONF_F20XX_REGISTER) if k in config]
     if len(picked) != 1:
         raise cv.Invalid(f"specify exactly one of counter, last_gap_ms, "
-                         f"f2025_register (got {picked})")
+                         f"f20xx_register (got {picked})")
     return config
 
 CONFIG_SCHEMA = cv.All(
@@ -44,10 +44,10 @@ CONFIG_SCHEMA = cv.All(
             cv.Optional(CONF_COUNTER): cv.one_of(*COUNTERS, lower=True),
             # length of the last RX silence (calibrate gap_symbols against it)
             cv.Optional(CONF_LAST_GAP_MS): cv.boolean,
-            # generic F2025 register: u16/s16 LE at a byte offset of cmd's answer, times scale (commands.md)
-            cv.Optional(CONF_F2025_REGISTER): cv.Schema(
+            # generic F20xx register: u16/s16 LE at a byte offset of cmd's answer, times scale (commands.md)
+            cv.Optional(CONF_F20XX_REGISTER): cv.Schema(
                 {
-                    # F2025 answer command carrying the field (0x65, 0x71, ...)
+                    # F20xx answer command carrying the field (0x65, 0x71, ...)
                     cv.Required(CONF_CMD): cv.int_range(min=0, max=255),
                     # byte offset of the u16 LE field inside that answer
                     cv.Required(CONF_OFFSET): cv.int_range(min=0, max=253),
@@ -68,9 +68,9 @@ async def to_code(config):
     hub = await cg.get_variable(config[CONF_NIBE_ID])
     if CONF_COUNTER in config:
         cg.add(hub.attach_counter(COUNTERS[config[CONF_COUNTER]], var))
-    elif CONF_F2025_REGISTER in config:
-        reg = config[CONF_F2025_REGISTER]
-        cg.add(hub.attach_f2025_register(reg[CONF_CMD], reg[CONF_OFFSET],
+    elif CONF_F20XX_REGISTER in config:
+        reg = config[CONF_F20XX_REGISTER]
+        cg.add(hub.attach_f20xx_register(reg[CONF_CMD], reg[CONF_OFFSET],
                                          reg[CONF_SCALE], reg[CONF_SIGNED], var))
     elif CONF_LAST_GAP_MS in config:
         cg.add(hub.attach_gap_sensor(var))

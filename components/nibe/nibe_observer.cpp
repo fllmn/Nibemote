@@ -2,12 +2,12 @@
 
 namespace esphome::nibe {
 
-bool BusObservation::f2025_word(uint8_t index, int16_t* raw) const {
-  if (raw == nullptr || index >= this->f2025_words.size() ||
-      !this->f2025_word_valid[index]) {
+bool BusObservation::f20xx_word(uint8_t index, int16_t* raw) const {
+  if (raw == nullptr || index >= this->f20xx_words.size() ||
+      !this->f20xx_word_valid[index]) {
     return false;
   }
-  *raw = this->f2025_words[index];
+  *raw = this->f20xx_words[index];
   return true;
 }
 
@@ -17,18 +17,18 @@ void BusObserver::on_poll(uint16_t polled_address) {
 
 BusObservation BusObserver::observe(const FrameView& frame) const {
   BusObservation observation;
-  observation.f2025_frame = frame.sender == ADDR_F2025;
-  if (!observation.f2025_frame) {
+  observation.f20xx_frame = frame.sender == ADDR_HEAT_PUMP;
+  if (!observation.f20xx_frame) {
     return observation;
   }
 
-  observation.f2025_sensor = frame.cmd == CMD_SENSOR;
-  if (observation.f2025_sensor) {
-    for (size_t word_index = 0; word_index < observation.f2025_words.size();
+  observation.f20xx_sensor = frame.cmd == CMD_SENSOR;
+  if (observation.f20xx_sensor) {
+    for (size_t word_index = 0; word_index < observation.f20xx_words.size();
          word_index++) {
-      observation.f2025_word_valid[word_index] =
-          f2025_word(frame, static_cast<uint8_t>(word_index),
-                     &observation.f2025_words[word_index]);
+      observation.f20xx_word_valid[word_index] =
+          f20xx_word(frame, static_cast<uint8_t>(word_index),
+                     &observation.f20xx_words[word_index]);
     }
   }
   return observation;

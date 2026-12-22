@@ -77,9 +77,9 @@ void test_observation_routing_and_order() {
   EntityPublisher publisher;
   TextSensor word0_hex, frame_hex;
   Sensor reg;
-  publisher.attach_f2025_word_hex(0, &word0_hex);
-  publisher.attach_f2025_frame_hex(CMD_SENSOR, &frame_hex);
-  publisher.attach_f2025_register(CMD_STATUS, 0, 1.0f, false, &reg);
+  publisher.attach_f20xx_word_hex(0, &word0_hex);
+  publisher.attach_f20xx_frame_hex(CMD_SENSOR, &frame_hex);
+  publisher.attach_f20xx_register(CMD_STATUS, 0, 1.0f, false, &reg);
 
   BusObserver observer;
 
@@ -87,9 +87,9 @@ void test_observation_routing_and_order() {
   const uint8_t block[19] = {0xBA, 0xFF, 0x0A, 0x00, 0x64, 0x00, 0x11,
                              0x00, 0x74, 0x01, 0x00, 0x40, 0x00, 0x00,
                              0x01, 0x80, 0xA0, 0x01, 0x20};
-  const FrameView sensor_frame{CMD_SENSOR, ADDR_F2025, block, sizeof(block)};
+  const FrameView sensor_frame{CMD_SENSOR, ADDR_HEAT_PUMP, block, sizeof(block)};
   const BusObservation sensor_obs = observer.observe(sensor_frame);
-  CHECK(sensor_obs.f2025_sensor);
+  CHECK(sensor_obs.f20xx_sensor);
 
   esphome::publish_log().clear();
   publisher.publish_observation(sensor_frame, sensor_obs, "BA FF 0A");
@@ -100,10 +100,10 @@ void test_observation_routing_and_order() {
   // status answer: the generic register decodes, the sensor-word sink stays
   // quiet, the frame-hex sink only fires for its own cmd
   const uint8_t status_data[2] = {0x01, 0x00};
-  const FrameView status_frame{CMD_STATUS, ADDR_F2025, status_data,
+  const FrameView status_frame{CMD_STATUS, ADDR_HEAT_PUMP, status_data,
                                sizeof(status_data)};
   const BusObservation status_obs = observer.observe(status_frame);
-  CHECK(status_obs.f2025_frame && !status_obs.f2025_sensor);
+  CHECK(status_obs.f20xx_frame && !status_obs.f20xx_sensor);
 
   esphome::publish_log().clear();
   publisher.publish_observation(status_frame, status_obs, "01 00");
@@ -121,14 +121,14 @@ void test_observation_routing_and_order() {
 void test_observation_order_words_before_hex() {
   EntityPublisher publisher;
   TextSensor word0_hex, frame_hex;
-  publisher.attach_f2025_word_hex(0, &word0_hex);
-  publisher.attach_f2025_frame_hex(CMD_SENSOR, &frame_hex);
+  publisher.attach_f20xx_word_hex(0, &word0_hex);
+  publisher.attach_f20xx_frame_hex(CMD_SENSOR, &frame_hex);
 
   BusObserver observer;
   const uint8_t block[19] = {0xBA, 0xFF, 0x0A, 0x00, 0x64, 0x00, 0x11,
                              0x00, 0x74, 0x01, 0x00, 0x40, 0x00, 0x00,
                              0x01, 0x80, 0xA0, 0x01, 0x20};
-  const FrameView frame{CMD_SENSOR, ADDR_F2025, block, sizeof(block)};
+  const FrameView frame{CMD_SENSOR, ADDR_HEAT_PUMP, block, sizeof(block)};
   const BusObservation observation = observer.observe(frame);
 
   esphome::publish_log().clear();
@@ -201,7 +201,7 @@ void test_no_sinks_is_a_no_op() {
   const uint8_t strip[3] = {0x80, 0x00, 0x00};
   screen.set_symbols(strip, sizeof(strip));
   const uint8_t block[2] = {0x01, 0x00};
-  const FrameView frame{CMD_STATUS, ADDR_F2025, block, sizeof(block)};
+  const FrameView frame{CMD_STATUS, ADDR_HEAT_PUMP, block, sizeof(block)};
   BusObserver observer;
   const BusObservation observation = observer.observe(frame);
   SummarySnapshot summary;

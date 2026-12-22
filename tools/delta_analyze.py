@@ -9,7 +9,7 @@ frame -> ctrl 06 -> ctrl 03 chain we record, classified by the frame's sender:
   00F9 (granted display frame; the 06 is the MASTER's receipt) -> the 03 is
        the DISPUTED byte: master burst would be ~1 byte time (~520 us), a
        panel-sent close would show the panel's turnaround instead
-  41C9 (granted F2025 frame) -> same question for the F2025 slot
+  41C9 (granted F20xx frame) -> same question for the F20xx slot
 
 Reference fingerprints collected alongside:
   delta(poll -> panel ENQ)        the panel's RX->TX turnaround
@@ -60,8 +60,8 @@ def main() -> int:
         "push: 06->03 (MASTER close, known)": Stat("push: 06->03 (MASTER close, known)"),
         "disp: frame->06 (master receipt)": Stat("disp: frame->06 (master receipt)"),
         "disp: 06->03 (DISPUTED)": Stat("disp: 06->03 (DISPUTED)"),
-        "f2025: frame->06 (master receipt)": Stat("f2025: frame->06 (master receipt)"),
-        "f2025: 06->03 (disputed)": Stat("f2025: 06->03 (disputed)"),
+        "f20xx: frame->06 (master receipt)": Stat("f20xx: frame->06 (master receipt)"),
+        "f20xx: 06->03 (disputed)": Stat("f20xx: 06->03 (disputed)"),
     }
 
     last_kind = None  # ("poll"|"enq"|"ack6"|"frame", ts, sender)
@@ -92,8 +92,8 @@ def main() -> int:
                         stats["push: frame->06 (panel receipt)"].add(delta)
                     elif last_kind[2] == "disp":
                         stats["disp: frame->06 (master receipt)"].add(delta)
-                    elif last_kind[2] == "f2025":
-                        stats["f2025: frame->06 (master receipt)"].add(delta)
+                    elif last_kind[2] == "f20xx":
+                        stats["f20xx: frame->06 (master receipt)"].add(delta)
                 elif last_kind and last_kind[0] == "ack6_bare":
                     pass
                 if last_kind and last_kind[0] == "frame":
@@ -107,8 +107,8 @@ def main() -> int:
                         stats["push: 06->03 (MASTER close, known)"].add(delta)
                     elif last_kind[2] == "disp":
                         stats["disp: 06->03 (DISPUTED)"].add(delta)
-                    elif last_kind[2] == "f2025":
-                        stats["f2025: 06->03 (disputed)"].add(delta)
+                    elif last_kind[2] == "f20xx":
+                        stats["f20xx: 06->03 (disputed)"].add(delta)
                 elif last_kind and last_kind[0] == "ack6_bare":
                     stats["idle 06->03 (master idle close)"].add(delta)
                 last_kind = None
@@ -121,7 +121,7 @@ def main() -> int:
                 elif sender == "00F9":
                     cls = "disp"
                 elif sender == "41C9":
-                    cls = "f2025"
+                    cls = "f20xx"
                 if last_kind and last_kind[0] == "poll" and cls is None:
                     pass
                 last_kind = ("frame", ts, cls, sender)

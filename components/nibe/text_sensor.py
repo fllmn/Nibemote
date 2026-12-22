@@ -10,17 +10,17 @@ DEPENDENCIES = ["nibe", "text_sensor"]
 
 CONF_DISPLAY_ROW = "display_row"
 CONF_LAST_KEY = "last_key"
-CONF_F2025_WORD_HEX = "f2025_word_hex"
-CONF_F2025_FRAME_HEX = "f2025_frame_hex"
+CONF_F20XX_WORD_HEX = "f20xx_word_hex"
+CONF_F20XX_FRAME_HEX = "f20xx_frame_hex"
 CONF_COMPRESSOR_STATE = "compressor_state"
 
 def _validate(config):
     picked = [k for k in (CONF_DISPLAY_ROW, CONF_LAST_KEY,
-                         CONF_F2025_WORD_HEX, CONF_F2025_FRAME_HEX,
+                         CONF_F20XX_WORD_HEX, CONF_F20XX_FRAME_HEX,
                          CONF_COMPRESSOR_STATE) if k in config]
     if len(picked) != 1:
         raise cv.Invalid(f"specify exactly one of display_row, last_key, "
-                         f"f2025_word_hex, f2025_frame_hex, compressor_state (got {picked})")
+                         f"f20xx_word_hex, f20xx_frame_hex, compressor_state (got {picked})")
     return config
 
 CONFIG_SCHEMA = cv.All(
@@ -33,9 +33,9 @@ CONFIG_SCHEMA = cv.All(
             # PLUS / MINUS / ENTER key names (commands.md)
             cv.Optional(CONF_LAST_KEY): cv.boolean,
             # raw 16-bit word of the 0x65 sensor block as "0x%04X" — the non-thermal words
-            cv.Optional(CONF_F2025_WORD_HEX): cv.int_range(min=0, max=8),
-            # the F2025's answer to this command as hex — e.g. 0x71, the 16-byte status block
-            cv.Optional(CONF_F2025_FRAME_HEX): cv.int_range(min=0, max=0xFF),
+            cv.Optional(CONF_F20XX_WORD_HEX): cv.int_range(min=0, max=8),
+            # the F20xx's answer to this command as hex — e.g. 0x71, the 16-byte status block
+            cv.Optional(CONF_F20XX_FRAME_HEX): cv.int_range(min=0, max=0xFF),
             # decoded row-1 state: "running / fan A", "off", ... (nibe_codec::describe_symbol_state)
             cv.Optional(CONF_COMPRESSOR_STATE): cv.boolean,
         }
@@ -49,10 +49,10 @@ async def to_code(config):
     hub = await cg.get_variable(config[CONF_NIBE_ID])
     if CONF_DISPLAY_ROW in config:
         cg.add(hub.attach_row_sensor(config[CONF_DISPLAY_ROW], var))
-    elif CONF_F2025_WORD_HEX in config:
-        cg.add(hub.attach_f2025_word_hex(config[CONF_F2025_WORD_HEX], var))
-    elif CONF_F2025_FRAME_HEX in config:
-        cg.add(hub.attach_f2025_frame_hex(config[CONF_F2025_FRAME_HEX], var))
+    elif CONF_F20XX_WORD_HEX in config:
+        cg.add(hub.attach_f20xx_word_hex(config[CONF_F20XX_WORD_HEX], var))
+    elif CONF_F20XX_FRAME_HEX in config:
+        cg.add(hub.attach_f20xx_frame_hex(config[CONF_F20XX_FRAME_HEX], var))
     elif CONF_COMPRESSOR_STATE in config:
         cg.add(hub.attach_compressor_state(var))
     elif CONF_LAST_KEY in config:

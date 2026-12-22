@@ -10,7 +10,7 @@ void IRAM_ATTR WireTracker::track_byte(uint8_t byte, uint32_t ts, bool marked,
   switch (this->state_) {
     case WS_BOUNDARY: {
       if (is_poll_hi(byte)) {  // poll hi: nodes are 00xx (VVM
-                               // accessories/display), F2025 = 41xx
+                               // accessories/display), F20xx = 41xx
         this->poll_hi_byte_ = byte;
         this->state_ = WS_POLL_HI;
       } else if (byte == CTRL_ACK) {

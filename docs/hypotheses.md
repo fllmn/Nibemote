@@ -114,7 +114,7 @@ November heat load), while all other block cells held constant across weeks.
 - 0x71 bytes 0-2, 5-6, 9-15: several held perfectly constant across two weeks
   (configuration or capacity data); the rest unexamined. The block is
   byte-packed — new fields should be probed at BYTE offsets via the generic
-  `f2025_register` sensor.
+  `f20xx_register` sensor.
 
 ## 6. cmd 0x50 row-1 symbol strip bits
 
@@ -784,10 +784,20 @@ and the exact stop/char shape behind the per-byte framing errors that
 persist in both 8N1 and probe modes (needs a per-edge dump, e.g. an RMT
 capture).
 
+## 16. Cross-unit check: do other F20xx units share 0x41C9 and the 0x65/0x71 layouts?
+
+Code, configs and docs now say F20xx (the family), but every wire fact was captured on one F2025.
+Open: whether an F2030/F2040/… sits at 0x41C9 on its VVM300 bus, answers cmd 0x65 with the same
+nine-word layout, and cmd 0x71 with the same 16-byte status block.
+
+- Settle by: a passive capture on a bus with a different F20xx unit (compare the poll address,
+  the 0x65 answer length and word count, the 0x71 answer length), or Nibe family documentation.
+  Until then, read F20xx naming as the family claim, not as verified per-unit fact.
+
 ## Process
 
 Doing any of these: a passive capture build (profile config with `role: passive`,
 `active: false`) for pure captures; the arm switch + `log_level: 2` for µs-grade
-ledgers of emulator behavior; `sensors/` `f2025_register` stanzas to probe new
+ledgers of emulator behavior; `sensors/` `f20xx_register` stanzas to probe new
 fields without reflashing logic. Captures live in `captures/` (`live-N`,
 `probe-fa-N`, `hotswap-N` are the load-bearing ones for the claims in protocol.md).

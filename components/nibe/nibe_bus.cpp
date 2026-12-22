@@ -814,16 +814,16 @@ void NibeBus::on_frame(uint32_t ts, uint8_t cmd, uint16_t sender,
   BusObservation observation = this->observer_.observe(view);
   this->publisher_.publish_observation(view, observation, payload_hex);
 
-  // F2025 sensor block: passive decode only, we are not part of that exchange
+  // F20xx sensor block: passive decode only, we are not part of that exchange
   // (commands.md)
-  if (observation.f2025_sensor && this->log_level_ >= 1) {
+  if (observation.f20xx_sensor && this->log_level_ >= 1) {
     float celsius[5] = {};
     for (uint8_t i = 0; i < 5; i++) {
       int16_t raw = 0;
-      if (observation.f2025_word(i, &raw))
+      if (observation.f20xx_word(i, &raw))
         celsius[i] = celsius_from_tenths(raw);
     }
-    ESP_LOGD(TAG, "F2025 sensor block (word0..4: %.1f %.1f %.1f %.1f %.1f)",
+    ESP_LOGD(TAG, "F20xx sensor block (word0..4: %.1f %.1f %.1f %.1f %.1f)",
              celsius[0], celsius[1], celsius[2], celsius[3], celsius[4]);
   }
 
@@ -863,7 +863,7 @@ void NibeBus::on_frame(uint32_t ts, uint8_t cmd, uint16_t sender,
   const EmulatorDecisions decisions =
       this->emulator_.on_master_frame(view, in_our_slot, emulating, clock, ts);
 
-  // 0x22 is the master->F2025 boot link check; announces are self-initiated
+  // 0x22 is the master->F20xx boot link check; announces are self-initiated
   // (hypotheses.md)
   if (decisions.queue_menu_reply) {
     ESP_LOGI(TAG, "master 0x62 menu request: queueing reply");

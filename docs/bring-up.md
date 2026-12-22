@@ -146,4 +146,4 @@ live rows. Nothing is wrong with the unit; it is waiting for a panel.
   answer polls for 0x00F9 → collisions).
 - Don't touch parameter writes (cmd 0xC0) — not implemented on purpose.
 - Don't answer the 0xD4 exchanges.
-- Don't poll other nodes (F2025 etc.) from the ESP — the emulator never initiates.
+- Don't poll other nodes (F20xx etc.) from the ESP — the emulator never initiates.

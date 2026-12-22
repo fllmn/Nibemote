@@ -36,7 +36,7 @@ Scenario (asserted byte-exact):
      (symbols don't end it — one more request cycle follows); row 2 (0x51) is
      the first content row and ends the phase: bare ACK, queued requests
      dropped; rows 4 (0x53) and 3 (0x52) arrive unprompted behind bare ACKs
-  D. steady state: 0xFF keepalive, F2025 exchange (we stay silent in their
+  D. steady state: 0xFF keepalive, F20xx exchange (we stay silent in their
      slot), corrupted frame -> silence, Enter key at ~25 s through the ENQ flow
   E. queue-overflow regression: 12 clock queries queue 12 answers with polls
      paused (only grants drain, only polls grant) — the 8-slot outbound queue
@@ -63,7 +63,7 @@ POLL_PERIOD_S = 0.1   # wire-ish bus cycle while polling through the boot
 
 ADDR_VVM_CPU = 0x000A
 ADDR_PANEL = 0x00F9
-ADDR_F2025 = 0x41C9
+ADDR_HEAT_PUMP = 0x41C9
 ACK, ENQ, ETX = 0x06, 0x05, 0x03
 
 failures = 0
@@ -438,14 +438,14 @@ def main() -> int:
     master_sends(m, "clock query 0xD4", 0xD4, b"")
     clock_report_round(m)
 
-    # an F2025 exchange happens in its own slot — we must stay completely silent
-    m.send(bytes([ADDR_F2025 >> 8, ADDR_F2025 & 0xFF]))  # master polls the F2025
-    m.send(bytes([ENQ]))                                 # the F2025 has telemetry
+    # an F20xx exchange happens in its own slot — we must stay completely silent
+    m.send(bytes([ADDR_HEAT_PUMP >> 8, ADDR_HEAT_PUMP & 0xFF]))  # master polls the F20xx
+    m.send(bytes([ENQ]))                                 # the F20xx has telemetry
     m.send(bytes([ACK]))                                 # master grants
     telemetry = bytes.fromhex("08 34 01 77 03 17 0c 00 0e a0 01 f4 00 64 00 96 00 00 02")
-    m.send(frame(0x65, ADDR_F2025, telemetry))            # the F2025's sensor block
-    m.send(bytes([ETX]))                                  # the F2025 closes
-    Master.check("our silence during the F2025 exchange", expect_silence(m, 0.8))
+    m.send(frame(0x65, ADDR_HEAT_PUMP, telemetry))            # the F20xx's sensor block
+    m.send(bytes([ETX]))                                  # the F20xx closes
+    Master.check("our silence during the F20xx exchange", expect_silence(m, 0.8))
     expect_ack(m, "next own poll answered")
 
     # the firmware's on_boot script presses Enter ~25 s after boot

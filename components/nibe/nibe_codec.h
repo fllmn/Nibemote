@@ -66,13 +66,13 @@ uint32_t decode_symbol_bits(const uint8_t* data, size_t length);
 /// fan B", ...
 void describe_symbol_state(uint32_t flags, char* output, size_t length);
 
-/// F2025 sensor block (cmd 0x65): word `index` as a signed LE 16-bit value.
-bool f2025_word(const FrameView& frame, uint8_t index, int16_t* raw);
-/// F2025 sensor words are tenths of a degree.
+/// F20xx sensor block (cmd 0x65): word `index` as a signed LE 16-bit value.
+bool f20xx_word(const FrameView& frame, uint8_t index, int16_t* raw);
+/// F20xx sensor words are tenths of a degree.
 float celsius_from_tenths(int16_t raw);
 /// Generic answer field: u16/s16 LE at `offset`, scaled. False when the frame
 /// is too short.
-bool f2025_register(const FrameView& frame, uint8_t offset, bool is_signed,
+bool f20xx_register(const FrameView& frame, uint8_t offset, bool is_signed,
                     float scale, float* value);
 
 /// RE 10 empirical LOWER-BRANCH inverse (docs/re10-temperature-encoding.md):

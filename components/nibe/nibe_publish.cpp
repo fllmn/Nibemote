@@ -40,12 +40,12 @@ void EntityPublisher::publish_observation(const FrameView& view,
                                           const BusObservation& observation,
                                           const char* payload_hex) {
 #ifdef USE_TEXT_SENSOR
-  // F2025 sensor block: passive decode only, we are not part of that exchange
+  // F20xx sensor block: passive decode only, we are not part of that exchange
   // (commands.md)
-  if (observation.f2025_sensor) {
-    for (const auto& sink : this->f2025_word_hex_sinks_) {
+  if (observation.f20xx_sensor) {
+    for (const auto& sink : this->f20xx_word_hex_sinks_) {
       int16_t raw = 0;
-      if (observation.f2025_word(sink.first, &raw)) {
+      if (observation.f20xx_word(sink.first, &raw)) {
         char word_hex[8];
         std::snprintf(word_hex, sizeof(word_hex), "0x%04X",
                       (unsigned)(uint16_t)raw);
@@ -55,22 +55,22 @@ void EntityPublisher::publish_observation(const FrameView& view,
   }
 #endif
 #ifdef USE_SENSOR
-  // generic F2025 answer register: u16/s16 LE at a byte offset, scaled
+  // generic F20xx answer register: u16/s16 LE at a byte offset, scaled
   // (commands.md)
-  if (observation.f2025_frame) {
-    for (const auto& sink : this->f2025_reg_sinks_) {
+  if (observation.f20xx_frame) {
+    for (const auto& sink : this->f20xx_reg_sinks_) {
       if (sink.first.cmd != view.cmd) continue;
       float value = 0;
-      if (f2025_register(view, sink.first.offset, sink.first.is_signed,
+      if (f20xx_register(view, sink.first.offset, sink.first.is_signed,
                          sink.first.scale, &value))
         sink.second->publish_state(value);
     }
   }
 #endif
 #ifdef USE_TEXT_SENSOR
-  // F2025 frame hex for the decoding watch (commands.md)
-  if (observation.f2025_frame) {
-    for (const auto& sink : this->f2025_frame_hex_sinks_)
+  // F20xx frame hex for the decoding watch (commands.md)
+  if (observation.f20xx_frame) {
+    for (const auto& sink : this->f20xx_frame_hex_sinks_)
       if (sink.first == view.cmd) sink.second->publish_state(payload_hex);
   }
 #endif

@@ -239,25 +239,25 @@ class NibeBus : public Component, public ExchangeSink, public QueryContext {
   }
   /// Raw 16-bit sensor-block word as hex ("0x3400") — for non-thermal words
   /// that /10-°C rendering cannot carry.
-  void attach_f2025_word_hex(uint8_t word_index,
+  void attach_f20xx_word_hex(uint8_t word_index,
                              text_sensor::TextSensor* sink) {
-    this->publisher_.attach_f2025_word_hex(word_index, sink);
+    this->publisher_.attach_f20xx_word_hex(word_index, sink);
   }
-  /// Raw data bytes (hex) of the F2025's answer to cmd N — delivered to the
+  /// Raw data bytes (hex) of the F20xx's answer to cmd N — delivered to the
   /// decoding watch.
-  void attach_f2025_frame_hex(uint8_t cmd, text_sensor::TextSensor* sink) {
-    this->publisher_.attach_f2025_frame_hex(cmd, sink);
+  void attach_f20xx_frame_hex(uint8_t cmd, text_sensor::TextSensor* sink) {
+    this->publisher_.attach_f20xx_frame_hex(cmd, sink);
   }
 #endif
 #ifdef USE_SENSOR
   void attach_counter(uint8_t counter_index, sensor::Sensor* sink) {
     this->publisher_.attach_counter(counter_index, sink);
   }
-  /// Generic F2025 register: u16/s16 LE at byte `offset` of cmd's answer, times
+  /// Generic F20xx register: u16/s16 LE at byte `offset` of cmd's answer, times
   /// `scale` (docs/commands.md).
-  void attach_f2025_register(uint8_t cmd, uint8_t offset, float scale,
+  void attach_f20xx_register(uint8_t cmd, uint8_t offset, float scale,
                              bool is_signed, sensor::Sensor* sink) {
-    this->publisher_.attach_f2025_register(cmd, offset, scale, is_signed, sink);
+    this->publisher_.attach_f20xx_register(cmd, offset, scale, is_signed, sink);
   }
   void attach_gap_sensor(sensor::Sensor* sink) {
     this->publisher_.attach_gap_sensor(sink);

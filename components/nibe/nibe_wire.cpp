@@ -92,7 +92,7 @@ void ExchangeParser::byte_(uint8_t byte, uint32_t timestamp_us) {
 /// frame start.
 void ExchangeParser::boundary_(uint8_t byte, uint32_t timestamp_us) {
   if (is_poll_hi(byte)) {  // poll hi: nodes are 00xx (VVM accessories/display),
-                           // F2025 = 41xx
+                           // F20xx = 41xx
     this->poll_high_byte_ = byte;
     this->state_ = P_POLL_HI;
   } else if (is_ctrl_byte(byte)) {

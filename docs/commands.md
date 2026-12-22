@@ -88,16 +88,16 @@ pump-model-specific and is not part of the wire format.
 | 0x45 | relay -> master | `01` | state report, unknown |
 | 0x72 / 0x76 | both | `05 <reg>` / `05 <reg> <val>` | register read / write |
 
-## F2025 0x41C9
+## F20xx 0x41C9
 
 | cmd | direction | payload | meaning |
 |---|---|---|---|
-| 0x22 | master -> F2025 | empty | boot link check |
+| 0x22 | master -> F20xx | empty | boot link check |
 | 0x65 | master push -> answer | probe push -> 19 bytes | sensor block (words below) |
 | 0x71 | master push -> answer | empty push -> 16 bytes | status block (fields below) |
 | 0x72 / 0x76 | both | `05 <reg>` / `05 <reg> <val>` | register read / write |
-| 0xC4 / 0xC5 | master -> F2025 | empty | one-shot queries |
-| 0xEE | master -> F2025 | empty -> `00 78` | query/response, unknown |
+| 0xC4 / 0xC5 | master -> F20xx | empty | one-shot queries |
+| 0xEE | master -> F20xx | empty -> `00 78` | query/response, unknown |
 
 ## Accessory 0x00F1
 
@@ -106,7 +106,7 @@ pump-model-specific and is not part of the wire format.
 | 0xA1 | master -> 00F1 | 1 byte, incrementing | control/status value |
 | 0xA3 / 0xAF | master -> 00F1 | `02` | one-shots |
 
-## F2025 sensor words (cmd 0x65, 19-byte answer)
+## F20xx sensor words (cmd 0x65, 19-byte answer)
 
 Nine LE s16 words plus pad, value/10 = °C.
 
@@ -125,7 +125,7 @@ Nine LE s16 words plus pad, value/10 = °C.
 Refrigerant loop: outdoor -> evaporating -> suction gas -> compressor ->
 hot gas -> liquid line. The water side exposes the return temperature only.
 
-## F2025 status block (cmd 0x71, 16-byte answer)
+## F20xx status block (cmd 0x71, 16-byte answer)
 
 Byte-packed u16 LE fields on odd offsets (no word grid).
 
@@ -136,11 +136,11 @@ Byte-packed u16 LE fields on odd offsets (no word grid).
 
 `05 <reg>` reads, `05 <reg> <val>` writes. The master addresses the same
 register numbers across nodes with node-specific values. Power-up writes
-to the F2025 arrive as 0x76 len-3 bursts.
+to the F20xx arrive as 0x76 len-3 bursts.
 
 Registers are **master-initiated**: the master asks `72 05 <reg>` and the addressed
 node answers in the same window — the display with `05 <reg> <val>` (e.g. `05 40 06`),
-the F2025 with a single value byte (e.g. `72 14` for register `0x11`). nibemote logs
+the F20xx with a single value byte (e.g. `72 14` for register `0x11`). nibemote logs
 each answer raw, attributed to the register the master asked for that node
 (hypotheses.md 8).
 
