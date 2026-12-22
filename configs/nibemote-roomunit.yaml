@@ -93,12 +93,42 @@ nibe:
     # constants in components/nibe/nibe_bus.h, each with its provenance note.
     log_level: 1               # 0=summary, 1=line per exchange/frame, 2=+µs ledger
 
+# Entity names shared with nibemote-display.yaml are deliberate: the HA
+# unique_id is <MAC>/0/<domain>/<name>, so an identical name in both profiles
+# keeps ONE HA entity across firmware flashes. Keep shared names in sync;
+# only profile-specific entities may differ (knob range, temp probe number,
+# TX experiment buttons/register address stay display-only).
 text_sensor:
   # decoded row-1 state: compressor running/off + fan speed A/B (nibe_codec::describe_symbol_state)
   - platform: nibe
     nibe_id: nibe_bus
     compressor_state: true
     name: "Compressor state"
+
+  # F2025 raw hex — the leftovers that /10-°C rendering can't carry:
+  #   word 5 = 0x4000 constant, word 7 = 0x8001 constant, word 6 = large
+  #   non-thermal blob (bitfield/counter?); and the 0x71 status block
+  #   (16 bytes) for decoding watch. Update once their meaning is known.
+  - platform: nibe
+    nibe_id: nibe_bus
+    f2025_word_hex: 5
+    name: "F2025 word 5 (hex)"
+  - platform: nibe
+    nibe_id: nibe_bus
+    f2025_word_hex: 6
+    name: "F2025 word 6 (hex)"
+  - platform: nibe
+    nibe_id: nibe_bus
+    f2025_word_hex: 7
+    name: "F2025 word 7 (hex)"
+  - platform: nibe
+    nibe_id: nibe_bus
+    f2025_frame_hex: 0x71
+    name: "F2025 status frame 0x71 (hex)"
+  - platform: nibe
+    nibe_id: nibe_bus
+    f2025_frame_hex: 0x72
+    name: "F2025 status frame 0x72 (hex)"
 
   - platform: nibe
     nibe_id: nibe_bus
@@ -134,6 +164,107 @@ sensor:
     nibe_id: nibe_bus
     counter: anomalies
     name: "Anomalies"
+
+  # F2025 sensor block (cmd 0x65, 9 LE s16 words, value/10 = °C) — the word
+  # map lives in docs/commands.md: words 0-4 + 8 are the refrigerant cycle and
+  # water return; words 5/6/7 stay unpublished (constants/blob — /10 prints
+  # absurdities there).
+  - platform: nibe
+    nibe_id: nibe_bus
+    f2025_register:
+      cmd: 0x65
+      offset: 0
+      signed: true
+      scale: 0.1
+    name: "F2025 outdoor temperature"
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 1
+  - platform: nibe
+    nibe_id: nibe_bus
+    f2025_register:
+      cmd: 0x65
+      offset: 2
+      signed: true
+      scale: 0.1
+    name: "F2025 evaporating temperature"
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 1
+  - platform: nibe
+    nibe_id: nibe_bus
+    f2025_register:
+      cmd: 0x65
+      offset: 4
+      signed: true
+      scale: 0.1
+    name: "F2025 suction gas temperature"
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 1
+  - platform: nibe
+    nibe_id: nibe_bus
+    f2025_register:
+      cmd: 0x65
+      offset: 6
+      signed: true
+      scale: 0.1
+    name: "F2025 liquid line temperature"
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 1
+  - platform: nibe
+    nibe_id: nibe_bus
+    f2025_register:
+      cmd: 0x65
+      offset: 16
+      signed: true
+      scale: 0.1
+    name: "F2025 water return temperature"
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 1
+  # bytes 7-8 of the 0x71 status block (byte-packed): u16 LE =
+  # compressor operating hours (docs/commands.md)
+  - platform: nibe
+    nibe_id: nibe_bus
+    f2025_register:
+      cmd: 0x71
+      offset: 7
+    name: "F2025 0x71 compressor operating hours"
+    unit_of_measurement: "h"
+    icon: "mdi:clock-outline"
+    state_class: total_increasing
+    accuracy_decimals: 0
+  # bytes 3-4 of the same block: candidate compressor starts, unconfirmed
+  # (docs/hypotheses.md). Want any 0x71 field as a decimal? copy this stanza
+  # and set scale: 0.1
+  - platform: nibe
+    nibe_id: nibe_bus
+    f2025_register:
+      cmd: 0x71
+      offset: 3
+    name: "F2025 0x71 compressor starts (candidate)"
+    icon: "mdi:counter"
+    state_class: total_increasing
+    accuracy_decimals: 0
+  - platform: nibe
+    nibe_id: nibe_bus
+    f2025_register:
+      cmd: 0x65
+      offset: 8
+      signed: true
+      scale: 0.1
+    name: "F2025 hot gas temperature"
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 1
 
 binary_sensor:
   - platform: nibe
@@ -183,7 +314,7 @@ switch:
     nibe_id: nibe_bus
     restore_mode: ALWAYS_OFF
     id: arm_switch
-    name: "Enable display emulation (00FA)"
+    name: "Enable emulation"
 
 button:
   # Captured menu keys only. Wait for each repaint; never use plus/minus while
@@ -204,7 +335,7 @@ button:
     nibe_id: nibe_bus
     announce: true
     id: reannounce
-    name: "Re-announce room unit"
+    name: "Re-announce node"
 
 number:
   # Staging-only range: 0x5A (90) = 17.0 C, 0x67 (103) = 18.0 C baseline.

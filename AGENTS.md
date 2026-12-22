@@ -12,6 +12,10 @@
 - This repo is safety-critical (heating). Never enable TX paths by default; `rs485_bus: active: true` is
   opt-in per config. There is no dedicated sniffer config: passive capture work flips a profile
   config to `role: passive` with `active: false`, and that combination must stay transmit-silent.
+- Entity names shared between the two profile configs must stay byte-identical: the HA unique_id is
+  `<MAC>/0/<domain>/<name>`, so identical names keep one HA entity across firmware flashes and a
+  renamed entity spawns a duplicate. Only profile-specific entities may differ (knob range,
+  temp-probe number, TX experiment buttons/register address).
 - The bus protocol is Nibe legacy framing (NOT Modbus RTU). Docs are split by content, not by evidence
   status: docs/protocol.md = wire behavior, one page, facts only (no capture/provenance citations, no
   negations); docs/commands.md = commands, keys and registers; docs/hypotheses.md = open items with

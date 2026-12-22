@@ -7,7 +7,7 @@
 #   1. Power/boot this ESP any time — it starts UNARMED and fully silent, so
 #      it can sit on the bus next to the physical panel without colliding.
 #   2. Unplug the physical display.
-#   3. Flip the "Enable display emulation" switch: the engine answers the next
+#   3. Flip the "Enable emulation" switch: the engine answers the next
 #      poll with ENQ + the content request, repeats it until the master pushes
 #      the rows (observed: under one second), then answers idle polls with the
 #      panel's bare-ACK grammar. The ESP is now the display.
@@ -99,6 +99,11 @@ nibe:
     # constants in components/nibe/nibe_bus.h, each with its provenance note.
     log_level: 1               # 0=summary, 1=line per exchange/frame, 2=+µs ledger
 
+# Entity names shared with nibemote-roomunit.yaml are deliberate: the HA
+# unique_id is <MAC>/0/<domain>/<name>, so an identical name in both profiles
+# keeps ONE HA entity across firmware flashes. Keep shared names in sync;
+# only profile-specific entities may differ (knob range, temp probe number,
+# TX experiment buttons/register address).
 text_sensor:
   # decoded row-1 state: compressor running/off + fan speed A/B (nibe_codec::describe_symbol_state)
   - platform: nibe
@@ -318,7 +323,7 @@ switch:
   - platform: nibe
     nibe_id: nibe_bus
     restore_mode: ALWAYS_OFF
-    name: "Enable display emulation"
+    name: "Enable emulation"
 
 button:
   - platform: nibe
@@ -337,7 +342,7 @@ button:
     nibe_id: nibe_bus
     announce: true
     id: reannounce
-    name: "Re-announce display"
+    name: "Re-announce node"
   # queue one 0x72 register read (05 <reg>); the target comes from the
   # "Register address" number — answers appear in the frame log
   - platform: nibe

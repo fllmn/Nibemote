@@ -113,7 +113,7 @@ power-cycle, no announce window to catch.
    It boots UNARMED and fully silent, so it may sit on the bus beside the
    physical panel — power it whenever, even before the panel is out.
 4. **Unplug the physical display.** The master backs off within one missed ACK.
-5. Flip the "Enable display emulation" switch: the first backoff poll gets
+5. Flip the "Enable emulation" switch: the first backoff poll gets
    our ENQ + `40 67 00 00`, the request storm repeats until the first row
    arrives (sub-second on a running master), rows land, entities update —
    the ESP is now the display. Verify in the logs: `ctrl 05 (slot 00F9)` →
