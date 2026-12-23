@@ -1,7 +1,7 @@
 import esphome.codegen as cg
 import esphome.config_validation as cv
 from esphome.components.rs485_bus import RS485Bus
-from esphome.const import CONF_ADDRESS, CONF_ID
+from esphome.const import CONF_ID
 
 CODEOWNERS = ["@mans"]
 DEPENDENCIES = ["rs485_bus"]
@@ -56,15 +56,11 @@ def _validate_node_profile(config):
     profile = config[CONF_PROFILE]
     if profile == PROFILE_PANEL:
         config[CONF_ID].type = PanelNibeBus
-        expected_address = 0x00F9
     else:
         config[CONF_ID].type = RoomUnitNibeBus
-        expected_address = 0x00FA
-
-    address = config.get(CONF_ADDRESS, expected_address)
-    if address != expected_address:
-        raise cv.Invalid(f"profile '{profile}' requires address 0x{expected_address:04X}")
-    config[CONF_ADDRESS] = address
+    # The bus address is fixed by the compile-time profile (nibe_profile.h:
+    # PANEL_PROFILE.address / ROOM_UNIT_PROFILE.address) — it is not a config
+    # item, so the schema accepts no `address` key at all.
 
     if CONF_KEY_CONTROLS not in config:
         config[CONF_KEY_CONTROLS] = (
@@ -95,6 +91,14 @@ def _validate_node_profile(config):
             raise cv.Invalid("report_setpoint_byte requires profile: room_unit")
     elif profile == PROFILE_ROOM_UNIT:
         config[CONF_REPORT_SETPOINT_BYTE] = 0x67
+
+    if profile == PROFILE_PANEL:
+        config.setdefault(CONF_REQUEST_BYTE, 0x88)
+    elif CONF_REQUEST_BYTE in config:
+        raise cv.Invalid(
+            "request_byte is panel-only; the room_unit data[1] setpoint "
+            "comes from report_setpoint_byte"
+        )
     return config
 
 
@@ -109,7 +113,6 @@ CONFIG_SCHEMA = cv.All(
             cv.Optional(CONF_ROLE, default=ROLE_PASSIVE): _role,
             # Compile-time profile selection; panel remains the backward-compatible default.
             cv.Optional(CONF_PROFILE, default=PROFILE_PANEL): _profile,
-            cv.Optional(CONF_ADDRESS): cv.int_range(min=0, max=0xFFFF),
             # Captured key/knob grammar only; register/menu-state/raw paths stay separate.
             cv.Optional(CONF_KEY_CONTROLS): cv.boolean,
             cv.Optional(CONF_MENU_REPLY): cv.boolean,
@@ -119,9 +122,10 @@ CONFIG_SCHEMA = cv.All(
             cv.Optional(CONF_D4_REPLY, default=False): cv.boolean,
             cv.Optional(CONF_D4_TAIL, default=0): cv.int_range(min=0, max=0xFF),  # 0 = auto: day-of-week
             cv.Optional(CONF_D4_TIME_ID): cv.use_id("time.RealTimeClock"),
-            # Panel request/key data[1]. On the RE 10 this aliases report_setpoint_byte;
-            # when both are present, report_setpoint_byte is applied last and wins.
-            cv.Optional(CONF_REQUEST_BYTE, default=0x88): cv.int_range(min=0, max=0xFF),
+            # Panel-only request/key data[1] (default 0x88, derived in
+            # _validate_node_profile). Rejected for room_unit: there the
+            # data[1] setpoint comes solely from report_setpoint_byte.
+            cv.Optional(CONF_REQUEST_BYTE): cv.int_range(min=0, max=0xFF),
             # RE 10 shared report/content/key setpoint byte; independent on the panel.
             cv.Optional(CONF_REPORT_SETPOINT_BYTE): cv.int_range(min=0, max=0xFF),
             # RE 10 temperature probe: answer master 0x33 pushes in-window with a candidate
@@ -156,7 +160,8 @@ async def to_code(config):
     if CONF_D4_TIME_ID in config:
         clock = await cg.get_variable(config[CONF_D4_TIME_ID])
         cg.add(var.set_time_source(clock))
-    cg.add(var.set_request_byte(config[CONF_REQUEST_BYTE]))
+    if CONF_REQUEST_BYTE in config:
+        cg.add(var.set_request_byte(config[CONF_REQUEST_BYTE]))
     if CONF_REPORT_SETPOINT_BYTE in config:
         cg.add(var.set_report_setpoint_byte(config[CONF_REPORT_SETPOINT_BYTE]))
     cg.add(var.set_temp_probe(config[CONF_TEMP_PROBE]))

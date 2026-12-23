@@ -1,0 +1,223 @@
+# Shared always-on entity set for the nibemote profile configs
+# (nibemote-display.yaml, nibemote-roomunit.yaml), included via `packages:`.
+#
+# These entities are profile-independent observation (docs/adr/0002: profiles
+# scope emulation, not observation), so both firmwares define them identically.
+# The HA unique_id is <MAC>/0/<domain>/<name>: defining them HERE, once, keeps
+# ONE HA entity across firmware flashes and makes name drift between the two
+# profile configs impossible (the invariant AGENTS.md requires).
+#
+# Profile-specific entities (knob range, temp-probe number, TX experiment
+# buttons, register address, the arm switch) stay in the profile configs.
+#
+# NOTE: ESPHome merges package lists by concatenation — an entity defined here
+# cannot be removed by a single profile. Profile-specific entities go in the
+# profile config, not here.
+
+text_sensor:
+  # decoded row-1 state: compressor running/off + fan speed A/B (nibe_codec::describe_symbol_state)
+  - platform: nibe
+    nibe_id: nibe_bus
+    compressor_state: true
+    name: "Compressor state"
+
+  # F20xx raw hex — the leftovers that /10-°C rendering can't carry:
+  #   word 5 = 0x4000 constant, word 7 = 0x8001 constant, word 6 = large
+  #   non-thermal blob (bitfield/counter?); and the 0x71 status block
+  #   (16 bytes) for decoding watch. Update once their meaning is known.
+  - platform: nibe
+    nibe_id: nibe_bus
+    f20xx_word_hex: 5
+    name: "F20xx word 5 (hex)"
+  - platform: nibe
+    nibe_id: nibe_bus
+    f20xx_word_hex: 6
+    name: "F20xx word 6 (hex)"
+  - platform: nibe
+    nibe_id: nibe_bus
+    f20xx_word_hex: 7
+    name: "F20xx word 7 (hex)"
+  - platform: nibe
+    nibe_id: nibe_bus
+    f20xx_frame_hex: 0x71
+    name: "F20xx status frame 0x71 (hex)"
+  - platform: nibe
+    nibe_id: nibe_bus
+    f20xx_frame_hex: 0x72
+    name: "F20xx status frame 0x72 (hex)"
+
+  - platform: nibe
+    nibe_id: nibe_bus
+    display_row: 2
+    name: "Display row 2"
+  - platform: nibe
+    nibe_id: nibe_bus
+    display_row: 3
+    name: "Display row 3"
+  - platform: nibe
+    nibe_id: nibe_bus
+    display_row: 4
+    name: "Display row 4"
+  - platform: nibe
+    nibe_id: nibe_bus
+    display_row: 1
+    name: "Display row 1 (symbols, hex)"
+
+sensor:
+  - platform: nibe
+    nibe_id: nibe_bus
+    counter: frames
+    name: "Frames OK"
+  - platform: nibe
+    nibe_id: nibe_bus
+    counter: frames_bad
+    name: "Frames bad checksum"
+  - platform: nibe
+    nibe_id: nibe_bus
+    counter: polls_own
+    name: "Polls to display"
+  - platform: nibe
+    nibe_id: nibe_bus
+    counter: anomalies
+    name: "Anomalies"
+
+  # F20xx sensor block (cmd 0x65, 9 LE s16 words, value/10 = °C) — the word
+  # map lives in docs/commands.md: words 0-4 + 8 are the refrigerant cycle and
+  # water return; words 5/6/7 stay unpublished (constants/blob — /10 prints
+  # absurdities there).
+  - platform: nibe
+    nibe_id: nibe_bus
+    f20xx_register:
+      cmd: 0x65
+      offset: 0
+      signed: true
+      scale: 0.1
+    name: "F20xx outdoor temperature"
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 1
+  - platform: nibe
+    nibe_id: nibe_bus
+    f20xx_register:
+      cmd: 0x65
+      offset: 2
+      signed: true
+      scale: 0.1
+    name: "F20xx evaporating temperature"
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 1
+  - platform: nibe
+    nibe_id: nibe_bus
+    f20xx_register:
+      cmd: 0x65
+      offset: 4
+      signed: true
+      scale: 0.1
+    name: "F20xx suction gas temperature"
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 1
+  - platform: nibe
+    nibe_id: nibe_bus
+    f20xx_register:
+      cmd: 0x65
+      offset: 6
+      signed: true
+      scale: 0.1
+    name: "F20xx liquid line temperature"
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 1
+  - platform: nibe
+    nibe_id: nibe_bus
+    f20xx_register:
+      cmd: 0x65
+      offset: 16
+      signed: true
+      scale: 0.1
+    name: "F20xx water return temperature"
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 1
+  # bytes 7-8 of the 0x71 status block (byte-packed): u16 LE =
+  # compressor operating hours (docs/commands.md)
+  - platform: nibe
+    nibe_id: nibe_bus
+    f20xx_register:
+      cmd: 0x71
+      offset: 7
+    name: "F20xx 0x71 compressor operating hours"
+    unit_of_measurement: "h"
+    icon: "mdi:clock-outline"
+    state_class: total_increasing
+    accuracy_decimals: 0
+  # bytes 3-4 of the same block: candidate compressor starts, unconfirmed
+  # (docs/hypotheses.md). Want any 0x71 field as a decimal? copy this stanza
+  # and set scale: 0.1
+  - platform: nibe
+    nibe_id: nibe_bus
+    f20xx_register:
+      cmd: 0x71
+      offset: 3
+    name: "F20xx 0x71 compressor starts (candidate)"
+    icon: "mdi:counter"
+    state_class: total_increasing
+    accuracy_decimals: 0
+  - platform: nibe
+    nibe_id: nibe_bus
+    f20xx_register:
+      cmd: 0x65
+      offset: 8
+      signed: true
+      scale: 0.1
+    name: "F20xx hot gas temperature"
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 1
+
+binary_sensor:
+  - platform: nibe
+    nibe_id: nibe_bus
+    polled: true
+    name: "Display polled"
+  # decoded row-1 symbol strip (cmd 0x50) — see components/nibe/nibe_codec.cpp SYMBOL_BITS.
+  # Confirmed annunciators only; the unconfirmed bits stay visible on the :8080 bit table.
+  - platform: nibe
+    nibe_id: nibe_bus
+    symbol: compressor_running
+    name: "Compressor running"
+  - platform: nibe
+    nibe_id: nibe_bus
+    symbol: fan_speed_a
+    name: "Fan speed A"
+  - platform: nibe
+    nibe_id: nibe_bus
+    symbol: fan_speed_b
+    name: "Fan speed B"
+  - platform: nibe
+    nibe_id: nibe_bus
+    symbol: hot_water
+    name: "Hot water"
+  - platform: nibe
+    nibe_id: nibe_bus
+    symbol: hot_water_a
+    name: "Hot water A"
+  - platform: nibe
+    nibe_id: nibe_bus
+    symbol: pump
+    name: "Circulation pump"
+  - platform: nibe
+    nibe_id: nibe_bus
+    symbol: heating
+    name: "Heating system"
+  - platform: nibe
+    nibe_id: nibe_bus
+    symbol: defrost
+    name: "Defrost"

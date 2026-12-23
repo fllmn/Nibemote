@@ -52,6 +52,7 @@ template in `docs/release-notes.md`. Local equivalent: `make release VERSION=vX.
 | `components/nibe/` | Nibe bus engine, display emulator, ESPHome entities |
 | `configs/nibemote-display.yaml` | display emulator (panel, 0x00F9) |
 | `configs/nibemote-roomunit.yaml` | room unit emulator (RE 10, 0x00FA) |
+| `configs/packages/nibe-shared-entities.yaml` | shared always-on entities, included by both profiles via `packages:` |
 | `configs/nibemote-host.yaml` + `sim/vvm300_sim.py` | host build + simulated VVM300 for tests |
 | `docs/` | protocol, command map, architecture, bring-up |
 

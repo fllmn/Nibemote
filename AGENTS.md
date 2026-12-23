@@ -19,8 +19,12 @@
   config to `role: passive` with `active: false`, and that combination must stay transmit-silent.
 - Entity names shared between the two profile configs must stay byte-identical: the HA unique_id is
   `<MAC>/0/<domain>/<name>`, so identical names keep one HA entity across firmware flashes and a
-  renamed entity spawns a duplicate. Only profile-specific entities may differ (knob range,
-  temp-probe number, TX experiment buttons/register address).
+  renamed entity spawns a duplicate. The shared always-on entity set (display rows, F20xx observation,
+  counters, symbol strip) is defined ONCE in `configs/packages/nibe-shared-entities.yaml`, included by
+  both profile configs via `packages:` — edit shared entities there, never per-config. Only
+  profile-specific entities stay in the profile configs (knob range, temp-probe number, TX experiment
+  buttons/register address, arm switch). ESPHome merges package lists by concatenation, so an entity
+  in the package cannot be removed by a single profile.
 - The bus protocol is Nibe legacy framing (NOT Modbus RTU). Docs are split by content, not by evidence
   status: docs/protocol.md = wire behavior, one page, facts only (no capture/provenance citations, no
   negations); docs/commands.md = commands, keys and registers; docs/hypotheses.md = open items with

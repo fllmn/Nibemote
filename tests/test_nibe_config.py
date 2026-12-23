@@ -33,7 +33,6 @@ def nibe_config(**overrides):
         "rs485_bus_id": "nibe_rs485",
         "role": "emulator",
         "profile": "room_unit",
-        "address": 0x00FA,
     }
     config.update(overrides)
     return config
@@ -59,53 +58,52 @@ def number_config(**overrides):
 
 class NodeProfileConfigTest(unittest.TestCase):
     def test_profile_selects_cpp_type_and_defaults(self):
-        panel = nibe_config(profile="panel")
-        del panel["address"]
-        panel = nibe.CONFIG_SCHEMA(panel)
+        panel = nibe.CONFIG_SCHEMA(nibe_config(profile="panel"))
         self.assertIs(panel["id"].type, nibe.PanelNibeBus)
-        self.assertEqual(panel["address"], 0x00F9)
+        self.assertNotIn("address", panel)  # fixed by the C++ profile
         self.assertTrue(panel["key_controls"])
         self.assertTrue(panel["menu_reply"])
+        self.assertEqual(panel["request_byte"], 0x88)  # derived panel default
 
-        room = nibe_config()
-        del room["address"]
-        room = nibe.CONFIG_SCHEMA(room)
+        room = nibe.CONFIG_SCHEMA(nibe_config())
         self.assertIs(room["id"].type, nibe.RoomUnitNibeBus)
-        self.assertEqual(room["address"], 0x00FA)
+        self.assertNotIn("address", room)
         self.assertFalse(room["key_controls"])
         self.assertFalse(room["menu_reply"])
         self.assertEqual(room["report_setpoint_byte"], 0x67)
+        self.assertNotIn("request_byte", room)  # panel-only key
 
     def test_default_profile_is_panel_for_backward_compatibility(self):
         raw = nibe_config()
         del raw["profile"]
-        del raw["address"]
         config = nibe.CONFIG_SCHEMA(raw)
         self.assertEqual(config["profile"], "panel")
         self.assertIs(config["id"].type, nibe.PanelNibeBus)
-        self.assertEqual(config["address"], 0x00F9)
+        self.assertNotIn("address", config)
         self.assertTrue(config["key_controls"])
 
-    def test_profile_address_mismatch_is_rejected(self):
-        for profile, address in (("panel", 0x00FA), ("room_unit", 0x00F9)):
-            with self.subTest(profile=profile, address=address):
-                with self.assertRaises(cv.Invalid):
-                    nibe.CONFIG_SCHEMA(nibe_config(profile=profile, address=address))
+    def test_address_is_not_a_config_item(self):
+        # The bus address is fixed by the compile-time profile; the schema
+        # rejects an `address` key outright instead of validating it.
+        with self.assertRaises(cv.Invalid):
+            nibe.CONFIG_SCHEMA(nibe_config(address=0x00FA))
+        with self.assertRaises(cv.Invalid):
+            nibe.CONFIG_SCHEMA(nibe_config(profile="panel", address=0x00F9))
 
     def test_key_controls_are_an_explicit_room_unit_opt_in(self):
         room = nibe.CONFIG_SCHEMA(nibe_config(key_controls=True))
         self.assertTrue(room["key_controls"])
 
         panel = nibe.CONFIG_SCHEMA(
-            nibe_config(profile="panel", address=0x00F9, key_controls=False)
+            nibe_config(profile="panel", key_controls=False)
         )
         self.assertFalse(panel["key_controls"])
 
     def test_key_controls_require_the_emulator_role(self):
-        for profile, address in (("panel", 0x00F9), ("room_unit", 0x00FA)):
+        for profile in ("panel", "room_unit"):
             with self.subTest(profile=profile):
                 passive = nibe.CONFIG_SCHEMA(
-                    nibe_config(role="passive", profile=profile, address=address)
+                    nibe_config(role="passive", profile=profile)
                 )
                 self.assertFalse(passive["key_controls"])
                 with self.assertRaises(cv.Invalid):
@@ -113,7 +111,6 @@ class NodeProfileConfigTest(unittest.TestCase):
                         nibe_config(
                             role="passive",
                             profile=profile,
-                            address=address,
                             key_controls=True,
                         )
                     )
@@ -127,16 +124,24 @@ class NodeProfileConfigTest(unittest.TestCase):
     def test_report_setpoint_byte_is_room_unit_only(self):
         with self.assertRaises(cv.Invalid):
             nibe.CONFIG_SCHEMA(
-                nibe_config(profile="panel", address=0x00F9, report_setpoint_byte=0x67)
+                nibe_config(profile="panel", report_setpoint_byte=0x67)
             )
 
+    def test_request_byte_is_panel_only(self):
+        panel = nibe.CONFIG_SCHEMA(nibe_config(profile="panel"))
+        self.assertEqual(panel["request_byte"], 0x88)  # derived default
+        explicit = nibe.CONFIG_SCHEMA(nibe_config(profile="panel", request_byte=0x67))
+        self.assertEqual(explicit["request_byte"], 0x67)
+        # room_unit: the data[1] setpoint comes solely from report_setpoint_byte
+        with self.assertRaises(cv.Invalid):
+            nibe.CONFIG_SCHEMA(nibe_config(request_byte=0x67))
 
 class RoomUnitReportConfigTest(unittest.TestCase):
     def test_report_paths_require_the_room_unit_emulator(self):
         for enable_key in ("temp_probe", "temp_probe_volunteer"):
             for overrides in (
                 {"role": "passive"},
-                {"profile": "panel", "address": 0x00F9},
+                {"profile": "panel"},
             ):
                 with self.subTest(enable_key=enable_key, overrides=overrides):
                     with self.assertRaises(cv.Invalid):
@@ -150,7 +155,7 @@ class RoomUnitReportConfigTest(unittest.TestCase):
         for role in ("passive", "emulator"):
             with self.subTest(role=role):
                 config = nibe.CONFIG_SCHEMA(
-                    nibe_config(role=role, profile="panel", address=0x00F9)
+                    nibe_config(role=role, profile="panel")
                 )
                 self.assertIs(config["id"].type, nibe.PanelNibeBus)
                 self.assertEqual(config["key_controls"], role == "emulator")
@@ -218,62 +223,62 @@ class TxPolicyAgreementTest(unittest.TestCase):
 
     @staticmethod
     def _profiles():
-        return (("PANEL_PROFILE", "panel", 0x00F9),
-                ("ROOM_UNIT_PROFILE", "room_unit", 0x00FA))
+        return (("PANEL_PROFILE", "panel"),
+                ("ROOM_UNIT_PROFILE", "room_unit"))
 
     def test_menu_reply_and_clock_reply_agree_with_the_schema(self):
         caps = self._cpp_capabilities()
-        for cpp_profile, profile, address in self._profiles():
+        for cpp_profile, profile in self._profiles():
             for key, cap in (("menu_reply", "allow_menu_reply"),
                              ("d4_reply", "allow_clock_reply")):
                 with self.subTest(profile=profile, key=key):
                     if caps[cpp_profile][cap]:
                         config = nibe.CONFIG_SCHEMA(
-                            nibe_config(profile=profile, address=address, **{key: True}))
+                            nibe_config(profile=profile, **{key: True}))
                         self.assertTrue(config[key])
                     else:
                         with self.assertRaises(cv.Invalid):
                             nibe.CONFIG_SCHEMA(
-                                nibe_config(profile=profile, address=address, **{key: True}))
+                                nibe_config(profile=profile, **{key: True}))
 
     def test_report_paths_agree_with_the_schema(self):
         caps = self._cpp_capabilities()
-        for cpp_profile, profile, address in self._profiles():
+        for cpp_profile, profile in self._profiles():
             for key in ("temp_probe", "temp_probe_volunteer"):
                 with self.subTest(profile=profile, key=key):
                     if caps[cpp_profile]["allow_temperature_report"]:
                         config = nibe.CONFIG_SCHEMA(
-                            nibe_config(profile=profile, address=address, **{key: True}))
+                            nibe_config(profile=profile, **{key: True}))
                         self.assertTrue(config[key])
                     else:
                         with self.assertRaises(cv.Invalid):
                             nibe.CONFIG_SCHEMA(
-                                nibe_config(profile=profile, address=address, **{key: True}))
+                                nibe_config(profile=profile, **{key: True}))
 
     def test_key_controls_capability_agrees_with_the_schema(self):
         caps = self._cpp_capabilities()
-        for cpp_profile, profile, address in self._profiles():
+        for cpp_profile, profile in self._profiles():
             with self.subTest(profile=profile):
                 # both profiles carry the captured key grammar; the schema
                 # allows the opt-in for both (emulator role required)
                 self.assertTrue(caps[cpp_profile]["allow_key_controls"])
                 config = nibe.CONFIG_SCHEMA(
-                    nibe_config(profile=profile, address=address, key_controls=True))
+                    nibe_config(profile=profile, key_controls=True))
                 self.assertTrue(config["key_controls"])
 
     def test_report_setpoint_byte_agrees_with_the_schema(self):
         caps = self._cpp_capabilities()
-        for cpp_profile, profile, address in self._profiles():
+        for cpp_profile, profile in self._profiles():
             with self.subTest(profile=profile):
                 if caps[cpp_profile]["allow_temperature_report"]:
                     config = nibe.CONFIG_SCHEMA(
-                        nibe_config(profile=profile, address=address,
+                        nibe_config(profile=profile,
                                     report_setpoint_byte=0x67))
                     self.assertEqual(config["report_setpoint_byte"], 0x67)
                 else:
                     with self.assertRaises(cv.Invalid):
                         nibe.CONFIG_SCHEMA(
-                            nibe_config(profile=profile, address=address,
+                            nibe_config(profile=profile,
                                         report_setpoint_byte=0x67))
 
 

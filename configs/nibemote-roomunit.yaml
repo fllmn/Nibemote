@@ -76,9 +76,10 @@ nibe:
     d4_time_id: nibe_time
     role: emulator
     profile: room_unit
-    address: 0x00FA        # <-- the poll id: answer 00FA (the RE 10 slot), never 00F9
+    # address is fixed by the profile (0x00FA) — not a config item
     key_controls: true     # explicit opt-in for captured HA and web key/knob controls
-    request_byte: 0x67     # RE 10 alias for the setpoint; report_setpoint_byte wins if different
+    # request_byte is panel-only (schema rejects it here): on 00FA the data[1]
+    # setpoint comes solely from report_setpoint_byte below.
     report_setpoint_byte: 0x67  # shared report/content/key data[1]: room setpoint 18.0 C
     # Fixed report command in NibeBus: cmd 0x40, ID 0x05, data [05, 67, count_hi, count_lo].
     # No HA raw-ID or raw-command controls are exposed in this final config.
@@ -93,222 +94,14 @@ nibe:
     # constants in components/nibe/nibe_bus.h, each with its provenance note.
     log_level: 1               # 0=summary, 1=line per exchange/frame, 2=+µs ledger
 
-# Entity names shared with nibemote-display.yaml are deliberate: the HA
-# unique_id is <MAC>/0/<domain>/<name>, so an identical name in both profiles
-# keeps ONE HA entity across firmware flashes. Keep shared names in sync;
-# only profile-specific entities may differ (knob range, temp probe number,
-# TX experiment buttons/register address stay display-only).
-text_sensor:
-  # decoded row-1 state: compressor running/off + fan speed A/B (nibe_codec::describe_symbol_state)
-  - platform: nibe
-    nibe_id: nibe_bus
-    compressor_state: true
-    name: "Compressor state"
+# Shared always-on entities (display rows, F20xx observation, counters,
+# symbol strip) are defined ONCE in packages/nibe-shared-entities.yaml and
+# included below — see that file's header for the HA unique_id reasoning.
+# Profile-specific entities (knob range, temp probe, TX experiment buttons,
+# register address, arm switch) stay in this config.
+packages:
+  nibe_shared: !include packages/nibe-shared-entities.yaml
 
-  # F20xx raw hex — the leftovers that /10-°C rendering can't carry:
-  #   word 5 = 0x4000 constant, word 7 = 0x8001 constant, word 6 = large
-  #   non-thermal blob (bitfield/counter?); and the 0x71 status block
-  #   (16 bytes) for decoding watch. Update once their meaning is known.
-  - platform: nibe
-    nibe_id: nibe_bus
-    f20xx_word_hex: 5
-    name: "F20xx word 5 (hex)"
-  - platform: nibe
-    nibe_id: nibe_bus
-    f20xx_word_hex: 6
-    name: "F20xx word 6 (hex)"
-  - platform: nibe
-    nibe_id: nibe_bus
-    f20xx_word_hex: 7
-    name: "F20xx word 7 (hex)"
-  - platform: nibe
-    nibe_id: nibe_bus
-    f20xx_frame_hex: 0x71
-    name: "F20xx status frame 0x71 (hex)"
-  - platform: nibe
-    nibe_id: nibe_bus
-    f20xx_frame_hex: 0x72
-    name: "F20xx status frame 0x72 (hex)"
-
-  - platform: nibe
-    nibe_id: nibe_bus
-    display_row: 2
-    name: "Display row 2"
-  - platform: nibe
-    nibe_id: nibe_bus
-    display_row: 3
-    name: "Display row 3"
-  - platform: nibe
-    nibe_id: nibe_bus
-    display_row: 4
-    name: "Display row 4"
-  - platform: nibe
-    nibe_id: nibe_bus
-    display_row: 1
-    name: "Display row 1 (symbols, hex)"
-
-sensor:
-  - platform: nibe
-    nibe_id: nibe_bus
-    counter: frames
-    name: "Frames OK"
-  - platform: nibe
-    nibe_id: nibe_bus
-    counter: frames_bad
-    name: "Frames bad checksum"
-  - platform: nibe
-    nibe_id: nibe_bus
-    counter: polls_own
-    name: "Polls to display"
-  - platform: nibe
-    nibe_id: nibe_bus
-    counter: anomalies
-    name: "Anomalies"
-
-  # F20xx sensor block (cmd 0x65, 9 LE s16 words, value/10 = °C) — the word
-  # map lives in docs/commands.md: words 0-4 + 8 are the refrigerant cycle and
-  # water return; words 5/6/7 stay unpublished (constants/blob — /10 prints
-  # absurdities there).
-  - platform: nibe
-    nibe_id: nibe_bus
-    f20xx_register:
-      cmd: 0x65
-      offset: 0
-      signed: true
-      scale: 0.1
-    name: "F20xx outdoor temperature"
-    unit_of_measurement: "°C"
-    device_class: temperature
-    state_class: measurement
-    accuracy_decimals: 1
-  - platform: nibe
-    nibe_id: nibe_bus
-    f20xx_register:
-      cmd: 0x65
-      offset: 2
-      signed: true
-      scale: 0.1
-    name: "F20xx evaporating temperature"
-    unit_of_measurement: "°C"
-    device_class: temperature
-    state_class: measurement
-    accuracy_decimals: 1
-  - platform: nibe
-    nibe_id: nibe_bus
-    f20xx_register:
-      cmd: 0x65
-      offset: 4
-      signed: true
-      scale: 0.1
-    name: "F20xx suction gas temperature"
-    unit_of_measurement: "°C"
-    device_class: temperature
-    state_class: measurement
-    accuracy_decimals: 1
-  - platform: nibe
-    nibe_id: nibe_bus
-    f20xx_register:
-      cmd: 0x65
-      offset: 6
-      signed: true
-      scale: 0.1
-    name: "F20xx liquid line temperature"
-    unit_of_measurement: "°C"
-    device_class: temperature
-    state_class: measurement
-    accuracy_decimals: 1
-  - platform: nibe
-    nibe_id: nibe_bus
-    f20xx_register:
-      cmd: 0x65
-      offset: 16
-      signed: true
-      scale: 0.1
-    name: "F20xx water return temperature"
-    unit_of_measurement: "°C"
-    device_class: temperature
-    state_class: measurement
-    accuracy_decimals: 1
-  # bytes 7-8 of the 0x71 status block (byte-packed): u16 LE =
-  # compressor operating hours (docs/commands.md)
-  - platform: nibe
-    nibe_id: nibe_bus
-    f20xx_register:
-      cmd: 0x71
-      offset: 7
-    name: "F20xx 0x71 compressor operating hours"
-    unit_of_measurement: "h"
-    icon: "mdi:clock-outline"
-    state_class: total_increasing
-    accuracy_decimals: 0
-  # bytes 3-4 of the same block: candidate compressor starts, unconfirmed
-  # (docs/hypotheses.md). Want any 0x71 field as a decimal? copy this stanza
-  # and set scale: 0.1
-  - platform: nibe
-    nibe_id: nibe_bus
-    f20xx_register:
-      cmd: 0x71
-      offset: 3
-    name: "F20xx 0x71 compressor starts (candidate)"
-    icon: "mdi:counter"
-    state_class: total_increasing
-    accuracy_decimals: 0
-  - platform: nibe
-    nibe_id: nibe_bus
-    f20xx_register:
-      cmd: 0x65
-      offset: 8
-      signed: true
-      scale: 0.1
-    name: "F20xx hot gas temperature"
-    unit_of_measurement: "°C"
-    device_class: temperature
-    state_class: measurement
-    accuracy_decimals: 1
-
-binary_sensor:
-  - platform: nibe
-    nibe_id: nibe_bus
-    polled: true
-    name: "Display polled"
-  # decoded row-1 symbol strip (cmd 0x50) — see components/nibe/nibe_codec.cpp SYMBOL_BITS.
-  - platform: nibe
-    nibe_id: nibe_bus
-    symbol: compressor_running
-    name: "Compressor running"
-  - platform: nibe
-    nibe_id: nibe_bus
-    symbol: fan_speed_a
-    name: "Fan speed A"
-  - platform: nibe
-    nibe_id: nibe_bus
-    symbol: fan_speed_b
-    name: "Fan speed B"
-  - platform: nibe
-    nibe_id: nibe_bus
-    symbol: hot_water
-    name: "Hot water"
-  - platform: nibe
-    nibe_id: nibe_bus
-    symbol: hot_water_a
-    name: "Hot water A"
-  - platform: nibe
-    nibe_id: nibe_bus
-    symbol: pump
-    name: "Circulation pump"
-  - platform: nibe
-    nibe_id: nibe_bus
-    symbol: heating
-    name: "Heating system"
-  - platform: nibe
-    nibe_id: nibe_bus
-    symbol: defrost
-    name: "Defrost"
-
-# SAFETY STAGING: the sniffer always runs, but the emulator boots UNARMED and answers
-# nothing. Set HA temperature 18.0 C and knob 103 first, then arm only when wanted.
-# Switch off is an instant kill switch; a reboot always returns to unarmed. This build never
-# answers 00F9 — without the physical panel, restore configs/nibemote-display.yaml to recover it.
 switch:
   - platform: nibe
     nibe_id: nibe_bus

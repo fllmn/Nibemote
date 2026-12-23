@@ -54,7 +54,7 @@ nibe:
     rs485_bus_id: nibe_rs485
     role: emulator
     profile: panel
-    address: 0x00F9
+    # address is fixed by the profile (0x00F9) — not a config item
     log_level: 2
     # the linux host has no time: platform — the engine's epoch fallback
     # serves the real system clock (UTC; the sim's clock check expects UTC)
