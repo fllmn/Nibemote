@@ -24,7 +24,7 @@ Built from commit {{COMMIT}} with the ESPHome version pinned in `uv.lock`
 3. Adopt the device in Home Assistant (ESPHome integration, no encryption key).
 4. Read `docs/bring-up.md` in the source repo before connecting to a bus.
 
-## Safety — read before arming
+## Setup — read before arming
 
 Heating is safety-critical. Both profiles boot unarmed (`restore_mode:
 ALWAYS_OFF`); nothing is transmitted until you flip the **Enable emulation**
@@ -32,13 +32,8 @@ switch, which is also the instant kill switch.
 
 - Hardware: Waveshare ESP32-S3-Relay-1CH; RS485 A/B/GND to the display-port
   RJ45.
-- Display profile: while armed, the VVM300 has **no local panel** — Home
-  Assistant (or the device web page on :8080) is the display. Keep the physical
-  panel unplugged while the display emulator is armed (two devices answering
-  0x00F9 collide).
-- Room-unit profile: keep the physical 00F9 panel connected; set temperature
-  18.0 °C and knob 0x67 before arming; never press plus/minus while a settings
-  value shows the @ edit cursor.
+- Display profile: disconnect local display before arming
+- Room-unit profile: enable room unit under service menu 9.3.4
 - Silence is safe; unauthorized bytes are not. If anything looks wrong, flip
   the arm switch off — the master falls back to its absent-node backoff.
 
