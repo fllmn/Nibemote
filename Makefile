@@ -19,7 +19,7 @@ ALL_CONFIGS    := $(DEVICE_CONFIGS) nibemote-host
 STYLE_SOURCES  := $(wildcard components/nibe/*.cpp components/nibe/*.h components/rs485_bus/*.cpp components/rs485_bus/*.h tests/*.cpp tests/stubs/esphome/core/*.h)
 
 .DEFAULT_GOAL := help
-.PHONY: help env validate compile sim gate test test-observer test-profile test-display test-queries test-txqueue test-publish test-emulator test-txpolicy test-tracker test-config tidy format format-check iram-audit flash flash-display flash-roomunit logs clean distclean release
+.PHONY: help env validate compile sim gate test test-observer test-profile test-display test-queries test-txqueue test-publish test-emulator test-txpolicy test-tracker test-config test-manifest tidy format format-check iram-audit flash flash-display flash-roomunit logs clean distclean release
 
 help: ## list targets
 	@grep -hE '^[a-z-]+:.*?##' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  %-16s %s\n",$$1,$$2}'
@@ -80,6 +80,9 @@ test-tracker: ## dual-FSM agreement tests: ISR slot tracker vs task parser on id
 test-config: env ## public ESPHome schema tests for the room-unit report path
 	@$(PY) tests/test_nibe_config.py
 
+test-manifest: env ## ESP Web Tools manifest generation tests (structure, offsets, hashes)
+	@$(PY) tests/test_manifest.py
+
 # Optional style checks: deliberately not prerequisites of compile, gate, or flash.
 tidy: env ## report clang-tidy findings on pure protocol modules (not in gate)
 	@CLANG_TIDY="$(CLANG_TIDY)" $(PY) tools/run_clang_tidy.py
@@ -107,7 +110,7 @@ sim: env ## run the host build against sim/vvm300_sim.py (all checks must pass)
 	  if [ $$ok -ne 1 ]; then echo "host firmware never opened tcp_uart 6638 (see /tmp/nibemote-host-run.log)" >&2; exit 1; fi; \
 	  $(PY) sim/vvm300_sim.py; rc=$$?; kill $$host 2>/dev/null; pkill -f "$$pat" 2>/dev/null; exit $$rc
 
-gate: validate compile iram-audit test test-observer test-profile test-display test-queries test-txqueue test-publish test-emulator test-txpolicy test-tracker test-config sim ## pre-commit gate: all configs, IRAM, codec/observer/profile/display/query/txqueue/publish/emulator/txpolicy/tracker/config tests, host sim
+gate: validate compile iram-audit test test-observer test-profile test-display test-queries test-txqueue test-publish test-emulator test-txpolicy test-tracker test-config test-manifest sim ## pre-commit gate: all configs, IRAM, codec/observer/profile/display/query/txqueue/publish/emulator/txpolicy/tracker/config/manifest tests, host sim
 
 flash: env ## OTA-flash CONFIG to DEVICE (default: display emulator)
 	$(ESPHOME) upload --device $(DEVICE) $(CONFIG)

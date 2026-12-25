@@ -52,6 +52,9 @@ jobs:
               -e "s|{{COMMIT}}|${GITHUB_SHA:0:7}|g" \
               docs/release-notes.md > /tmp/RELEASE-NOTES.md
 
+      # dist/<tag>/ = binaries + ESP Web Tools manifests + BUILD-INFO.txt +
+      # RELEASE-NOTES.md. publish-pages.yml deploys them to the browser install
+      # page (workflow_run on this workflow), so keep the upload a whole-dir glob.
       - name: Publish GitHub release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -61,9 +64,9 @@ jobs:
           if gh release view "$TAG" >/dev/null 2>&1; then
             # re-run on an existing tag: update notes and replace assets
             gh release edit "$TAG" --title "$TITLE" --notes-file /tmp/RELEASE-NOTES.md
-            gh release upload "$TAG" dist/"$TAG"/*.bin dist/"$TAG"/BUILD-INFO.txt --clobber
+            gh release upload "$TAG" dist/"$TAG"/* --clobber
           else
             gh release create "$TAG" --verify-tag --title "$TITLE" \
               --notes-file /tmp/RELEASE-NOTES.md \
-              dist/"$TAG"/*.bin dist/"$TAG"/BUILD-INFO.txt
+              dist/"$TAG"/*
           fi

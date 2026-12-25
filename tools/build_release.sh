@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 # Build distributable firmware binaries with DUMMY wifi credentials, assemble
-# versioned assets into dist/<version>/, then restore the real secrets and
-# recompile so the local OTA build cache matches the developer's own network
-# again. Local only: tagging, pushing and `gh release create` are left to the
-# operator (commands printed at the end).
+# versioned assets into dist/<version>/ (binaries, ESP Web Tools manifests,
+# rendered release notes), then restore the real secrets and recompile so the
+# local OTA build cache matches the developer's own network again. Local only:
+# tagging, pushing and `gh release create` are left to the operator (commands
+# printed at the end). .github/workflows/publish-pages.yml turns these assets
+# into the browser install page on GitHub Pages.
 #
 # Usage: tools/build_release.sh vX.Y.Z    (or: make release VERSION=vX.Y.Z)
 # Run `make gate` first — this target does not re-run it. Requires a clean
@@ -21,6 +23,8 @@ cd "$(dirname "$0")/.."
 
 VERSION="${1:?usage: build_release.sh vX.Y.Z}"
 ESPHOME=.venv/bin/esphome
+PY=.venv/bin/python
+REPO_URL="${REPO_URL:-https://github.com/fllmn/Nibemote}"  # manifest release_url; set empty to omit
 SECRETS=configs/secrets.yaml
 CONFIGS="nibemote-display nibemote-roomunit"
 DIST="dist/$VERSION"
@@ -70,6 +74,27 @@ for c in $CONFIGS; do
   cp "$b/firmware.factory.bin" "$DIST/$c-$VERSION.factory.bin"
   cp "$b/firmware.ota.bin"    "$DIST/$c-$VERSION.ota.bin"
 done
+
+# rendered release notes: embedded in each manifest's ota.summary and attached
+# as an asset (release.yml renders the release body separately, same template)
+NOTES="$DIST/RELEASE-NOTES.md"
+if [ -f docs/release-notes.md ]; then
+  sed -e "s|{{VERSION}}|$VERSION|g" \
+      -e "s|{{COMMIT}}|$(git rev-parse --short HEAD)|g" \
+      docs/release-notes.md > "$NOTES"
+else
+  NOTES=""
+fi
+
+# ESP Web Tools manifests, one per profile: both are ESP32-S3 and builds are
+# selected by chipFamily, so the profiles cannot share a manifest. Paths are
+# bare file names — valid next to the binaries both here and on Pages.
+manifest_args=(--version "$VERSION" --dist "$DIST")
+for c in $CONFIGS; do manifest_args+=(--config "$c"); done
+[ -n "$REPO_URL" ] && manifest_args+=(--release-url "$REPO_URL/releases/tag/$VERSION")
+[ -n "$NOTES" ] && manifest_args+=(--summary-file "$NOTES")
+"$PY" tools/write_manifest.py "${manifest_args[@]}"
+
 {
   echo "version: $VERSION"
   echo "commit: $(git rev-parse HEAD)"
@@ -77,6 +102,8 @@ done
   echo "esphome: $($ESPHOME version)"
   echo "configs: $CONFIGS"
   echo "credentials: dummy (devices boot into the '<name> Fallback' AP + captive portal)"
+  echo "web: ESP Web Tools manifests (<config>.manifest.json) for browser USB flashing;"
+  echo "  install page static/index.html, deployed by publish-pages.yml to GitHub Pages"
   echo "safety: both profiles boot UNARMED (restore_mode ALWAYS_OFF); the arm switch is the"
   echo "  kill switch. Heating is safety-critical — read docs/bring-up.md before connecting."
   echo "  Hardware: Waveshare ESP32-S3-Relay-1CH, 10k pull-down on GPIO21 mandatory."
@@ -108,5 +135,6 @@ ls -la "$DIST"
 echo
 echo "== next steps (operator runs these — not part of this target):"
 echo "   git tag $VERSION && git push origin $VERSION"
-echo "   gh release create $VERSION --title \"$VERSION\" --generate-notes $DIST/*.bin"
-echo "   (attach $DIST/BUILD-INFO.txt too, and add the safety notes from docs/bring-up.md)"
+echo "   gh release create $VERSION --title \"$VERSION\" --generate-notes $DIST/*"
+echo "   (binaries + manifests + BUILD-INFO.txt + RELEASE-NOTES.md; add the safety notes from docs/bring-up.md)"
+echo "   publish-pages.yml then deploys the browser install page (workflow_run on release)"

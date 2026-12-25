@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<!--
+  Browser install page (ESP Web Tools). {{VERSION}} is replaced with the
+  release tag at deploy time by .github/workflows/publish-pages.yml, which
+  also downloads the release assets (binaries + *.manifest.json) into
+  firmware/<tag>/ — so page, manifests and binaries are same-origin.
+  Manifest part paths are bare file names and resolve next to the manifest.
+
+  The esp-web-tools script loads from unpkg, major-pinned like the ESPHome
+  project template. Requires a desktop browser with Web Serial (Chrome/Edge)
+  on HTTPS or localhost.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nibemote {{VERSION}} — browser install</title>
+<style>
+  body { font: 16px/1.5 system-ui, sans-serif; margin: 0; background: #f6f6f4; color: #222; }
+  main { max-width: 46rem; margin: 2rem auto; padding: 0 1rem; }
+  h1 small { font-size: 1rem; font-weight: normal; color: #666; }
+  section { background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 1rem 1.25rem; margin: 1rem 0; }
+  .slot { font-size: .85rem; color: #666; font-weight: normal; }
+  .warn { background: #fff4e5; border: 1px solid #e0a83c; border-radius: 8px; padding: .75rem 1rem; }
+  .meta { color: #666; font-size: .9rem; }
+  esp-web-install-button { margin: .5rem 0; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Nibemote <small>{{VERSION}}</small></h1>
+  <p>Prebuilt ESPHome firmware for the Waveshare ESP32-S3-Relay-1CH on a Nibe
+  VVM300 / F20xx internal RS485 bus. Flash over USB directly from this page —
+  no ESPHome toolchain needed.</p>
+
+  <p class="warn"><strong>Heating is safety-critical.</strong> Both profiles boot
+  <strong>unarmed and silent</strong>: nothing is transmitted until you flip the
+  <em>Enable emulation</em> switch, which is also the instant kill switch. A
+  <strong>10k pull-down on GPIO21 (RS485_EN) is mandatory</strong> — without it
+  the transceiver can drive the bus during boot/flash and freeze the heat pump
+  bus. Read <a href="https://github.com/fllmn/Nibemote/blob/main/docs/bring-up.md">docs/bring-up.md</a>
+  before connecting to a bus.</p>
+
+  <section>
+    <h2>Display emulator <span class="slot">bus slot 0x00F9</span></h2>
+    <p>Replaces the physical VVM300 panel. While armed the VVM300 has
+    <strong>no local panel</strong> — keep the physical panel unplugged (two
+    devices answering 0x00F9 collide).</p>
+    <esp-web-install-button manifest="firmware/{{VERSION}}/nibemote-display.manifest.json"></esp-web-install-button>
+  </section>
+
+  <section>
+    <h2>Room-unit emulator <span class="slot">bus slot 0x00FA</span></h2>
+    <p>RE 10 room-temperature probe (temperature + opt-in keys). Keep the
+    physical 0x00F9 panel connected; set temperature 18.0 °C and knob 0x67
+    before arming.</p>
+    <esp-web-install-button manifest="firmware/{{VERSION}}/nibemote-roomunit.manifest.json"></esp-web-install-button>
+  </section>
+
+  <h2>After flashing</h2>
+  <ol>
+    <li>The firmware ships with dummy wifi credentials, so it boots the open
+    fallback AP <strong>&lt;name&gt; Fallback</strong> with a captive portal —
+    connect and enter your wifi credentials there.</li>
+    <li>Adopt the device in Home Assistant via the ESPHome integration.</li>
+    <li>Arm only when the hardware notes above are satisfied. If anything looks
+    wrong, flip the arm switch off — silence is safe.</li>
+  </ol>
+
+  <p class="meta">Requires desktop Chrome or Edge (Web Serial) on HTTPS or
+  localhost. {{VERSION}} ·
+  <a href="https://github.com/fllmn/Nibemote/releases/tag/{{VERSION}}">release notes</a> ·
+  <a href="https://github.com/fllmn/Nibemote">source and protocol docs</a></p>
+</main>
+<script type="module" src="https://unpkg.com/esp-web-tools@10/dist/web/install-button.js?module"></script>
+</body>
+</html>

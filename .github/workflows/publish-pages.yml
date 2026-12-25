@@ -1,0 +1,104 @@
+name: Publish Pages
+
+# Deploys the browser install page (static/index.html) plus the release
+# binaries and ESP Web Tools manifests to GitHub Pages. The binaries are
+# copied into the Pages artifact at deploy time — never committed to git — so
+# page, manifests and binaries end up same-origin. (Release asset URLs
+# themselves cannot be fetched cross-origin from the page; see
+# esphome/esp-web-tools#521.) Pattern follows esphome/esphome-project-template.
+#
+# Runs after a successful release workflow, on pushes that touch the page, and
+# manually (optionally for a specific tag). Requires the repo Pages source to
+# be "GitHub Actions" (Settings → Pages); the site then serves the latest
+# release at https://<owner>.github.io/<repo>/ under firmware/<tag>/.
+
+on:
+  workflow_run:
+    workflows: ['release']
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to publish (defaults to the latest release)'
+        required: false
+        type: string
+  push:
+    branches: [main]
+    paths:
+      - 'static/**'
+      - '.github/workflows/publish-pages.yml'
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Assemble site
+    # Skip if the release run that triggered us failed; other events always run.
+    if: >-
+      github.event_name != 'workflow_run' ||
+      github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read  # actions/checkout and gh release download
+    steps:
+      - name: Checkout source code
+        uses: actions/checkout@v4
+
+      - name: Resolve release tag
+        id: resolve
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          tag="${INPUT_TAG:-}"
+          if [ -z "$tag" ]; then
+            tag=$(gh release view --json tagName --jq .tagName)
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "Assembling install page for $tag"
+
+      - name: Assemble site (page + release assets)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.resolve.outputs.tag }}
+        run: |
+          set -euo pipefail
+          mkdir -p "output/firmware/$TAG"
+          sed "s|{{VERSION}}|$TAG|g" static/index.html > output/index.html
+          gh release download "$TAG" --pattern '*' --dir "output/firmware/$TAG"
+          for c in nibemote-display nibemote-roomunit; do
+            if [ ! -f "output/firmware/$TAG/$c.manifest.json" ]; then
+              echo "::error::$TAG has no $c.manifest.json. Re-run the release workflow on that tag so tools/build_release.sh generates the manifests, then re-run this workflow."
+              exit 1
+            fi
+          done
+          ls -R output
+
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v5.0.1
+        with:
+          path: output
+          retention-days: 1
+
+  publish:
+    name: Deploy to GitHub Pages
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Setup Pages
+        uses: actions/configure-pages@v6.0.0
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5.0.1

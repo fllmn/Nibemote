@@ -44,6 +44,13 @@ into the fallback AP + captive portal for wifi provisioning. Notes come from the
 template in `docs/release-notes.md`. Local equivalent: `make release VERSION=vX.Y.Z`
 (assembles into `dist/`, leaves tag/push/`gh release create` to you).
 
+Each release also carries one ESP Web Tools manifest per profile, and
+`.github/workflows/publish-pages.yml` deploys them with a browser install page to
+GitHub Pages: <https://fllmn.github.io/Nibemote/> flashes either profile over USB
+from desktop Chrome/Edge. The page is assembled from `static/index.html` with the
+release binaries copied in at deploy time (same origin; release asset URLs cannot be
+fetched cross-origin).
+
 ## Layout
 
 | path | contents |
@@ -55,6 +62,7 @@ template in `docs/release-notes.md`. Local equivalent: `make release VERSION=vX.
 | `configs/packages/nibe-shared-entities.yaml` | shared always-on entities, included by both profiles via `packages:` |
 | `configs/nibemote-host.yaml` + `sim/vvm300_sim.py` | host build + simulated VVM300 for tests |
 | `docs/` | protocol, command map, architecture, bring-up |
+| `static/` + `.github/workflows/publish-pages.yml` | browser install page (ESP Web Tools) deployed to GitHub Pages |
 
 ## Web page
 
