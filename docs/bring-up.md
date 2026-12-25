@@ -10,10 +10,6 @@
 | Relay (leave off) | 1 |
 | BOOT | 0 |
 
-- GPIO21 (RS485_EN) is undocumented by Waveshare and may float during ROM
-  boot / bootloader / flash / brownouts; a floating-high EN would drive the
-  bus continuously (A↔B ≈ 0 Ω). A 10 kΩ pull-down is cheap insurance — but
-  note our board ran without one for weeks on the live bus and never froze it.
 - Power: USB-C at the laptop for capture work. Permanent install: the RJ45 display
   leads carry +5 V (and reportedly +12 V) — the prior repo advises against loading
   those rails; prefer the board's own 5 V supply or a small USB supply. If you do

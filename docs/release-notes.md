@@ -31,8 +31,7 @@ ALWAYS_OFF`); nothing is transmitted until you flip the **Enable emulation**
 switch, which is also the instant kill switch.
 
 - Hardware: Waveshare ESP32-S3-Relay-1CH; RS485 A/B/GND to the display-port
-  RJ45; **10k pull-down on GPIO21 (RS485_EN) is mandatory** — without it the
-  transceiver can drive the bus during boot/flash and freeze the heat pump bus.
+  RJ45.
 - Display profile: while armed, the VVM300 has **no local panel** — Home
   Assistant (or the device web page on :8080) is the display. Keep the physical
   panel unplugged while the display emulator is armed (two devices answering

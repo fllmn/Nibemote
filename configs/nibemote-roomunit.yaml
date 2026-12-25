@@ -23,7 +23,6 @@
 #   5. Watch make logs CONFIG=configs/nibemote-roomunit.yaml and the HA row sensors. The web page
 #      at http://nibemote-roomunit.local:8080/ has the same button bank as the panel. Its knob
 #      adjusts the RE 10 room setpoint within 0x5A..0x67; raw-frame experiments stay off.
-#   6. Keep the 10k GPIO21 pull-down fitted; see docs/bring-up.md for hardware safety notes.
 
 substitutions:
   name: nibemote-roomunit  # distinct name per config: the esphome config cache

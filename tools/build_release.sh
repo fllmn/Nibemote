@@ -106,7 +106,7 @@ for c in $CONFIGS; do manifest_args+=(--config "$c"); done
   echo "  install page static/index.html, deployed by publish-pages.yml to GitHub Pages"
   echo "safety: both profiles boot UNARMED (restore_mode ALWAYS_OFF); the arm switch is the"
   echo "  kill switch. Heating is safety-critical — read docs/bring-up.md before connecting."
-  echo "  Hardware: Waveshare ESP32-S3-Relay-1CH, 10k pull-down on GPIO21 mandatory."
+  echo "  Hardware: Waveshare ESP32-S3-Relay-1CH."
 } > "$DIST/BUILD-INFO.txt"
 
 if [ "${CI:-0}" = "1" ]; then

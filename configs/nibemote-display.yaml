@@ -23,8 +23,6 @@
 #     the OTA, which re-announces without any reboot).
 #   - rs485_bus `active: true` must match the emulator role; the engine
 #     downgrades to passive with a loud error if the bus is locked to receive.
-#   - ADD THE 10k PULL-DOWN on GPIO21 (RS485_EN): without it the transceiver can
-#     drive the bus during boot/flash/brownout and freeze the whole heat pump bus.
 #   - cmd 0xD4 (the master's ~64 s clock query) stays UNANSWERED for now — wire
 #     evidence says the real panel ENQs and replies len-7 with its clock (row 4
 #     mirrors it); we only receipt-ACK the push until that's probed safely.
